@@ -27,6 +27,8 @@ struct Workout: Codable, Identifiable, Equatable {
     var exercises: [ExerciseEntry] = []
     /// Set on sample workouts added from Settings, so they can be cleared without touching real ones.
     var sample: Bool? = nil
+    /// Set on workouts brought in from a CSV export (Settings › Import).
+    var imported: Bool? = nil
 
     static func defaultName(for date: Date = .now) -> String {
         let hour = Calendar.current.component(.hour, from: date)
