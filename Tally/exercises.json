@@ -1,0 +1,5389 @@
+{
+ "version": 1,
+ "generated": "2026-12-06",
+ "licence": "Original content written for Tally. No third-party data.",
+ "count": 261,
+ "exercises": [
+  {
+   "id": "bench-press",
+   "name": "Bench press",
+   "bodyPart": "Chest",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Eyes under the bar, shoulder blades pinched and down",
+    "Lower to mid-chest with forearms vertical",
+    "Drive feet into the floor and press back toward your face"
+   ],
+   "aliases": [
+    "Barbell bench press",
+    "Flat bench press"
+   ]
+  },
+  {
+   "id": "incline-bench-press",
+   "name": "Incline bench press",
+   "bodyPart": "Chest",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Bench at 30 to 45 degrees",
+    "Touch just below the collarbone",
+    "Keep elbows slightly tucked, not flared wide"
+   ],
+   "aliases": [
+    "Incline barbell bench press"
+   ]
+  },
+  {
+   "id": "decline-bench-press",
+   "name": "Decline bench press",
+   "bodyPart": "Chest",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Lock legs under the pads before unracking",
+    "Lower to the bottom of the chest",
+    "Press up and slightly back"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "close-grip-bench-press",
+   "name": "Close-grip bench press",
+   "bodyPart": "Arms",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [
+    "chest",
+    "front delts"
+   ],
+   "cues": [
+    "Hands about shoulder width apart",
+    "Keep elbows close to your sides",
+    "Touch lower chest, then lock out hard"
+   ],
+   "aliases": [
+    "Close grip bench"
+   ]
+  },
+  {
+   "id": "paused-bench-press",
+   "name": "Paused bench press",
+   "bodyPart": "Chest",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Same setup as a normal bench",
+    "Hold the bar still on your chest for one to two seconds",
+    "Press without bouncing or losing tightness"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "floor-press",
+   "name": "Floor press",
+   "bodyPart": "Chest",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Lie on the floor under the bar",
+    "Lower until upper arms rest on the floor",
+    "Pause briefly, then press"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-bench-press",
+   "name": "Dumbbell bench press",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Kick dumbbells up from your knees as you lie back",
+    "Lower until elbows are just below the bench",
+    "Press up and slightly together"
+   ],
+   "aliases": [
+    "DB bench press"
+   ]
+  },
+  {
+   "id": "incline-dumbbell-press",
+   "name": "Incline dumbbell press",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Bench at 30 to 45 degrees",
+    "Lower dumbbells beside the upper chest",
+    "Press up in a slight arc"
+   ],
+   "aliases": [
+    "Incline dumbbell bench",
+    "Incline dumbbell bench press",
+    "Incline DB press"
+   ]
+  },
+  {
+   "id": "decline-dumbbell-press",
+   "name": "Decline dumbbell press",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Secure legs before lying back",
+    "Lower to the sides of the lower chest",
+    "Press up without clanking the bells"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-fly",
+   "name": "Dumbbell fly",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Soft bend in the elbows that stays fixed",
+    "Open wide until you feel a stretch across the chest",
+    "Squeeze the arms back together as if hugging a tree"
+   ],
+   "aliases": [
+    "Dumbbell flye"
+   ]
+  },
+  {
+   "id": "incline-dumbbell-fly",
+   "name": "Incline dumbbell fly",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Bench at about 30 degrees",
+    "Keep the elbow bend fixed throughout",
+    "Stop the stretch before shoulders roll forward"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-pullover",
+   "name": "Dumbbell pullover",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "lats",
+    "triceps"
+   ],
+   "cues": [
+    "Lie across or along a bench holding one dumbbell over your chest",
+    "Lower it back behind your head with slightly bent arms",
+    "Pull it back over the chest"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "squeeze-press",
+   "name": "Squeeze press",
+   "bodyPart": "Chest",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps"
+   ],
+   "cues": [
+    "Press two dumbbells together hard throughout",
+    "Lower to the chest while keeping them touching",
+    "Press up while still squeezing"
+   ],
+   "aliases": [
+    "Dumbbell squeeze press"
+   ]
+  },
+  {
+   "id": "chest-press",
+   "name": "Chest press",
+   "bodyPart": "Chest",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Set the seat so handles line up with mid-chest",
+    "Keep shoulder blades back against the pad",
+    "Press without locking elbows hard"
+   ],
+   "aliases": [
+    "Machine chest press",
+    "Seated chest press"
+   ]
+  },
+  {
+   "id": "incline-chest-press",
+   "name": "Incline chest press",
+   "bodyPart": "Chest",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Seat set so handles start near the upper chest",
+    "Press up and out",
+    "Control the return"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "pec-deck",
+   "name": "Pec deck",
+   "bodyPart": "Chest",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Handles at chest height",
+    "Keep a slight elbow bend",
+    "Bring arms together in front and squeeze for a beat"
+   ],
+   "aliases": [
+    "Machine fly",
+    "Pec fly"
+   ]
+  },
+  {
+   "id": "cable-crossover",
+   "name": "Cable crossover",
+   "bodyPart": "Chest",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Pulleys set high, step forward into a split stance",
+    "Sweep hands down and together in front of the hips",
+    "Let the arms open slowly until you feel a stretch"
+   ],
+   "aliases": [
+    "Cable fly",
+    "Standing cable fly"
+   ]
+  },
+  {
+   "id": "low-to-high-cable-fly",
+   "name": "Low-to-high cable fly",
+   "bodyPart": "Chest",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Pulleys set low",
+    "Sweep hands up and together to chin height",
+    "Keep elbows softly bent"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "seated-cable-fly",
+   "name": "Seated cable fly",
+   "bodyPart": "Chest",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Sit upright with back against the pad",
+    "Hands meet in front of the chest",
+    "Return slowly to a full stretch"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "smith-machine-bench-press",
+   "name": "Smith machine bench press",
+   "bodyPart": "Chest",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Set the bench so the bar lands on mid-chest",
+    "Unhook by rotating the bar",
+    "Lower under control and press"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "smith-machine-incline-press",
+   "name": "Smith machine incline press",
+   "bodyPart": "Chest",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "triceps"
+   ],
+   "cues": [
+    "Incline bench under the bar at 30 to 45 degrees",
+    "Bar touches just below the collarbone",
+    "Press straight up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "push-up",
+   "name": "Push-up",
+   "bodyPart": "Chest",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts",
+    "abs"
+   ],
+   "cues": [
+    "Hands a little wider than shoulders",
+    "Body in one straight line from head to heels",
+    "Lower until the chest nearly touches the floor"
+   ],
+   "aliases": [
+    "Pushup",
+    "Press-up"
+   ]
+  },
+  {
+   "id": "weighted-push-up",
+   "name": "Weighted push-up",
+   "bodyPart": "Chest",
+   "equipment": "Bodyweight",
+   "logType": "weightedBodyweight",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts",
+    "abs"
+   ],
+   "cues": [
+    "Plate on your upper back or wear a vest",
+    "Keep hips level",
+    "Full range, chest to near floor"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "incline-push-up",
+   "name": "Incline push-up",
+   "bodyPart": "Chest",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Hands on a bench or box",
+    "Body straight from head to heels",
+    "Lower chest to the edge"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "decline-push-up",
+   "name": "Decline push-up",
+   "bodyPart": "Chest",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Feet on a bench, hands on the floor",
+    "Keep hips from sagging",
+    "Lower until your face nears the floor"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "diamond-push-up",
+   "name": "Diamond push-up",
+   "bodyPart": "Arms",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [
+    "chest"
+   ],
+   "cues": [
+    "Hands together under the chest, fingers forming a diamond",
+    "Elbows travel back, not out",
+    "Keep the body rigid"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dip",
+   "name": "Dip",
+   "bodyPart": "Chest",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Lean the torso forward slightly",
+    "Lower until shoulders are just below the elbows",
+    "Press up to straight arms"
+   ],
+   "aliases": [
+    "Chest dip",
+    "Parallel bar dip"
+   ]
+  },
+  {
+   "id": "weighted-dip",
+   "name": "Weighted dip",
+   "bodyPart": "Chest",
+   "equipment": "Bodyweight",
+   "logType": "weightedBodyweight",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Hang weight from a belt",
+    "Lean slightly forward",
+    "Control the bottom, no bouncing"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "assisted-dip",
+   "name": "Assisted dip",
+   "bodyPart": "Chest",
+   "equipment": "Machine",
+   "logType": "assistedBodyweight",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "front delts"
+   ],
+   "cues": [
+    "Kneel or stand on the assist pad",
+    "More counterweight makes it easier",
+    "Lower until upper arms are parallel to the floor"
+   ],
+   "aliases": [
+    "Assisted dip machine"
+   ]
+  },
+  {
+   "id": "svend-press",
+   "name": "Svend press",
+   "bodyPart": "Chest",
+   "equipment": "Other",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Squeeze one or two plates between your palms at chest height",
+    "Press straight out in front",
+    "Keep squeezing the plates the whole time"
+   ],
+   "aliases": [
+    "Plate press"
+   ]
+  },
+  {
+   "id": "deadlift",
+   "name": "Deadlift",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lower back",
+    "glutes",
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "quads",
+    "traps",
+    "forearms"
+   ],
+   "cues": [
+    "Bar over mid-foot, shins close",
+    "Brace, pull the slack out of the bar, then push the floor away",
+    "Stand tall, don't lean back at the top"
+   ],
+   "aliases": [
+    "Conventional deadlift",
+    "Barbell deadlift"
+   ]
+  },
+  {
+   "id": "sumo-deadlift",
+   "name": "Sumo deadlift",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "quads",
+    "adductors"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "lower back",
+    "traps"
+   ],
+   "cues": [
+    "Wide stance, toes turned out, hands inside the knees",
+    "Push knees out over the toes",
+    "Keep chest up and hips close to the bar"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "trap-bar-deadlift",
+   "name": "Trap bar deadlift",
+   "bodyPart": "Legs",
+   "equipment": "Trap bar",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "lower back",
+    "traps"
+   ],
+   "cues": [
+    "Stand in the centre of the bar",
+    "Hips slightly lower than a regular deadlift",
+    "Drive through the whole foot"
+   ],
+   "aliases": [
+    "Hex bar deadlift"
+   ]
+  },
+  {
+   "id": "deficit-deadlift",
+   "name": "Deficit deadlift",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lower back",
+    "glutes",
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "quads",
+    "traps"
+   ],
+   "cues": [
+    "Stand on a plate or low platform",
+    "Keep the back flat in the deeper start",
+    "Same pull as a normal deadlift"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "rack-pull",
+   "name": "Rack pull",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lower back",
+    "traps",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "forearms"
+   ],
+   "cues": [
+    "Bar set in the rack at or just below the knee",
+    "Brace and drive hips forward",
+    "Squeeze the upper back at the top"
+   ],
+   "aliases": [
+    "Block pull"
+   ]
+  },
+  {
+   "id": "barbell-row",
+   "name": "Barbell row",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts",
+    "lower back"
+   ],
+   "cues": [
+    "Hinge to about 45 degrees with a flat back",
+    "Pull the bar to the lower ribs",
+    "Lower with control, no jerking"
+   ],
+   "aliases": [
+    "Bent-over row",
+    "Bent over barbell row"
+   ]
+  },
+  {
+   "id": "pendlay-row",
+   "name": "Pendlay row",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts",
+    "lower back"
+   ],
+   "cues": [
+    "Torso nearly parallel to the floor",
+    "Each rep starts from the floor",
+    "Pull explosively to the lower chest"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "yates-row",
+   "name": "Yates row",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Underhand grip, torso more upright",
+    "Pull to the belly button",
+    "Keep elbows close to the body"
+   ],
+   "aliases": [
+    "Underhand barbell row"
+   ]
+  },
+  {
+   "id": "t-bar-row",
+   "name": "T-bar row",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts",
+    "lower back"
+   ],
+   "cues": [
+    "Straddle the bar with a close-grip handle",
+    "Hinge with a flat back",
+    "Pull the plates to your chest"
+   ],
+   "aliases": [
+    "Landmine row"
+   ]
+  },
+  {
+   "id": "seal-row",
+   "name": "Seal row",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Lie face down on a high bench",
+    "Pull the bar up to the bench underside",
+    "No leg drive or body swing"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-row",
+   "name": "Dumbbell row",
+   "bodyPart": "Back",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "upper back",
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "One hand and knee on the bench, back flat",
+    "Pull the dumbbell toward your hip",
+    "Let the shoulder stretch forward at the bottom"
+   ],
+   "aliases": [
+    "One-arm dumbbell row",
+    "Single-arm dumbbell row"
+   ]
+  },
+  {
+   "id": "bent-over-dumbbell-row",
+   "name": "Bent-over dumbbell row",
+   "bodyPart": "Back",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts",
+    "lower back"
+   ],
+   "cues": [
+    "Hinge forward holding two dumbbells, back flat",
+    "Pull both to the sides of your waist",
+    "Lower slowly"
+   ],
+   "aliases": [
+    "Bent over dumbbell row",
+    "Two-arm dumbbell row"
+   ]
+  },
+  {
+   "id": "chest-supported-dumbbell-row",
+   "name": "Chest-supported dumbbell row",
+   "bodyPart": "Back",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "rear delts",
+    "biceps"
+   ],
+   "cues": [
+    "Lie face down on an incline bench",
+    "Pull dumbbells up and back",
+    "Squeeze shoulder blades together at the top"
+   ],
+   "aliases": [
+    "Incline dumbbell row"
+   ]
+  },
+  {
+   "id": "renegade-row",
+   "name": "Renegade row",
+   "bodyPart": "Back",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "upper back",
+    "biceps",
+    "obliques"
+   ],
+   "cues": [
+    "Plank on two dumbbells",
+    "Row one side while bracing hard",
+    "Keep hips square to the floor"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "pull-up",
+   "name": "Pull-up",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back",
+    "forearms"
+   ],
+   "cues": [
+    "Overhand grip a little wider than shoulders",
+    "Start from a dead hang",
+    "Pull until the chin clears the bar"
+   ],
+   "aliases": [
+    "Pull up",
+    "Pullup"
+   ]
+  },
+  {
+   "id": "weighted-pull-up",
+   "name": "Weighted pull-up",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "weightedBodyweight",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back",
+    "forearms"
+   ],
+   "cues": [
+    "Hang weight from a belt or hold a dumbbell between your feet",
+    "Full hang at the bottom",
+    "Chin over the bar"
+   ],
+   "aliases": [
+    "Weighted pull up"
+   ]
+  },
+  {
+   "id": "assisted-pull-up",
+   "name": "Assisted pull-up",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "assistedBodyweight",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back"
+   ],
+   "cues": [
+    "Kneel on the pad, more weight means more help",
+    "Full stretch at the bottom",
+    "Pull until chin passes the handles"
+   ],
+   "aliases": [
+    "Assisted pull up",
+    "Machine assisted pull-up"
+   ]
+  },
+  {
+   "id": "band-assisted-pull-up",
+   "name": "Band-assisted pull-up",
+   "bodyPart": "Back",
+   "equipment": "Band",
+   "logType": "reps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back"
+   ],
+   "cues": [
+    "Loop a band over the bar and under a knee or foot",
+    "Control the descent",
+    "Use a lighter band as you get stronger"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "chin-up",
+   "name": "Chin-up",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "lats",
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Underhand grip at shoulder width",
+    "Pull your chest toward the bar",
+    "Lower to a full hang"
+   ],
+   "aliases": [
+    "Chin up",
+    "Chinup"
+   ]
+  },
+  {
+   "id": "weighted-chin-up",
+   "name": "Weighted chin-up",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "weightedBodyweight",
+   "primaryMuscles": [
+    "lats",
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Add weight with a belt",
+    "Shoulders down before you pull",
+    "Full range every rep"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "assisted-chin-up",
+   "name": "Assisted chin-up",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "assistedBodyweight",
+   "primaryMuscles": [
+    "lats",
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Underhand grip on the machine handles",
+    "More weight means more help",
+    "Pull chest up, lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "neutral-grip-pull-up",
+   "name": "Neutral-grip pull-up",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back"
+   ],
+   "cues": [
+    "Palms facing each other on parallel handles",
+    "Pull until chin clears",
+    "Lower fully"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "inverted-row",
+   "name": "Inverted row",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Hang under a bar set at waist height",
+    "Body straight, heels on the floor",
+    "Pull chest to the bar"
+   ],
+   "aliases": [
+    "Australian pull-up",
+    "Body row"
+   ]
+  },
+  {
+   "id": "lat-pulldown",
+   "name": "Lat pulldown",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back"
+   ],
+   "cues": [
+    "Grip a little wider than shoulders",
+    "Lean back slightly and pull to the upper chest",
+    "Let the arms rise all the way"
+   ],
+   "aliases": [
+    "Wide-grip lat pulldown",
+    "Pulldown"
+   ]
+  },
+  {
+   "id": "close-grip-lat-pulldown",
+   "name": "Close-grip lat pulldown",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back"
+   ],
+   "cues": [
+    "Use a V-handle or close bar",
+    "Pull to the top of the chest",
+    "Keep elbows close to the body"
+   ],
+   "aliases": [
+    "V-bar pulldown"
+   ]
+  },
+  {
+   "id": "underhand-lat-pulldown",
+   "name": "Underhand lat pulldown",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Palms facing you at shoulder width",
+    "Pull elbows down toward your sides",
+    "Control the return"
+   ],
+   "aliases": [
+    "Reverse-grip lat pulldown"
+   ]
+  },
+  {
+   "id": "single-arm-lat-pulldown",
+   "name": "Single-arm lat pulldown",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps"
+   ],
+   "cues": [
+    "One handle on a high pulley",
+    "Pull the elbow down to your hip",
+    "Stretch fully at the top"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "machine-lat-pulldown",
+   "name": "Machine lat pulldown",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "upper back"
+   ],
+   "cues": [
+    "Lock thighs under the pads",
+    "Pull handles down to shoulder level",
+    "Resist on the way up"
+   ],
+   "aliases": [
+    "Plate-loaded pulldown"
+   ]
+  },
+  {
+   "id": "straight-arm-pulldown",
+   "name": "Straight-arm pulldown",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "abs"
+   ],
+   "cues": [
+    "Stand facing a high pulley with arms almost straight",
+    "Sweep the bar down to your thighs",
+    "Keep the torso still"
+   ],
+   "aliases": [
+    "Straight arm pulldown",
+    "Lat pushdown"
+   ]
+  },
+  {
+   "id": "seated-cable-row",
+   "name": "Seated cable row",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Sit tall with knees slightly bent",
+    "Pull the handle to your belly",
+    "Let shoulders reach forward, then row back"
+   ],
+   "aliases": [
+    "Cable row",
+    "Seated row"
+   ]
+  },
+  {
+   "id": "wide-grip-seated-cable-row",
+   "name": "Wide-grip seated cable row",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "rear delts",
+    "lats",
+    "biceps"
+   ],
+   "cues": [
+    "Use a long bar with a wide grip",
+    "Pull to the lower chest with elbows out",
+    "Squeeze shoulder blades together"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "single-arm-cable-row",
+   "name": "Single-arm cable row",
+   "bodyPart": "Back",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "upper back",
+    "biceps"
+   ],
+   "cues": [
+    "Stand or kneel facing a mid pulley",
+    "Row the handle to your hip",
+    "Rotate slightly into the stretch"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "chest-supported-row",
+   "name": "Chest-supported row",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "upper back",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Chest against the pad, feet set",
+    "Pull handles back to your sides",
+    "Don't lift your chest off the pad"
+   ],
+   "aliases": [
+    "Machine row",
+    "Chest supported row"
+   ]
+  },
+  {
+   "id": "diverging-seated-row",
+   "name": "Diverging seated row",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Set the chest pad so you can just reach the handles",
+    "Pull the handles back and apart toward your hips",
+    "Return until arms are fully stretched"
+   ],
+   "aliases": [
+    "Diverging row",
+    "Iso-lateral row"
+   ]
+  },
+  {
+   "id": "high-row",
+   "name": "High row",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Handles above head height",
+    "Pull down and back toward the shoulders",
+    "Keep chest up against the pad"
+   ],
+   "aliases": [
+    "Machine high row"
+   ]
+  },
+  {
+   "id": "smith-machine-row",
+   "name": "Smith machine row",
+   "bodyPart": "Back",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "lats",
+    "upper back"
+   ],
+   "secondaryMuscles": [
+    "biceps",
+    "rear delts"
+   ],
+   "cues": [
+    "Hinge to about 45 degrees under the bar",
+    "Pull to the lower ribs",
+    "Keep the back flat"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "back-extension",
+   "name": "Back extension",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "lower back",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Hips just over the pad edge",
+    "Lower with a flat back",
+    "Raise until body is in a straight line"
+   ],
+   "aliases": [
+    "Hyperextension",
+    "45-degree back extension"
+   ]
+  },
+  {
+   "id": "weighted-back-extension",
+   "name": "Weighted back extension",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "weightedBodyweight",
+   "primaryMuscles": [
+    "lower back",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Hug a plate to your chest",
+    "Hinge down with control",
+    "Squeeze glutes to come up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "good-morning",
+   "name": "Good morning",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings",
+    "lower back"
+   ],
+   "secondaryMuscles": [
+    "glutes"
+   ],
+   "cues": [
+    "Bar on upper back, knees soft",
+    "Push hips back until torso is near parallel",
+    "Drive hips forward to stand"
+   ],
+   "aliases": [
+    "Barbell good morning"
+   ]
+  },
+  {
+   "id": "superman-hold",
+   "name": "Superman hold",
+   "bodyPart": "Back",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "lower back"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "upper back"
+   ],
+   "cues": [
+    "Lie face down",
+    "Lift arms, chest and legs off the floor",
+    "Hold still and breathe"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "barbell-shrug",
+   "name": "Barbell shrug",
+   "bodyPart": "Back",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Stand tall holding the bar at arm's length",
+    "Lift shoulders straight up toward the ears",
+    "Pause, then lower slowly"
+   ],
+   "aliases": [
+    "Shrug"
+   ]
+  },
+  {
+   "id": "dumbbell-shrug",
+   "name": "Dumbbell shrug",
+   "bodyPart": "Back",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Dumbbells at your sides",
+    "Shrug straight up, don't roll",
+    "Hold the top for a beat"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "trap-bar-shrug",
+   "name": "Trap bar shrug",
+   "bodyPart": "Back",
+   "equipment": "Trap bar",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Stand inside the bar",
+    "Shrug straight up",
+    "Lower to a full stretch"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "machine-shrug",
+   "name": "Machine shrug",
+   "bodyPart": "Back",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Set the pads on your shoulders or grip the handles",
+    "Lift straight up",
+    "Control the way down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "overhead-press",
+   "name": "Overhead press",
+   "bodyPart": "Shoulders",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "side delts",
+    "upper chest"
+   ],
+   "cues": [
+    "Bar on the front of the shoulders, grip just outside",
+    "Squeeze glutes and press straight up",
+    "Move your head back, then through once the bar passes"
+   ],
+   "aliases": [
+    "Barbell overhead press",
+    "Military press",
+    "Standing press",
+    "OHP"
+   ]
+  },
+  {
+   "id": "seated-barbell-press",
+   "name": "Seated barbell press",
+   "bodyPart": "Shoulders",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "side delts"
+   ],
+   "cues": [
+    "Sit upright with the bench nearly vertical",
+    "Lower to the chin or upper chest",
+    "Press overhead"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "push-press",
+   "name": "Push press",
+   "bodyPart": "Shoulders",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "quads",
+    "glutes"
+   ],
+   "cues": [
+    "Short dip at the knees",
+    "Drive up and press the bar off the dip",
+    "Lock out overhead"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "behind-the-neck-press",
+   "name": "Behind-the-neck press",
+   "bodyPart": "Shoulders",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "traps"
+   ],
+   "cues": [
+    "Only if your shoulders are comfortable there",
+    "Use a lighter load",
+    "Lower to the top of the neck"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-shoulder-press",
+   "name": "Dumbbell shoulder press",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "side delts"
+   ],
+   "cues": [
+    "Dumbbells at shoulder height, palms forward",
+    "Press up and slightly in",
+    "Lower to ear level"
+   ],
+   "aliases": [
+    "Seated dumbbell press",
+    "DB shoulder press"
+   ]
+  },
+  {
+   "id": "standing-dumbbell-press",
+   "name": "Standing dumbbell press",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "side delts",
+    "abs"
+   ],
+   "cues": [
+    "Brace the core",
+    "Press up without arching back",
+    "Lower to shoulder height"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "arnold-press",
+   "name": "Arnold press",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts",
+    "side delts"
+   ],
+   "secondaryMuscles": [
+    "triceps"
+   ],
+   "cues": [
+    "Start with palms facing you",
+    "Rotate palms forward as you press",
+    "Reverse on the way down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "shoulder-press",
+   "name": "Shoulder press",
+   "bodyPart": "Shoulders",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "side delts"
+   ],
+   "cues": [
+    "Seat set so handles start at shoulder height",
+    "Press up without shrugging",
+    "Stop just before locking out"
+   ],
+   "aliases": [
+    "Machine shoulder press",
+    "Seated machine press"
+   ]
+  },
+  {
+   "id": "smith-machine-shoulder-press",
+   "name": "Smith machine shoulder press",
+   "bodyPart": "Shoulders",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "side delts"
+   ],
+   "cues": [
+    "Bench upright under the bar",
+    "Bar lowers to the chin",
+    "Press straight up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "landmine-press",
+   "name": "Landmine press",
+   "bodyPart": "Shoulders",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts",
+    "upper chest"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "abs"
+   ],
+   "cues": [
+    "Hold the bar end at the shoulder",
+    "Press up and forward",
+    "Stand or kneel, keep ribs down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "lateral-raise",
+   "name": "Lateral raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [
+    "traps"
+   ],
+   "cues": [
+    "Slight bend in the elbows",
+    "Raise arms out to shoulder height",
+    "Lead with the elbows, not the hands"
+   ],
+   "aliases": [
+    "Dumbbell lateral raise",
+    "Side raise"
+   ]
+  },
+  {
+   "id": "seated-lateral-raise",
+   "name": "Seated lateral raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Sit on the end of a bench",
+    "Raise out to shoulder height without swinging",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "cable-lateral-raise",
+   "name": "Cable lateral raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Low pulley, cable across the front of your body",
+    "Raise the arm out to the side",
+    "Keep tension at the bottom"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "machine-lateral-raise",
+   "name": "Machine lateral raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Pads on the outside of the upper arms",
+    "Raise to shoulder height",
+    "Pause and lower under control"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "lean-away-lateral-raise",
+   "name": "Lean-away lateral raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Hold a post and lean out to the side",
+    "Raise the free arm up and out",
+    "Slow lowering"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "front-raise",
+   "name": "Front raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "upper chest"
+   ],
+   "cues": [
+    "Palms down, arms nearly straight",
+    "Raise to eye level",
+    "Don't rock the body"
+   ],
+   "aliases": [
+    "Dumbbell front raise"
+   ]
+  },
+  {
+   "id": "plate-front-raise",
+   "name": "Plate front raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Other",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "upper chest"
+   ],
+   "cues": [
+    "Hold a plate at the sides",
+    "Raise to eye level",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "cable-front-raise",
+   "name": "Cable front raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Face away from a low pulley",
+    "Raise the handle to eye level",
+    "Keep the torso still"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "rear-delt-fly",
+   "name": "Rear delt fly",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "rear delts"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Hinge forward with a flat back",
+    "Raise arms out to the side",
+    "Lead with the elbows"
+   ],
+   "aliases": [
+    "Bent-over reverse fly",
+    "Rear delt raise"
+   ]
+  },
+  {
+   "id": "reverse-pec-deck",
+   "name": "Reverse pec deck",
+   "bodyPart": "Shoulders",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "rear delts"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Face the pad, handles at shoulder height",
+    "Sweep arms back in an arc",
+    "Don't squeeze shoulder blades too early"
+   ],
+   "aliases": [
+    "Reverse machine fly",
+    "Rear delt machine"
+   ]
+  },
+  {
+   "id": "cable-rear-delt-fly",
+   "name": "Cable rear delt fly",
+   "bodyPart": "Shoulders",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "rear delts"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Cross the cables at head height",
+    "Pull out and back",
+    "Keep arms nearly straight"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "face-pull",
+   "name": "Face pull",
+   "bodyPart": "Shoulders",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "rear delts"
+   ],
+   "secondaryMuscles": [
+    "upper back",
+    "traps"
+   ],
+   "cues": [
+    "Rope at face height",
+    "Pull toward your eyes, hands apart",
+    "Finish with thumbs pointing back"
+   ],
+   "aliases": [
+    "Rope face pull"
+   ]
+  },
+  {
+   "id": "band-pull-apart",
+   "name": "Band pull-apart",
+   "bodyPart": "Shoulders",
+   "equipment": "Band",
+   "logType": "reps",
+   "primaryMuscles": [
+    "rear delts"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Hold a band at shoulder height",
+    "Pull it apart to touch your chest",
+    "Return slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "upright-row",
+   "name": "Upright row",
+   "bodyPart": "Shoulders",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [
+    "traps",
+    "biceps"
+   ],
+   "cues": [
+    "Grip a little wider than shoulders",
+    "Pull the bar up close to the body",
+    "Stop when elbows reach shoulder height"
+   ],
+   "aliases": [
+    "Barbell upright row"
+   ]
+  },
+  {
+   "id": "cable-upright-row",
+   "name": "Cable upright row",
+   "bodyPart": "Shoulders",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [
+    "traps"
+   ],
+   "cues": [
+    "Straight bar on a low pulley",
+    "Lead with the elbows",
+    "Stop at shoulder height"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-upright-row",
+   "name": "Dumbbell upright row",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts"
+   ],
+   "secondaryMuscles": [
+    "traps"
+   ],
+   "cues": [
+    "Dumbbells in front of thighs",
+    "Lift elbows up and out",
+    "Lower under control"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "y-raise",
+   "name": "Y raise",
+   "bodyPart": "Shoulders",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "side delts",
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "rear delts"
+   ],
+   "cues": [
+    "Lie chest-down on an incline bench",
+    "Raise arms in a Y shape",
+    "Use very light weights"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "pike-push-up",
+   "name": "Pike push-up",
+   "bodyPart": "Shoulders",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps"
+   ],
+   "cues": [
+    "Hips high in an upside-down V",
+    "Lower your head toward the floor",
+    "Press back up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "handstand-push-up",
+   "name": "Handstand push-up",
+   "bodyPart": "Shoulders",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps",
+    "traps"
+   ],
+   "cues": [
+    "Kick up to a wall",
+    "Lower your head to the floor or a pad",
+    "Press back to straight arms"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "barbell-curl",
+   "name": "Barbell curl",
+   "bodyPart": "Arms",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Grip at shoulder width",
+    "Keep elbows by your sides",
+    "Curl up without swinging the hips"
+   ],
+   "aliases": [
+    "Standing barbell curl"
+   ]
+  },
+  {
+   "id": "ez-bar-curl",
+   "name": "EZ bar curl",
+   "bodyPart": "Arms",
+   "equipment": "EZ bar",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Grip the angled part of the bar",
+    "Elbows still",
+    "Lower to a full stretch"
+   ],
+   "aliases": [
+    "EZ-bar curl"
+   ]
+  },
+  {
+   "id": "bicep-curl",
+   "name": "Bicep curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Palms forward, elbows by your sides",
+    "Curl to shoulder height",
+    "Lower slowly"
+   ],
+   "aliases": [
+    "Dumbbell curl",
+    "Biceps curl",
+    "DB curl"
+   ]
+  },
+  {
+   "id": "hammer-curl",
+   "name": "Hammer curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps",
+    "forearms"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Palms facing each other",
+    "Curl up without twisting",
+    "Control the way down"
+   ],
+   "aliases": [
+    "Dumbbell hammer curl"
+   ]
+  },
+  {
+   "id": "incline-dumbbell-curl",
+   "name": "Incline dumbbell curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Lie back on a bench at about 45 degrees",
+    "Let arms hang straight down",
+    "Curl without moving the elbows forward"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "concentration-curl",
+   "name": "Concentration curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Sit, elbow braced on the inner thigh",
+    "Curl to the shoulder",
+    "Squeeze at the top"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "preacher-curl",
+   "name": "Preacher curl",
+   "bodyPart": "Arms",
+   "equipment": "EZ bar",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Armpits snug at the top of the pad",
+    "Lower until arms are nearly straight",
+    "Curl without lifting off the pad"
+   ],
+   "aliases": [
+    "EZ bar preacher curl"
+   ]
+  },
+  {
+   "id": "dumbbell-preacher-curl",
+   "name": "Dumbbell preacher curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "One arm on the preacher pad",
+    "Lower slowly to full stretch",
+    "Curl up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "machine-preacher-curl",
+   "name": "Machine preacher curl",
+   "bodyPart": "Arms",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Set the seat so elbows line up with the pivot",
+    "Curl handles up",
+    "Resist on the way down"
+   ],
+   "aliases": [
+    "Machine curl",
+    "Machine bicep curl"
+   ]
+  },
+  {
+   "id": "spider-curl",
+   "name": "Spider curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Lie chest-down on an incline bench",
+    "Arms hang straight down",
+    "Curl up and squeeze"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "zottman-curl",
+   "name": "Zottman curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps",
+    "forearms"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Curl up with palms up",
+    "Rotate palms down at the top",
+    "Lower slowly with palms down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "cable-curl",
+   "name": "Cable curl",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Straight bar on a low pulley",
+    "Elbows by your sides",
+    "Curl up and squeeze"
+   ],
+   "aliases": [
+    "Cable bicep curl"
+   ]
+  },
+  {
+   "id": "rope-hammer-curl",
+   "name": "Rope hammer curl",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps",
+    "forearms"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Rope on a low pulley",
+    "Palms facing each other",
+    "Curl to the chest"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "bayesian-curl",
+   "name": "Bayesian curl",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Face away from a low pulley",
+    "Let the arm reach behind you",
+    "Curl forward without moving the elbow"
+   ],
+   "aliases": [
+    "Behind-the-body cable curl"
+   ]
+  },
+  {
+   "id": "reverse-curl",
+   "name": "Reverse curl",
+   "bodyPart": "Arms",
+   "equipment": "EZ bar",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "forearms",
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Overhand grip",
+    "Curl with wrists straight",
+    "Lower slowly"
+   ],
+   "aliases": [
+    "Reverse-grip curl"
+   ]
+  },
+  {
+   "id": "drag-curl",
+   "name": "Drag curl",
+   "bodyPart": "Arms",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "biceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Drag the bar up along your body",
+    "Elbows move back",
+    "Lower the same path"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "tricep-pushdown",
+   "name": "Tricep pushdown",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Elbows pinned at your sides",
+    "Push the bar down until arms are straight",
+    "Let it rise only to about chest height"
+   ],
+   "aliases": [
+    "Cable pushdown",
+    "Triceps pushdown"
+   ]
+  },
+  {
+   "id": "rope-pushdown",
+   "name": "Rope pushdown",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Rope on a high pulley",
+    "Push down and spread the rope at the bottom",
+    "Keep elbows still"
+   ],
+   "aliases": [
+    "Rope tricep pushdown"
+   ]
+  },
+  {
+   "id": "single-arm-cable-pushdown",
+   "name": "Single-arm cable pushdown",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "One handle on a high pulley",
+    "Press down to a full lockout",
+    "Control the return"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "overhead-cable-extension",
+   "name": "Overhead cable extension",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Face away from the pulley with rope overhead",
+    "Extend arms forward and up",
+    "Let elbows bend into a deep stretch"
+   ],
+   "aliases": [
+    "Cable overhead tricep extension"
+   ]
+  },
+  {
+   "id": "overhead-tricep-extension",
+   "name": "Overhead tricep extension",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Hold one dumbbell overhead with both hands",
+    "Lower it behind the head",
+    "Extend to straight arms"
+   ],
+   "aliases": [
+    "Dumbbell overhead extension",
+    "Seated tricep extension"
+   ]
+  },
+  {
+   "id": "skull-crusher",
+   "name": "Skull crusher",
+   "bodyPart": "Arms",
+   "equipment": "EZ bar",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Lie on a bench with arms straight over your shoulders",
+    "Bend elbows to lower the bar toward your forehead",
+    "Extend without letting elbows flare"
+   ],
+   "aliases": [
+    "Lying tricep extension",
+    "EZ bar skull crusher"
+   ]
+  },
+  {
+   "id": "dumbbell-skull-crusher",
+   "name": "Dumbbell skull crusher",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Palms facing each other",
+    "Lower dumbbells beside your head",
+    "Extend back up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "tricep-kickback",
+   "name": "Tricep kickback",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Hinge forward, upper arm parallel to the floor",
+    "Straighten the arm behind you",
+    "Keep the upper arm still"
+   ],
+   "aliases": [
+    "Dumbbell kickback"
+   ]
+  },
+  {
+   "id": "cable-kickback",
+   "name": "Cable kickback",
+   "bodyPart": "Arms",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Low pulley, hinge forward",
+    "Extend the arm straight back",
+    "Hold for a beat"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "tricep-dip-machine",
+   "name": "Tricep dip machine",
+   "bodyPart": "Arms",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [
+    "chest"
+   ],
+   "cues": [
+    "Sit upright and grip the handles",
+    "Push down to straight arms",
+    "Control the return"
+   ],
+   "aliases": [
+    "Seated dip machine",
+    "Machine dip"
+   ]
+  },
+  {
+   "id": "bench-dip",
+   "name": "Bench dip",
+   "bodyPart": "Arms",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Hands on a bench behind you",
+    "Lower until elbows are near 90 degrees",
+    "Press up"
+   ],
+   "aliases": [
+    "Tricep dip"
+   ]
+  },
+  {
+   "id": "jm-press",
+   "name": "JM press",
+   "bodyPart": "Arms",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "triceps"
+   ],
+   "secondaryMuscles": [
+    "chest"
+   ],
+   "cues": [
+    "Close grip, lower the bar toward the chin",
+    "Elbows point forward",
+    "Press back up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "wrist-curl",
+   "name": "Wrist curl",
+   "bodyPart": "Arms",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "forearms"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Forearms on your thighs, palms up",
+    "Let the bar roll to the fingers",
+    "Curl the wrists up"
+   ],
+   "aliases": [
+    "Barbell wrist curl"
+   ]
+  },
+  {
+   "id": "reverse-wrist-curl",
+   "name": "Reverse wrist curl",
+   "bodyPart": "Arms",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "forearms"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Forearms on a bench, palms down",
+    "Lift the back of the hand",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "farmers-carry",
+   "name": "Farmer's carry",
+   "bodyPart": "Full body",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "forearms",
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "abs",
+    "glutes"
+   ],
+   "cues": [
+    "Heavy dumbbells at your sides",
+    "Walk tall with short, quick steps",
+    "Don't let the shoulders round"
+   ],
+   "aliases": [
+    "Farmers walk",
+    "Farmer walk"
+   ]
+  },
+  {
+   "id": "dead-hang",
+   "name": "Dead hang",
+   "bodyPart": "Arms",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "forearms"
+   ],
+   "secondaryMuscles": [
+    "lats"
+   ],
+   "cues": [
+    "Hang from a bar with straight arms",
+    "Relax the shoulders or keep them gently engaged",
+    "Hold as long as you can"
+   ],
+   "aliases": [
+    "Bar hang"
+   ]
+  },
+  {
+   "id": "plate-pinch",
+   "name": "Plate pinch",
+   "bodyPart": "Arms",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "forearms"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Pinch two plates together, smooth sides out",
+    "Hold at your side",
+    "Time it"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "squat",
+   "name": "Squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors",
+    "lower back"
+   ],
+   "cues": [
+    "Bar on the upper back, feet about shoulder width",
+    "Sit down between your heels, knees following toes",
+    "Drive up through the whole foot"
+   ],
+   "aliases": [
+    "Back squat",
+    "Barbell squat",
+    "Barbell back squat"
+   ]
+  },
+  {
+   "id": "front-squat",
+   "name": "Front squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "upper back",
+    "abs"
+   ],
+   "cues": [
+    "Bar resting on the front of the shoulders, elbows high",
+    "Stay upright as you sit down",
+    "Drive elbows up out of the bottom"
+   ],
+   "aliases": [
+    "Barbell front squat"
+   ]
+  },
+  {
+   "id": "paused-squat",
+   "name": "Paused squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors"
+   ],
+   "cues": [
+    "Hold at the bottom for two seconds",
+    "Stay tight while paused",
+    "Drive up without bouncing"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "box-squat",
+   "name": "Box squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "adductors"
+   ],
+   "cues": [
+    "Sit back to a box at parallel",
+    "Touch lightly, keep tension",
+    "Drive up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "low-bar-squat",
+   "name": "Low-bar squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "lower back"
+   ],
+   "cues": [
+    "Bar sits lower on the back of the shoulders",
+    "More forward lean than a high-bar squat",
+    "Push hips back and down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "zercher-squat",
+   "name": "Zercher squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "upper back",
+    "abs"
+   ],
+   "cues": [
+    "Hold the bar in the crook of your elbows",
+    "Stay upright",
+    "Squat to depth"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "smith-machine-squat",
+   "name": "Smith machine squat",
+   "bodyPart": "Legs",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors"
+   ],
+   "cues": [
+    "Feet slightly in front of the bar",
+    "Unhook and sit down",
+    "Drive up through the heels"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "goblet-squat",
+   "name": "Goblet squat",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "abs",
+    "adductors"
+   ],
+   "cues": [
+    "Hold a dumbbell at your chest",
+    "Elbows inside the knees at the bottom",
+    "Stand up tall"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "kettlebell-goblet-squat",
+   "name": "Kettlebell goblet squat",
+   "bodyPart": "Legs",
+   "equipment": "Kettlebell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "abs"
+   ],
+   "cues": [
+    "Hold the bell by the horns at your chest",
+    "Sit deep between your knees",
+    "Drive up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "hack-squat",
+   "name": "Hack squat",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "glutes"
+   ],
+   "cues": [
+    "Shoulders under the pads, feet mid-platform",
+    "Lower until thighs are at least parallel",
+    "Press up through the whole foot"
+   ],
+   "aliases": [
+    "Machine hack squat"
+   ]
+  },
+  {
+   "id": "pendulum-squat",
+   "name": "Pendulum squat",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "glutes"
+   ],
+   "cues": [
+    "Back against the pad, feet set",
+    "Lower deep in a smooth arc",
+    "Drive up without locking hard"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "belt-squat",
+   "name": "Belt squat",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors"
+   ],
+   "cues": [
+    "Belt around your hips",
+    "Squat down with an upright torso",
+    "Push up through the floor"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "v-squat",
+   "name": "V-squat",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Shoulders under the pads",
+    "Sit down and back",
+    "Press up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "leg-press",
+   "name": "Leg press",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors",
+    "hamstrings"
+   ],
+   "cues": [
+    "Feet shoulder width in the middle of the platform",
+    "Lower until knees are near 90 degrees",
+    "Press up without locking the knees"
+   ],
+   "aliases": [
+    "45-degree leg press",
+    "Sled leg press"
+   ]
+  },
+  {
+   "id": "seated-leg-press",
+   "name": "Seated leg press",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Back flat against the seat",
+    "Bring knees toward your chest under control",
+    "Press through the heels, don't lock out"
+   ],
+   "aliases": [
+    "Horizontal leg press"
+   ]
+  },
+  {
+   "id": "single-leg-leg-press",
+   "name": "Single-leg leg press",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "One foot centred on the platform",
+    "Lower slowly",
+    "Press without twisting"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "leg-extension",
+   "name": "Leg extension",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Pad on the front of the ankles",
+    "Knees in line with the pivot",
+    "Lift to straight legs, pause, lower slowly"
+   ],
+   "aliases": [
+    "Machine leg extension",
+    "Quad extension"
+   ]
+  },
+  {
+   "id": "single-leg-extension",
+   "name": "Single-leg extension",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "One leg at a time",
+    "Pause at the top",
+    "Slow lowering"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "leg-curl",
+   "name": "Leg curl",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "calves"
+   ],
+   "cues": [
+    "Pad just above the heels",
+    "Curl as far as you can",
+    "Lower with control"
+   ],
+   "aliases": [
+    "Hamstring curl"
+   ]
+  },
+  {
+   "id": "lying-leg-curl",
+   "name": "Lying leg curl",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "calves"
+   ],
+   "cues": [
+    "Lie face down, knees just off the bench",
+    "Keep hips pressed into the pad",
+    "Curl heels toward your glutes, lower slowly"
+   ],
+   "aliases": [
+    "Prone leg curl"
+   ]
+  },
+  {
+   "id": "seated-leg-curl",
+   "name": "Seated leg curl",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "calves"
+   ],
+   "cues": [
+    "Lock the thigh pad down firmly",
+    "Curl the heels under the seat",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "nordic-curl",
+   "name": "Nordic curl",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "hamstrings"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Kneel with ankles held down",
+    "Lower your body forward as slowly as you can",
+    "Catch yourself, then pull back up"
+   ],
+   "aliases": [
+    "Nordic hamstring curl"
+   ]
+  },
+  {
+   "id": "romanian-deadlift",
+   "name": "Romanian deadlift",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "lower back",
+    "forearms"
+   ],
+   "cues": [
+    "Soft knees, push the hips straight back",
+    "Slide the bar down the thighs",
+    "Stop at a strong hamstring stretch, then drive hips forward"
+   ],
+   "aliases": [
+    "RDL",
+    "Barbell Romanian deadlift"
+   ]
+  },
+  {
+   "id": "dumbbell-romanian-deadlift",
+   "name": "Dumbbell Romanian deadlift",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "lower back"
+   ],
+   "cues": [
+    "Dumbbells in front of the thighs",
+    "Hinge back with a flat back",
+    "Stand up by squeezing the glutes"
+   ],
+   "aliases": [
+    "DB RDL"
+   ]
+  },
+  {
+   "id": "single-leg-romanian-deadlift",
+   "name": "Single-leg Romanian deadlift",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "abs"
+   ],
+   "cues": [
+    "Hold a dumbbell in the opposite hand",
+    "Hinge while the free leg goes back",
+    "Keep hips square"
+   ],
+   "aliases": [
+    "Single-leg RDL"
+   ]
+  },
+  {
+   "id": "stiff-leg-deadlift",
+   "name": "Stiff-leg deadlift",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "lower back",
+    "glutes"
+   ],
+   "cues": [
+    "Legs nearly straight",
+    "Lower the bar toward the feet",
+    "Stand up with a flat back"
+   ],
+   "aliases": [
+    "Stiff legged deadlift"
+   ]
+  },
+  {
+   "id": "hip-thrust",
+   "name": "Hip thrust",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "quads"
+   ],
+   "cues": [
+    "Upper back on a bench edge, bar padded across the hips",
+    "Drive through the heels until hips are level with shoulders",
+    "Tuck the chin and squeeze at the top"
+   ],
+   "aliases": [
+    "Barbell hip thrust"
+   ]
+  },
+  {
+   "id": "machine-hip-thrust",
+   "name": "Machine hip thrust",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Back against the pad, belt over hips",
+    "Drive up to full extension",
+    "Pause and lower"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "smith-machine-hip-thrust",
+   "name": "Smith machine hip thrust",
+   "bodyPart": "Legs",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Bar over the hips with a pad",
+    "Back on a bench",
+    "Drive up and squeeze"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "single-leg-hip-thrust",
+   "name": "Single-leg hip thrust",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Upper back on a bench, one foot down",
+    "Drive the hip up",
+    "Keep the pelvis level"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "glute-bridge",
+   "name": "Glute bridge",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Lie on your back, feet flat",
+    "Press hips up",
+    "Squeeze at the top"
+   ],
+   "aliases": [
+    "Hip bridge"
+   ]
+  },
+  {
+   "id": "barbell-glute-bridge",
+   "name": "Barbell glute bridge",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Lie on the floor with the bar over your hips",
+    "Drive hips up",
+    "Pause at the top"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "cable-pull-through",
+   "name": "Cable pull-through",
+   "bodyPart": "Legs",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Face away from a low pulley, rope between your legs",
+    "Hinge back",
+    "Snap hips forward to stand"
+   ],
+   "aliases": [
+    "Pull-through"
+   ]
+  },
+  {
+   "id": "cable-glute-kickback",
+   "name": "Cable glute kickback",
+   "bodyPart": "Legs",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Ankle strap on a low pulley",
+    "Kick the leg straight back",
+    "Don't arch the lower back"
+   ],
+   "aliases": [
+    "Glute kickback"
+   ]
+  },
+  {
+   "id": "hip-abduction",
+   "name": "Hip abduction",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "abductors",
+    "glutes"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Sit upright, pads on the outside of the knees",
+    "Push the legs out",
+    "Control the return"
+   ],
+   "aliases": [
+    "Abductor machine",
+    "Hip abductor"
+   ]
+  },
+  {
+   "id": "hip-adduction",
+   "name": "Hip adduction",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "adductors"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Pads on the inside of the knees",
+    "Squeeze legs together",
+    "Return slowly"
+   ],
+   "aliases": [
+    "Adductor machine",
+    "Hip adductor"
+   ]
+  },
+  {
+   "id": "bulgarian-split-squat",
+   "name": "Bulgarian split squat",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors",
+    "hamstrings"
+   ],
+   "cues": [
+    "Rear foot on a bench, front foot far enough forward",
+    "Drop the back knee straight down",
+    "Push through the front heel"
+   ],
+   "aliases": [
+    "Rear-foot elevated split squat",
+    "RFESS"
+   ]
+  },
+  {
+   "id": "barbell-bulgarian-split-squat",
+   "name": "Barbell Bulgarian split squat",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors"
+   ],
+   "cues": [
+    "Bar on the upper back",
+    "Rear foot on a bench",
+    "Lower straight down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "split-squat",
+   "name": "Split squat",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "adductors"
+   ],
+   "cues": [
+    "Staggered stance, both feet on the floor",
+    "Lower the back knee toward the ground",
+    "Stand back up without moving the feet"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "lunge",
+   "name": "Lunge",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "adductors"
+   ],
+   "cues": [
+    "Step forward and lower the back knee toward the floor",
+    "Front knee tracks over the toes",
+    "Push back to the start"
+   ],
+   "aliases": [
+    "Dumbbell lunge",
+    "Forward lunge"
+   ]
+  },
+  {
+   "id": "reverse-lunge",
+   "name": "Reverse lunge",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Step back into the lunge",
+    "Keep the torso upright",
+    "Push through the front heel to return"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "walking-lunge",
+   "name": "Walking lunge",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "adductors"
+   ],
+   "cues": [
+    "Step forward into each lunge",
+    "Keep the torso tall",
+    "Drive into the next step"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "barbell-lunge",
+   "name": "Barbell lunge",
+   "bodyPart": "Legs",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Bar on the upper back",
+    "Step forward and lower",
+    "Push back to standing"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "smith-machine-lunge",
+   "name": "Smith machine lunge",
+   "bodyPart": "Legs",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Split stance under the bar",
+    "Drop the back knee",
+    "Drive up"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "bodyweight-lunge",
+   "name": "Bodyweight lunge",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Hands on hips",
+    "Step and lower under control",
+    "Alternate legs"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "step-up",
+   "name": "Step-up",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings"
+   ],
+   "cues": [
+    "Whole foot on a box or bench",
+    "Push through the top foot, not the back one",
+    "Lower slowly"
+   ],
+   "aliases": [
+    "Dumbbell step-up"
+   ]
+  },
+  {
+   "id": "lateral-lunge",
+   "name": "Lateral lunge",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "adductors",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "quads"
+   ],
+   "cues": [
+    "Step wide to the side",
+    "Sit back into that hip",
+    "Push back to centre"
+   ],
+   "aliases": [
+    "Side lunge"
+   ]
+  },
+  {
+   "id": "bodyweight-squat",
+   "name": "Bodyweight squat",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Feet shoulder width",
+    "Sit down as low as is comfortable",
+    "Stand tall"
+   ],
+   "aliases": [
+    "Air squat"
+   ]
+  },
+  {
+   "id": "jump-squat",
+   "name": "Jump squat",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "calves"
+   ],
+   "cues": [
+    "Squat to about parallel",
+    "Jump up explosively",
+    "Land softly and go again"
+   ],
+   "aliases": [
+    "Squat jump"
+   ]
+  },
+  {
+   "id": "wall-sit",
+   "name": "Wall sit",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [
+    "glutes"
+   ],
+   "cues": [
+    "Back flat against a wall",
+    "Thighs parallel to the floor",
+    "Hold"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "sissy-squat",
+   "name": "Sissy squat",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Rise onto your toes",
+    "Lean back as the knees travel forward",
+    "Hold something for balance"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "pistol-squat",
+   "name": "Pistol squat",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "abs"
+   ],
+   "cues": [
+    "Stand on one leg, other leg forward",
+    "Lower to the bottom under control",
+    "Stand without touching down"
+   ],
+   "aliases": [
+    "Single-leg squat"
+   ]
+  },
+  {
+   "id": "box-jump",
+   "name": "Box jump",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "calves"
+   ],
+   "cues": [
+    "Swing the arms and jump onto the box",
+    "Land softly in a quarter squat",
+    "Step down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "calf-raise",
+   "name": "Calf raise",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "calves"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Balls of the feet on the edge",
+    "Lower the heels to a full stretch",
+    "Rise as high as possible and pause"
+   ],
+   "aliases": [
+    "Standing calf raise",
+    "Machine calf raise"
+   ]
+  },
+  {
+   "id": "seated-calf-raise",
+   "name": "Seated calf raise",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "calves"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Pads on the lower thighs",
+    "Lower heels fully",
+    "Press up and hold"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "leg-press-calf-raise",
+   "name": "Leg press calf raise",
+   "bodyPart": "Legs",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "calves"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Balls of the feet on the bottom of the platform",
+    "Press with the ankles only",
+    "Full stretch each rep"
+   ],
+   "aliases": [
+    "Calf press"
+   ]
+  },
+  {
+   "id": "smith-machine-calf-raise",
+   "name": "Smith machine calf raise",
+   "bodyPart": "Legs",
+   "equipment": "Smith machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "calves"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Stand on a step under the bar",
+    "Full stretch at the bottom",
+    "Rise and pause"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "single-leg-calf-raise",
+   "name": "Single-leg calf raise",
+   "bodyPart": "Legs",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "calves"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Hold a dumbbell and a rail",
+    "One foot on a step",
+    "Slow up and down"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "tibialis-raise",
+   "name": "Tibialis raise",
+   "bodyPart": "Legs",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "tibialis"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Back against a wall, heels forward",
+    "Lift the toes toward the shins",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "plank",
+   "name": "Plank",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "obliques",
+    "front delts"
+   ],
+   "cues": [
+    "Forearms under shoulders",
+    "Squeeze glutes, ribs down",
+    "Hold one straight line"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "weighted-plank",
+   "name": "Weighted plank",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "obliques"
+   ],
+   "cues": [
+    "Plate on the upper back",
+    "Keep hips level",
+    "Hold"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "side-plank",
+   "name": "Side plank",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "obliques"
+   ],
+   "secondaryMuscles": [
+    "abs",
+    "glutes"
+   ],
+   "cues": [
+    "Elbow under the shoulder",
+    "Lift hips into a straight line",
+    "Hold each side"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "crunch",
+   "name": "Crunch",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Lie on your back, knees bent",
+    "Curl the shoulders off the floor",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "machine-crunch",
+   "name": "Machine crunch",
+   "bodyPart": "Core",
+   "equipment": "Machine",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "obliques"
+   ],
+   "cues": [
+    "Set the seat so you fold at the waist",
+    "Curl the ribs toward the hips",
+    "Return slowly without letting the stack rest"
+   ],
+   "aliases": [
+    "Ab crunch machine",
+    "Seated crunch machine"
+   ]
+  },
+  {
+   "id": "cable-crunch",
+   "name": "Cable crunch",
+   "bodyPart": "Core",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Kneel holding a rope behind your head",
+    "Curl the ribs toward the hips",
+    "Keep the hips still"
+   ],
+   "aliases": [
+    "Kneeling cable crunch"
+   ]
+  },
+  {
+   "id": "decline-crunch",
+   "name": "Decline crunch",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Lock feet on a decline bench",
+    "Curl up, don't yank the neck",
+    "Lower with control"
+   ],
+   "aliases": [
+    "Decline sit-up"
+   ]
+  },
+  {
+   "id": "sit-up",
+   "name": "Sit-up",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Feet anchored or flat",
+    "Curl up to sitting",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "hanging-leg-raise",
+   "name": "Hanging leg raise",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Hang from a bar with straight arms",
+    "Lift the legs by tilting the pelvis up",
+    "Lower without swinging"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "hanging-knee-raise",
+   "name": "Hanging knee raise",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Hang from a bar",
+    "Pull the knees to the chest",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "captains-chair-leg-raise",
+   "name": "Captain's chair leg raise",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Back against the pad, forearms on the rests",
+    "Raise knees or straight legs",
+    "No swinging"
+   ],
+   "aliases": [
+    "Vertical knee raise",
+    "Roman chair leg raise"
+   ]
+  },
+  {
+   "id": "lying-leg-raise",
+   "name": "Lying leg raise",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Lower back pressed into the floor",
+    "Lower straight legs slowly",
+    "Raise back to vertical"
+   ],
+   "aliases": [
+    "Leg raise"
+   ]
+  },
+  {
+   "id": "reverse-crunch",
+   "name": "Reverse crunch",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Lie on your back, knees bent",
+    "Roll the hips up off the floor",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "ab-wheel-rollout",
+   "name": "Ab wheel rollout",
+   "bodyPart": "Core",
+   "equipment": "Other",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "lats",
+    "front delts"
+   ],
+   "cues": [
+    "Kneel with the wheel under your shoulders",
+    "Roll out while keeping ribs down",
+    "Pull back with your abs"
+   ],
+   "aliases": [
+    "Ab rollout",
+    "Ab wheel"
+   ]
+  },
+  {
+   "id": "dead-bug",
+   "name": "Dead bug",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Lie on your back, arms and knees up",
+    "Lower the opposite arm and leg",
+    "Keep the lower back flat"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "hollow-hold",
+   "name": "Hollow hold",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Lower back pressed into the floor",
+    "Arms and legs extended just off the ground",
+    "Hold"
+   ],
+   "aliases": [
+    "Hollow body hold"
+   ]
+  },
+  {
+   "id": "russian-twist",
+   "name": "Russian twist",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "obliques"
+   ],
+   "secondaryMuscles": [
+    "abs"
+   ],
+   "cues": [
+    "Sit leaning back, feet up or down",
+    "Rotate side to side",
+    "Add a plate to make it harder"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "bicycle-crunch",
+   "name": "Bicycle crunch",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs",
+    "obliques"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Opposite elbow toward knee",
+    "Extend the other leg",
+    "Slow and controlled"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "mountain-climber",
+   "name": "Mountain climber",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors",
+    "front delts"
+   ],
+   "cues": [
+    "High plank position",
+    "Drive knees toward the chest one at a time",
+    "Keep hips low"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "pallof-press",
+   "name": "Pallof press",
+   "bodyPart": "Core",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "obliques",
+    "abs"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Stand side-on to a cable at chest height",
+    "Press the handle straight out",
+    "Resist the twist"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "cable-woodchop",
+   "name": "Cable woodchop",
+   "bodyPart": "Core",
+   "equipment": "Cable",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "obliques"
+   ],
+   "secondaryMuscles": [
+    "abs"
+   ],
+   "cues": [
+    "Pulley high, feet wide",
+    "Pull diagonally across the body",
+    "Rotate through the trunk"
+   ],
+   "aliases": [
+    "Woodchopper"
+   ]
+  },
+  {
+   "id": "landmine-rotation",
+   "name": "Landmine rotation",
+   "bodyPart": "Core",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "obliques"
+   ],
+   "secondaryMuscles": [
+    "abs",
+    "front delts"
+   ],
+   "cues": [
+    "Hold the bar end with straight arms",
+    "Rotate it side to side",
+    "Pivot the back foot"
+   ],
+   "aliases": [
+    "Landmine twist"
+   ]
+  },
+  {
+   "id": "side-bend",
+   "name": "Side bend",
+   "bodyPart": "Core",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "obliques"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Dumbbell in one hand",
+    "Bend to that side",
+    "Return using the opposite side"
+   ],
+   "aliases": [
+    "Dumbbell side bend"
+   ]
+  },
+  {
+   "id": "l-sit",
+   "name": "L-sit",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors",
+    "triceps"
+   ],
+   "cues": [
+    "Hands on parallettes or the floor",
+    "Lift the legs straight in front",
+    "Hold"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "toes-to-bar",
+   "name": "Toes to bar",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors",
+    "lats"
+   ],
+   "cues": [
+    "Hang from the bar",
+    "Lift toes up to touch it",
+    "Control the swing"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "v-up",
+   "name": "V-up",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "hip flexors"
+   ],
+   "cues": [
+    "Lie flat",
+    "Lift arms and legs to meet",
+    "Lower slowly"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "bird-dog",
+   "name": "Bird dog",
+   "bodyPart": "Core",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs",
+    "lower back"
+   ],
+   "secondaryMuscles": [
+    "glutes"
+   ],
+   "cues": [
+    "On hands and knees",
+    "Extend the opposite arm and leg",
+    "Keep hips level"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "suitcase-carry",
+   "name": "Suitcase carry",
+   "bodyPart": "Core",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "obliques"
+   ],
+   "secondaryMuscles": [
+    "forearms",
+    "traps"
+   ],
+   "cues": [
+    "One heavy dumbbell in one hand",
+    "Walk without leaning",
+    "Switch sides"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "power-clean",
+   "name": "Power clean",
+   "bodyPart": "Full body",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "hamstrings",
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "quads",
+    "upper back"
+   ],
+   "cues": [
+    "Start like a deadlift",
+    "Explode up and pull yourself under the bar",
+    "Catch it on the shoulders in a quarter squat"
+   ],
+   "aliases": [
+    "Clean"
+   ]
+  },
+  {
+   "id": "hang-clean",
+   "name": "Hang clean",
+   "bodyPart": "Full body",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "traps",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "quads"
+   ],
+   "cues": [
+    "Start standing, lower to above the knees",
+    "Jump and shrug",
+    "Catch high on the shoulders"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "clean-and-jerk",
+   "name": "Clean and jerk",
+   "bodyPart": "Full body",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "traps",
+    "triceps"
+   ],
+   "cues": [
+    "Clean the bar to the shoulders",
+    "Dip and drive overhead",
+    "Split or squat under it"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "power-snatch",
+   "name": "Power snatch",
+   "bodyPart": "Full body",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "hamstrings",
+    "traps"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "quads"
+   ],
+   "cues": [
+    "Wide grip",
+    "Pull explosively from the floor",
+    "Catch overhead in a partial squat"
+   ],
+   "aliases": [
+    "Snatch"
+   ]
+  },
+  {
+   "id": "thruster",
+   "name": "Thruster",
+   "bodyPart": "Full body",
+   "equipment": "Barbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "triceps"
+   ],
+   "cues": [
+    "Front squat down",
+    "Drive up and press overhead in one motion",
+    "Lower the bar back to the shoulders"
+   ],
+   "aliases": [
+    "Barbell thruster"
+   ]
+  },
+  {
+   "id": "dumbbell-thruster",
+   "name": "Dumbbell thruster",
+   "bodyPart": "Full body",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "triceps"
+   ],
+   "cues": [
+    "Dumbbells on the shoulders",
+    "Squat then drive into a press",
+    "Keep it smooth"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "kettlebell-swing",
+   "name": "Kettlebell swing",
+   "bodyPart": "Full body",
+   "equipment": "Kettlebell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "lower back",
+    "abs"
+   ],
+   "cues": [
+    "Hike the bell back between your legs",
+    "Snap the hips forward",
+    "Let the bell float to chest height"
+   ],
+   "aliases": [
+    "KB swing",
+    "Russian swing"
+   ]
+  },
+  {
+   "id": "kettlebell-clean",
+   "name": "Kettlebell clean",
+   "bodyPart": "Full body",
+   "equipment": "Kettlebell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondaryMuscles": [
+    "forearms",
+    "traps"
+   ],
+   "cues": [
+    "Swing the bell back",
+    "Pull it close to the body",
+    "Catch it in the rack position"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "kettlebell-snatch",
+   "name": "Kettlebell snatch",
+   "bodyPart": "Full body",
+   "equipment": "Kettlebell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "traps"
+   ],
+   "cues": [
+    "Hike and drive the hips",
+    "Punch the hand through at the top",
+    "Lock out overhead"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "turkish-get-up",
+   "name": "Turkish get-up",
+   "bodyPart": "Full body",
+   "equipment": "Kettlebell",
+   "logType": "reps",
+   "primaryMuscles": [
+    "front delts",
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "obliques"
+   ],
+   "cues": [
+    "Press the bell up while lying",
+    "Stand up step by step, eyes on the bell",
+    "Reverse to the floor"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "kettlebell-press",
+   "name": "Kettlebell press",
+   "bodyPart": "Shoulders",
+   "equipment": "Kettlebell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "triceps"
+   ],
+   "cues": [
+    "Bell in the rack position",
+    "Press straight up",
+    "Lower to the rack"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "dumbbell-snatch",
+   "name": "Dumbbell snatch",
+   "bodyPart": "Full body",
+   "equipment": "Dumbbell",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "glutes",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "hamstrings",
+    "traps"
+   ],
+   "cues": [
+    "Dumbbell between the feet",
+    "Drive explosively and pull high",
+    "Catch overhead"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "burpee",
+   "name": "Burpee",
+   "bodyPart": "Full body",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "chest"
+   ],
+   "secondaryMuscles": [
+    "front delts",
+    "abs"
+   ],
+   "cues": [
+    "Squat down, hands to the floor",
+    "Jump the feet back, chest down",
+    "Jump up with a clap overhead"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "wall-ball",
+   "name": "Wall ball",
+   "bodyPart": "Full body",
+   "equipment": "Other",
+   "logType": "reps",
+   "primaryMuscles": [
+    "quads",
+    "front delts"
+   ],
+   "secondaryMuscles": [
+    "glutes"
+   ],
+   "cues": [
+    "Hold a medicine ball at the chest",
+    "Squat and throw it to a target",
+    "Catch and go straight into the next rep"
+   ],
+   "aliases": [
+    "Wall ball shot"
+   ]
+  },
+  {
+   "id": "medicine-ball-slam",
+   "name": "Medicine ball slam",
+   "bodyPart": "Full body",
+   "equipment": "Other",
+   "logType": "reps",
+   "primaryMuscles": [
+    "abs",
+    "lats"
+   ],
+   "secondaryMuscles": [
+    "front delts"
+   ],
+   "cues": [
+    "Lift the ball overhead",
+    "Slam it to the floor hard",
+    "Catch and repeat"
+   ],
+   "aliases": [
+    "Ball slam"
+   ]
+  },
+  {
+   "id": "sled-push",
+   "name": "Sled push",
+   "bodyPart": "Full body",
+   "equipment": "Other",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "calves",
+    "front delts"
+   ],
+   "cues": [
+    "Hands on the poles, body angled",
+    "Drive with short powerful steps",
+    "Keep the back flat"
+   ],
+   "aliases": [
+    "Prowler push"
+   ]
+  },
+  {
+   "id": "sled-pull",
+   "name": "Sled pull",
+   "bodyPart": "Full body",
+   "equipment": "Other",
+   "logType": "weightReps",
+   "primaryMuscles": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondaryMuscles": [
+    "upper back"
+   ],
+   "cues": [
+    "Face the sled with a rope or straps",
+    "Walk backwards with short steps",
+    "Keep tension"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "battle-ropes",
+   "name": "Battle ropes",
+   "bodyPart": "Full body",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "front delts",
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "forearms"
+   ],
+   "cues": [
+    "Athletic stance",
+    "Make waves with fast arm action",
+    "Keep the core braced"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "bear-crawl",
+   "name": "Bear crawl",
+   "bodyPart": "Full body",
+   "equipment": "Bodyweight",
+   "logType": "duration",
+   "primaryMuscles": [
+    "front delts",
+    "abs"
+   ],
+   "secondaryMuscles": [
+    "quads"
+   ],
+   "cues": [
+    "Hands and toes on the floor, knees just off the ground",
+    "Crawl with opposite hand and foot",
+    "Keep hips low"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "running",
+   "name": "Running",
+   "bodyPart": "Cardio",
+   "equipment": "Other",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Easy pace you can talk at for most runs",
+    "Land under your hips",
+    "Relax the shoulders"
+   ],
+   "aliases": [
+    "Run",
+    "Outdoor run"
+   ]
+  },
+  {
+   "id": "treadmill",
+   "name": "Treadmill",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Set a slight incline for a road feel",
+    "Don't hold the rails",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Treadmill run"
+   ]
+  },
+  {
+   "id": "incline-walk",
+   "name": "Incline walk",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "calves"
+   ],
+   "cues": [
+    "Steep incline at a brisk walk",
+    "Hands off the rails",
+    "Steady breathing"
+   ],
+   "aliases": [
+    "Treadmill incline walk"
+   ]
+  },
+  {
+   "id": "walking",
+   "name": "Walking",
+   "bodyPart": "Cardio",
+   "equipment": "Other",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Brisk pace",
+    "Swing the arms",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Walk"
+   ]
+  },
+  {
+   "id": "cycling",
+   "name": "Cycling",
+   "bodyPart": "Cardio",
+   "equipment": "Other",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "quads"
+   ],
+   "cues": [
+    "Seat height so the knee is slightly bent at the bottom",
+    "Keep a steady cadence",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Bike",
+    "Outdoor cycling"
+   ]
+  },
+  {
+   "id": "stationary-bike",
+   "name": "Stationary bike",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "quads"
+   ],
+   "cues": [
+    "Adjust seat and handlebars",
+    "Steady cadence",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Exercise bike",
+    "Indoor cycling"
+   ]
+  },
+  {
+   "id": "air-bike",
+   "name": "Air bike",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "quads",
+    "front delts"
+   ],
+   "cues": [
+    "Push and pull the handles",
+    "Drive hard with the legs",
+    "Short intervals work well"
+   ],
+   "aliases": [
+    "Fan bike",
+    "Assault bike"
+   ]
+  },
+  {
+   "id": "rowing-machine",
+   "name": "Rowing machine",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "upper back",
+    "quads"
+   ],
+   "cues": [
+    "Legs, then body, then arms",
+    "Reverse on the way back",
+    "Keep the handle path level"
+   ],
+   "aliases": [
+    "Rower",
+    "Indoor rowing"
+   ]
+  },
+  {
+   "id": "elliptical",
+   "name": "Elliptical",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Stand upright",
+    "Push and pull with the arms too",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Cross trainer"
+   ]
+  },
+  {
+   "id": "stair-climber",
+   "name": "Stair climber",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "duration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "glutes",
+    "calves"
+   ],
+   "cues": [
+    "Stand upright, light hands",
+    "Full step each time",
+    "Steady pace"
+   ],
+   "aliases": [
+    "Stair machine",
+    "StairMaster"
+   ]
+  },
+  {
+   "id": "ski-erg",
+   "name": "Ski erg",
+   "bodyPart": "Cardio",
+   "equipment": "Machine",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "lats",
+    "triceps"
+   ],
+   "cues": [
+    "Reach tall",
+    "Pull down by hinging and driving the arms",
+    "Let the handles rise smoothly"
+   ],
+   "aliases": [
+    "SkiErg"
+   ]
+  },
+  {
+   "id": "swimming",
+   "name": "Swimming",
+   "bodyPart": "Cardio",
+   "equipment": "Other",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "lats",
+    "front delts"
+   ],
+   "cues": [
+    "Long, relaxed strokes",
+    "Breathe every few strokes",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Swim"
+   ]
+  },
+  {
+   "id": "jump-rope",
+   "name": "Jump rope",
+   "bodyPart": "Cardio",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "calves"
+   ],
+   "cues": [
+    "Small jumps on the balls of the feet",
+    "Turn the rope with the wrists",
+    "Stay relaxed"
+   ],
+   "aliases": [
+    "Skipping",
+    "Skipping rope"
+   ]
+  },
+  {
+   "id": "hiking",
+   "name": "Hiking",
+   "bodyPart": "Cardio",
+   "equipment": "Other",
+   "logType": "distanceDuration",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [
+    "quads",
+    "glutes"
+   ],
+   "cues": [
+    "Steady pace on hills",
+    "Short steps uphill",
+    "Log distance and time"
+   ],
+   "aliases": [
+    "Hike"
+   ]
+  },
+  {
+   "id": "jumping-jacks",
+   "name": "Jumping jacks",
+   "bodyPart": "Cardio",
+   "equipment": "Bodyweight",
+   "logType": "reps",
+   "primaryMuscles": [
+    "cardio"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Jump feet wide while raising arms",
+    "Jump back together",
+    "Keep a steady rhythm"
+   ],
+   "aliases": [
+    "Star jumps"
+   ]
+  },
+  {
+   "id": "stretching",
+   "name": "Stretching",
+   "bodyPart": "Other",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "mobility"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Hold each stretch about 30 seconds",
+    "Breathe slowly",
+    "Never force a painful range"
+   ],
+   "aliases": [
+    "Stretch"
+   ]
+  },
+  {
+   "id": "foam-rolling",
+   "name": "Foam rolling",
+   "bodyPart": "Other",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "mobility"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Roll slowly over each area",
+    "Pause on tight spots",
+    "Keep it comfortable"
+   ],
+   "aliases": [
+    "Foam roll"
+   ]
+  },
+  {
+   "id": "yoga",
+   "name": "Yoga",
+   "bodyPart": "Other",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "mobility"
+   ],
+   "secondaryMuscles": [
+    "abs"
+   ],
+   "cues": [
+    "Move with your breath",
+    "Stay within a comfortable range",
+    "Log the session length"
+   ],
+   "aliases": []
+  },
+  {
+   "id": "warm-up",
+   "name": "Warm-up",
+   "bodyPart": "Other",
+   "equipment": "Other",
+   "logType": "duration",
+   "primaryMuscles": [
+    "mobility"
+   ],
+   "secondaryMuscles": [],
+   "cues": [
+    "Light cardio first",
+    "Then a few lighter sets of the first lift",
+    "Log the time"
+   ],
+   "aliases": [
+    "Warmup"
+   ]
+  }
+ ]
+}
