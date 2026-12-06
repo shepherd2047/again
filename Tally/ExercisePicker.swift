@@ -339,11 +339,10 @@ private struct PickerScreen: View {
         let done = visible.filter { usage[$0.id] != nil }
             .sorted { (usage[$0.id]?.last ?? .distantPast) > (usage[$1.id]?.last ?? .distantPast) }
         let rest = visible.filter { usage[$0.id] == nil }
-        let groups: [(String, [ExerciseInfo])] = (Equipment.allCases.map(Optional.some) + [nil]).compactMap { eq in
-            let items = rest.filter { $0.equipment == eq || (eq == .other && $0.equipment == nil) }
-            if eq == nil { return nil }
-            return items.isEmpty ? nil : (eq!.rawValue, items.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending })
+        let groups: [(String, [ExerciseInfo])] = Equipment.allCases.compactMap { eq in
+            let items = rest.filter { ($0.equipment ?? .other) == eq }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            return items.isEmpty ? nil : (eq.rawValue, items)
         }
 
         if !done.isEmpty {
@@ -510,7 +509,8 @@ private struct PickerScreen: View {
         let reps = s.reps.map(String.init) ?? "–"
         switch type {
         case .reps: return "BW × \(reps)"
-        case .weightedBodyweight, .assistedBodyweight where (s.weightKg ?? 0) <= 0: return "BW × \(reps)"
+        case .weightedBodyweight, .assistedBodyweight:
+            return (s.weightKg ?? 0) > 0 ? Lift.text(s, type, store.settings.unit) : "BW × \(reps)"
         default: return Lift.text(s, type, store.settings.unit)
         }
     }
