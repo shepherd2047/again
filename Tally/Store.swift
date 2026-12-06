@@ -119,7 +119,7 @@ final class Store {
         enc.dateEncodingStrategy = .iso8601
         guard let data = try? enc.encode(snapshot) else { return nil }
         let day = Date.now.formatted(.iso8601.year().month().day())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Tally workouts \(day).json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Again workouts \(day).json")
         do { try data.write(to: url, options: .atomic) } catch { return nil }
         return url
     }

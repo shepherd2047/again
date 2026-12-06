@@ -395,7 +395,7 @@ struct WorkoutView: View {
                 .font(.display(34))
                 .tracking(-1)
                 .foregroundStyle(Color.tallyInk)
-            Text("Pick a lift and Tally will show one set at a time.")
+            Text("Pick a lift and Again will show one set at a time.")
                 .font(.text(15))
                 .foregroundStyle(Color.tallyMuted)
         }
