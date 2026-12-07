@@ -2,6 +2,15 @@ name: Build and screenshots
 
 # Builds the app on a GitHub-hosted Mac and saves simulator screenshots of the
 # main screens, so a change can be checked without opening Xcode locally.
+#
+# Two jobs start together. "Compile" reports the build result in about a minute.
+# "Screenshots" spends that minute booting a simulator on its own machine, then
+# installs the app Compile built. Booting and compiling on one machine at the
+# same time was measured to be far slower than either alone.
+#
+# One screen only:    gh workflow run build.yml --ref <branch> -f shots="live-dark"
+# Compile only:       gh workflow run build.yml --ref <branch> -f shots=none
+# Names:              scripts/ci-screenshots.sh names
 on:
   pull_request:
   push:
@@ -23,61 +32,22 @@ concurrency:
 env:
   # Pull requests and pushes have no input and take the full set.
   SHOTS: ${{ inputs.shots || 'all' }}
+  APP_ARTIFACT: app-${{ github.run_attempt }}
 
 jobs:
-  build:
+  compile:
+    name: Compile
     runs-on: macos-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - id: serial-262
-            early: 0
-            sim_os: "26.2"
-          - id: serial-265
-            early: 0
-          - id: cachehit-265-early
-            early: 1
-            sim_set: /Users/runner/ci-simset
-            cache_key: simset-exp1-cache-265
-          - id: cachehit-265-serial
-            early: 0
-            sim_set: /Users/runner/ci-simset
-            cache_key: simset-exp1-cache-265
-          - id: cachesave-262
-            early: 0
-            sim_os: "26.2"
-            sim_set: /Users/runner/ci-simset
-            cache_key: simset-exp2-262
-    env:
-      SIM_OS: ${{ matrix.sim_os }}
-      SIM_SET: ${{ matrix.sim_set }}
-      SHOT_DEBUG: 1
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - name: Select the newest Xcode on the runner
         run: |
-          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-          sudo xcode-select -s "$newest"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
-          sysctl -n hw.ncpu hw.memsize
-          xcrun simctl list runtimes
 
-      - name: Restore the booted simulator
-        if: matrix.sim_set
-        id: simcache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ matrix.sim_set }}
-          key: ${{ matrix.cache_key }}
-
-      # Started before the compile so the two overlap; also rejects a mistyped name.
-      - name: Start the simulator
-        if: env.SHOTS != 'none' && matrix.early == 1
-        run: scripts/ci-screenshots.sh boot $SHOTS
-
+      # Prints each error and warning once; errors also become annotations.
       - name: Build for the iPhone simulator
         run: |
           set -o pipefail
@@ -93,35 +63,101 @@ jobs:
             | tee build.log | scripts/ci-build-filter.sh
           grep -q '\*\* BUILD SUCCEEDED \*\*' build.log
 
-      - name: Take screenshots
+      # A tar keeps the executable bits that a plain artifact upload drops.
+      - name: Pack the app for the Screenshots job
         if: env.SHOTS != 'none'
-        run: scripts/ci-screenshots.sh shoot build/Build/Products/Debug-iphonesimulator ci-screenshots $SHOTS
+        run: tar -C build/Build/Products/Debug-iphonesimulator -cf app.tar "$(cd build/Build/Products/Debug-iphonesimulator && ls -d *.app | head -1)"
 
-      - name: Simulator size
-        if: always()
-        run: |
-          du -sh ~/Library/Developer/CoreSimulator/Devices/"$(cat "$RUNNER_TEMP/ci-sim/udid")" || true
-          du -sh /Users/runner/ci-simset || true
-          tail -5 "$RUNNER_TEMP/ci-sim/boot.log" || true
-
-      - name: Save the booted simulator
-        if: matrix.sim_set && steps.simcache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ matrix.sim_set }}
-          key: ${{ matrix.cache_key }}
-
-      - name: Upload screenshots
-        if: always() && env.SHOTS != 'none'
+      - name: Upload the app
+        if: env.SHOTS != 'none'
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots-${{ matrix.id }}
-          path: ci-screenshots
-          if-no-files-found: warn
+          name: ${{ env.APP_ARTIFACT }}
+          path: app.tar
+          retention-days: 1
+          compression-level: 1
 
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-${{ matrix.id }}
+          name: build-log
           path: build.log
+
+  screenshots:
+    name: Screenshots
+    if: (inputs.shots || 'all') != 'none'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      # The oldest iOS on the runner image boots in about half the time of the newest.
+      SIM_OS: "26.2"
+      SHOT_DEBUG: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode on the runner
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+
+      # Also rejects a mistyped screenshot name before anything slow happens.
+      - name: Start the simulator
+        run: scripts/ci-screenshots.sh boot $SHOTS
+
+      - name: Wait for the compiled app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          until gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$APP_ARTIFACT" -D app 2>/dev/null; do
+            result="$(gh api "$jobs" --jq '.jobs[] | select(.name == "Compile") | .conclusion // ""' || true)"
+            if [ -n "$result" ] && [ "$result" != success ]; then
+              echo "::error::Compile ended with '$result', so there is no app to screenshot."
+              exit 1
+            fi
+            if [ "$result" = success ]; then
+              late=$((${late:-0} + 1))
+              if [ "$late" -gt 12 ]; then echo "::error::Compile succeeded but its app artifact never appeared."; exit 1; fi
+            fi
+            sleep 5
+          done
+          tar -C app -xf app/app.tar
+
+      - name: Take screenshots
+        run: scripts/ci-screenshots.sh shoot app ci-screenshots $SHOTS
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ci-screenshots
+          if-no-files-found: warn
+
+  # TEMPORARY experiment: one job, serial, simulator restored from a cache.
+  exp-cache:
+    name: exp-cache-262
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      SIM_OS: "26.2"
+      SIM_SET: /Users/runner/ci-simset
+      SHOT_DEBUG: 1
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /Users/runner/ci-simset
+          key: simset-exp2-262
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project Tally.xcodeproj -scheme Tally -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
+            | tee build.log | scripts/ci-build-filter.sh
+      - name: Take screenshots
+        run: scripts/ci-screenshots.sh shoot build/Build/Products/Debug-iphonesimulator ci-screenshots $SHOTS

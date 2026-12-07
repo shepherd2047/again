@@ -14,7 +14,8 @@
 # -dark suffix (number-pad-dark, settings-dark, ...).
 #
 # Environment (all optional):
-#   SIM_OS      iOS version of the simulator, e.g. 26.2 (default: newest installed)
+#   SIM_OS      iOS version of the simulator, e.g. 26.2 (default, and the
+#               fallback when that version is not installed: newest)
 #   SIM_DEVICE  exact device name, e.g. "iPhone 17" (default: newest plain or Pro iPhone)
 #   SIM_SET     directory of a private simulator device set (created if missing),
 #               so a booted device can be cached between runs
@@ -76,14 +77,12 @@ pick_device() {
 import json, os, re, sys
 want_os = os.environ.get("SIM_OS", "").strip()
 want_dev = os.environ.get("SIM_DEVICE", "").strip()
-best = None
+found = []
 for runtime, devs in json.load(sys.stdin)["devices"].items():
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not m:
         continue
     ver = (int(m.group(1)), int(m.group(2)))
-    if want_os and "%d.%d" % ver != want_os:
-        continue
     for x in devs:
         n = x["name"]
         if want_dev:
@@ -92,10 +91,13 @@ for runtime, devs in json.load(sys.stdin)["devices"].items():
         elif not n.startswith("iPhone"):
             continue
         rank = (ver, 0 if re.fullmatch(r"iPhone \d+( Pro)?", n) else -1, n)
-        if best is None or rank > best[0]:
-            best = (rank, x["udid"], x["deviceTypeIdentifier"], runtime, n)
-if best is None:
-    sys.exit("no matching iPhone simulator (SIM_OS=%r SIM_DEVICE=%r)" % (want_os, want_dev))
+        found.append((rank, x["udid"], x["deviceTypeIdentifier"], runtime, n))
+if not found:
+    sys.exit("no matching iPhone simulator (SIM_DEVICE=%r)" % want_dev)
+wanted = [f for f in found if "%d.%d" % f[0][0] == want_os]
+if want_os and not wanted:
+    print("::warning::No iOS %s simulator on this runner; using the newest instead. Update SIM_OS in build.yml." % want_os, file=sys.stderr)
+best = max(wanted or found)
 print(best[1], best[2], best[3], best[4].replace(" ", "_"))
 '
 }
@@ -154,7 +156,7 @@ boot_summary() {
 # (a running clock) is taken as it is after SETTLE_MAX seconds. A screen that
 # is still blank then gets until BLANK_MAX, and fails the shot after that.
 MIN_BYTES=300000
-SETTLE_MAX=5
+SETTLE_MAX=4
 BLANK_MAX=90
 settle() {
   local dest="$1" start same=0 frames=0 size
