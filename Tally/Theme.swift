@@ -30,8 +30,10 @@ extension Color {
     static let tallyOnInk = dynamic(0xFBF7F0, 0x151312)
     /// Text on a knob: the knob is cream in dark mode, so its text is dark in both modes.
     static let tallyOnKnob = dynamic(0x1A1715, 0x151312)
-    /// Secondary text ("sub").
-    static let tallyMuted = dynamic(0x6B655E, 0xA59F96)
+    /// Secondary text ("sub"). Machined metal (Metal.swift) has greyer light surfaces and a sheen on dark ones,
+    /// so sub is a step darker in light (was #6B655E) and a step lighter in dark (was #A59F96): its contrast
+    /// on raised parts and wells stays at or above what it was on the flat Dial Warm surfaces.
+    static let tallyMuted = dynamic(0x58524C, 0xADA79E)
     /// Row separators: ink at 8 %.
     static let tallyHairline = dynamic(UIColor(hex: 0x1A1715, alpha: 0.08), UIColor(hex: 0xF7F3EC, alpha: 0.08))
     /// Minor and major ruler ticks.
@@ -52,10 +54,12 @@ extension Color {
 }
 
 enum Dial {
-    static let wellTop = Color.dynamic(0xDED6C9, 0x080707)
-    static let wellBottom = Color.dynamic(0xEAE3D8, 0x141211)
-    static let raisedTop = Color.dynamic(0xFFFFFF, 0x2B2825)
-    static let raisedBottom = Color.dynamic(0xF8F7F4, 0x1D1B19)
+    // Flat stand-ins for the metal surfaces (for strokes and fills that are not a full surface);
+    // the surfaces themselves are drawn by MetalSurface in Metal.swift.
+    static let wellTop = Color.dynamic(0xCCC6BC, 0x020202)
+    static let wellBottom = Color.dynamic(0xDCD7CE, 0x0B0A09)
+    static let raisedTop = Color.dynamic(0xFAF8F5, 0x2B2825)
+    static let raisedBottom = Color.dynamic(0xE4E0D9, 0x1B1917)
     static let knobTop = Color.dynamic(0xFFFFFF, 0xFFFCF6)
     static let knobBottom = Color.dynamic(0xF3F2EE, 0xDED6CA)
     static let ctaTop = Color.dynamic(0x3A3531, 0xFFFDF8)
@@ -157,59 +161,22 @@ extension View {
     /// The Dial screen background (radial gradient from top centre).
     func dialBackground() -> some View { background { DialBackground() } }
 
-    /// Recessed well: holds dials and read-only data.
-    func well<S: InsettableShape>(_ shape: S) -> some View {
-        background {
-            ZStack {
-                shape.fill(LinearGradient(colors: [Dial.wellTop, Dial.wellBottom], startPoint: .top, endPoint: .bottom))
-                // inner shadow
-                shape.strokeBorder(Dial.wellInner, lineWidth: 6).blur(radius: 5).offset(y: 2).clipShape(shape)
-                shape.strokeBorder(Color.tallyHairline.opacity(0.5), lineWidth: 1)
-            }
-            .overlay(alignment: .bottom) {
-                shape.strokeBorder(Dial.wellEdge, lineWidth: 1).mask(
-                    LinearGradient(colors: [.clear, .clear, .black], startPoint: .top, endPoint: .bottom))
-                    .offset(y: 1)
-            }
-        }
-    }
+    /// Recessed well, milled into the metal: holds dials and read-only data.
+    func well<S: InsettableShape>(_ shape: S) -> some View { metal(.well, shape) }
 
-    /// Raised surface: chips, small buttons, cards.
-    func raised<S: InsettableShape>(_ shape: S) -> some View {
-        background {
-            shape.fill(LinearGradient(colors: [Dial.raisedTop, Dial.raisedBottom], startPoint: .top, endPoint: .bottom))
-                .overlay(shape.strokeBorder(Dial.highlight, lineWidth: 1).mask(
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center)))
-                .shadow(color: Dial.shadow, radius: 1, y: 1)
-                .shadow(color: Dial.shadow.opacity(0.6), radius: 8, y: 6)
-        }
-    }
+    /// Raised metal: chips, small buttons, cards. Sinks into a shallow well while its button is held.
+    func raised<S: InsettableShape>(_ shape: S) -> some View { metal(.raised, shape) }
 
-    /// Knob: the selected value inside a well.
-    func knob<S: InsettableShape>(_ shape: S) -> some View {
-        background {
-            shape.fill(LinearGradient(colors: [Dial.knobTop, Dial.knobBottom], startPoint: .top, endPoint: .bottom))
-                .overlay(shape.strokeBorder(Dial.highlight.opacity(1.5), lineWidth: 1).mask(
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center)))
-                .shadow(color: Dial.shadow.opacity(1.2), radius: 2, y: 2)
-                .shadow(color: Dial.shadow, radius: 9, y: 8)
-        }
-    }
+    /// Cream knob: the selected value inside a well.
+    func knob<S: InsettableShape>(_ shape: S) -> some View { metal(.knob, shape) }
 
     /// Legacy name kept for older call sites: a raised card with 24 pt corners.
     func card() -> some View { raised(RoundedRectangle(cornerRadius: 24, style: .continuous)) }
 }
 
-/// The primary call to action fill: cream in dark, ink in light. Neutral shadow, no glow.
+/// The primary call to action fill: cream metal in dark, dark metal in light. Neutral shadow, no glow.
 struct CTAFill: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        Capsule()
-            .fill(LinearGradient(colors: [Dial.ctaTop, Dial.ctaBottom], startPoint: .top, endPoint: .bottom))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(scheme == .dark ? 0.6 : 0.22), lineWidth: 1)
-                .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center)))
-            .shadow(color: Dial.shadow, radius: 8, y: 6)
-    }
+    var body: some View { MetalView(surface: .cta, shape: Capsule()) }
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
@@ -220,6 +187,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
             .background { CTAFill() }
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .offset(y: configuration.isPressed ? 1 : 0)
+            .environment(\.metalPressed, configuration.isPressed)
     }
 }
