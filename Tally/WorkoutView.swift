@@ -284,7 +284,7 @@ struct WorkoutView: View {
         VStack(alignment: .leading, spacing: 0) {
             if fields.contains(.weight) {
                 let kg = s.weightKg ?? sug.weightKg
-                let barbell = type == .weightReps && store.info(ex.name)?.equipment == .barbell
+                let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 10) {
                         numeral(FieldRef(exID: ex.id, setID: s.id, kind: .weight),
@@ -293,8 +293,10 @@ struct WorkoutView: View {
                         lastLine(lastSet, type: type, unit: unit, currentKg: kg)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if barbell {
-                        BarbellPlates(totalKg: kg ?? 0, unit: unit)
+                    if let load {
+                        LoadGraphic(kind: load, totalKg: kg ?? 0,
+                                    lastKg: lastSet?.done == true ? lastSet?.weightKg : nil, unit: unit)
+                            .id(key)
                     }
                 }
                 .padding(.leading, 24)
@@ -661,25 +663,40 @@ struct WorkoutView: View {
     }
 
     #if DEBUG
-    /// Launch arguments for screenshots. -demoLogged logs two squat sets,
+    /// Launch arguments for screenshots. -demoLogged logs two sets of the first exercise (Squat),
     /// -demoRest also starts the rest timer, -demoPad opens the pad on set 3.
+    /// -demoExercise "<library name>" (with any of those) does the same on that exercise instead,
+    /// adding it to the workout if needed, e.g. "Incline dumbbell press", "Leg press", "Lat pulldown".
     private func demoSetup() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-exercises") { pickerPreselected = ["Leg press", "Lunge"]; showAddExercise = true }
-        guard ["-demoLogged", "-demoRest", "-demoPad"].contains(where: args.contains),
-              let squat = store.active?.exercises.first, squat.sets.count >= 3 else { return }
-        store.selectedExerciseID = squat.id
+        guard ["-demoLogged", "-demoRest", "-demoPad"].contains(where: args.contains) else { return }
+        var target = store.active?.exercises.first
+        if let i = args.firstIndex(of: "-demoExercise"), i + 1 < args.count {
+            let name = args[i + 1]
+            if let e = store.active?.exercises.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                target = e
+            } else if store.active != nil {
+                store.addExercises([name])
+                target = store.active?.exercises.last
+            }
+        }
+        guard let ex = target, ex.sets.count >= 3 else { return }
+        store.selectedExerciseID = ex.id
         store.rest.askedPermission = true
-        // Sets 2 and 3 a little heavier than last time, so the screenshots show a record,
-        // the "more than last time" line and a plate load.
-        for s in squat.sets[1...2] where !s.done { store.updateSet(squat.id, s.id) { $0.weightKg = 110 } }
-        for s in squat.sets.prefix(2) where !s.done { store.toggleDone(squat.id, s.id) }
-        store.updateSet(squat.id, squat.sets[1].id) { $0.rpe = 8 }
+        // Sets 2 and 3 a little heavier than last time (the next multiple of 5 kg), so the screenshots
+        // show a record, the "more than last time" line and the load drawing over last time's ghost.
+        if let lastTop = store.lastSets(for: ex.name).compactMap(\.weightKg).max(), lastTop > 0 {
+            let heavier = (lastTop / 5).rounded(.down) * 5 + 5
+            for s in ex.sets[1...2] where !s.done { store.updateSet(ex.id, s.id) { $0.weightKg = heavier } }
+        }
+        for s in ex.sets.prefix(2) where !s.done { store.toggleDone(ex.id, s.id) }
+        store.updateSet(ex.id, ex.sets[1].id) { $0.rpe = 8 }
         if args.contains("-demoRest") {
-            store.rest.start(seconds: store.settings.restSeconds, anchor: squat.sets[1].id)
+            store.rest.start(seconds: store.settings.restSeconds, anchor: ex.sets[1].id)
         }
         if args.contains("-demoPad") {
-            store.focusField(FieldRef(exID: squat.id, setID: squat.sets[2].id, kind: .weight))
+            store.focusField(FieldRef(exID: ex.id, setID: ex.sets[2].id, kind: .weight))
             store.padKey("1"); store.padKey("0"); store.padKey("5")
         }
     }
@@ -915,155 +932,5 @@ struct PressStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.75 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-/// Side view of one sleeve of a loaded barbell, with the plates for one side and a caption
-/// ("25 + 10 + 2.5 per side"). Drawn in a 150 × 100 design box (values from design/mockups/gen3.py).
-struct BarbellPlates: View {
-    let totalKg: Double
-    let unit: WeightUnit
-    @Environment(\.colorScheme) private var scheme
-
-    /// TODO: make the bar weight a setting (design/dial-style.md W3: "bar weight from Settings").
-    static func barWeight(_ unit: WeightUnit) -> Double { unit == .kg ? 20 : 45 }
-
-    enum Finish { case red, blue, yellow, green, white, steel }
-
-    struct Plate {
-        let weight: Double
-        let width: CGFloat
-        let height: CGFloat
-        let finish: Finish
-    }
-
-    static let kgPlates: [Plate] = [
-        Plate(weight: 25, width: 22, height: 98, finish: .red),
-        Plate(weight: 20, width: 20, height: 90, finish: .blue),
-        Plate(weight: 15, width: 18, height: 80, finish: .yellow),
-        Plate(weight: 10, width: 16, height: 66, finish: .green),
-        Plate(weight: 5, width: 12, height: 50, finish: .white),
-        Plate(weight: 2.5, width: 9, height: 38, finish: .steel),
-        Plate(weight: 1.25, width: 7, height: 30, finish: .steel),
-        Plate(weight: 0.5, width: 5, height: 24, finish: .steel),
-    ]
-
-    static let lbPlates: [Plate] = [
-        Plate(weight: 45, width: 22, height: 98, finish: .blue),
-        Plate(weight: 35, width: 18, height: 82, finish: .yellow),
-        Plate(weight: 25, width: 16, height: 66, finish: .green),
-        Plate(weight: 10, width: 11, height: 46, finish: .white),
-        Plate(weight: 5, width: 9, height: 38, finish: .steel),
-        Plate(weight: 2.5, width: 7, height: 30, finish: .steel),
-        Plate(weight: 1.25, width: 5, height: 24, finish: .steel),
-    ]
-
-    /// Plates for one side, heaviest first. Nil when the weight is below the bar.
-    static func perSide(_ totalKg: Double, _ unit: WeightUnit) -> [Plate]? {
-        var side = (unit.fromKg(totalKg) - barWeight(unit)) / 2
-        guard side > -0.001 else { return nil }
-        var out: [Plate] = []
-        for p in (unit == .kg ? kgPlates : lbPlates) {
-            while side >= p.weight - 0.001, out.count < 16 {
-                out.append(p)
-                side -= p.weight
-            }
-        }
-        return out
-    }
-
-    /// "25 + 10 + 2.5 per side"; repeats are grouped ("2 × 25 + 5 per side").
-    static func caption(_ plates: [Plate]) -> String {
-        guard !plates.isEmpty else { return "Empty bar" }
-        var parts: [String] = []
-        var i = 0
-        while i < plates.count {
-            var n = 1
-            while i + n < plates.count, plates[i + n].weight == plates[i].weight { n += 1 }
-            let w = Fmt.number(plates[i].weight)
-            parts.append(n > 1 ? "\(n) × \(w)" : w)
-            i += n
-        }
-        return parts.joined(separator: " + ") + " per side"
-    }
-
-    var body: some View {
-        if let plates = Self.perSide(totalKg, unit) {
-            VStack(spacing: 4) {
-                Canvas { ctx, size in draw(ctx, size: size, plates: plates) }
-                    .frame(width: 150, height: 100)
-                    .shadow(color: scheme == .dark ? Color.black.opacity(0.55) : Color(UIColor(hex: 0x3C280A, alpha: 0.28)),
-                            radius: scheme == .dark ? 7 : 6, y: 8)
-                Text(Self.caption(plates))
-                    .font(.text(12, .medium).monospacedDigit())
-                    .foregroundStyle(Color.tallyMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(width: 156)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(plates.isEmpty ? "Empty bar" : "Plates per side: \(plates.map { Fmt.number($0.weight) }.joined(separator: ", ")) \(unit.rawValue)")
-        }
-    }
-
-    private static func c(_ hex: UInt32) -> Color { Color(UIColor(hex: hex)) }
-
-    private func colors(_ f: Finish) -> (Color, Color) {
-        switch f {
-        case .red: (Self.c(0xFF5A3A), Self.c(0xC21F12))
-        case .blue: (Self.c(0x4C8EFF), Self.c(0x1C4CB4))
-        case .yellow: (Self.c(0xFFD84D), Self.c(0xC9951A))
-        case .green: (Self.c(0x4FD071), Self.c(0x1E8A3D))
-        case .white: (Self.c(0xFFFFFF), Self.c(0xCFCAC3))
-        case .steel: scheme == .dark ? (Self.c(0xF4F2EF), Self.c(0xA9A6A2)) : (Self.c(0x4A4541), Self.c(0x1F1C1A))
-        }
-    }
-
-    private func draw(_ ctx: GraphicsContext, size: CGSize, plates: [Plate]) {
-        let k = min(size.width / 150, size.height / 100)
-        func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
-            CGRect(x: x * k, y: y * k, width: w * k, height: h * k)
-        }
-        func across(_ a: Color, _ b: Color, _ rect: CGRect) -> GraphicsContext.Shading {
-            .linearGradient(Gradient(colors: [a, b]),
-                            startPoint: CGPoint(x: rect.minX, y: rect.midY), endPoint: CGPoint(x: rect.maxX, y: rect.midY))
-        }
-        func steel(_ rect: CGRect) -> GraphicsContext.Shading {
-            .linearGradient(Gradient(stops: [.init(color: Self.c(0x8E8D8B), location: 0),
-                                             .init(color: Self.c(0xE9E7E4), location: 0.45),
-                                             .init(color: Self.c(0x5E5D5B), location: 1)]),
-                            startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY))
-        }
-
-        // Bar shaft fading in from the left, shoulder, sleeve.
-        let shaft = r(0, 46.5, 44, 7)
-        ctx.fill(Path(shaft), with: across(Self.c(0x8E8D8B).opacity(0), Self.c(0x8E8D8B), shaft))
-        let shoulder = r(44, 40, 9, 20)
-        ctx.fill(Path(roundedRect: shoulder, cornerRadius: 2 * k), with: steel(shoulder))
-        let sleeve = r(53, 44, 96, 12)
-        ctx.fill(Path(roundedRect: sleeve, cornerRadius: 2 * k), with: steel(sleeve))
-
-        // Plates in loading order, squeezed if a heavy load would run off the sleeve.
-        let gap: CGFloat = 3
-        let collarWidth: CGFloat = 12
-        let need = plates.reduce(CGFloat(0)) { $0 + $1.width + gap } + collarWidth
-        let squeeze = min(1, 91 / max(need, 1))
-        var x: CGFloat = 56
-        for p in plates {
-            let w = p.width * squeeze
-            let y = 50 - p.height / 2
-            let plate = r(x, y, w, p.height)
-            let (a, b) = colors(p.finish)
-            ctx.fill(Path(roundedRect: plate, cornerRadius: min(3.5, w / 2) * k), with: across(a, b, plate))
-            if w >= 5 {
-                let stripe = r(x + 1.5 * squeeze, y + 3, max(1, 2 * squeeze), p.height - 6)
-                ctx.fill(Path(roundedRect: stripe, cornerRadius: 1 * k), with: .color(.white.opacity(0.28)))
-            }
-            x += w + gap * squeeze
-        }
-
-        // Collar.
-        let collar = r(x, 37, collarWidth * max(squeeze, 0.6), 26)
-        ctx.fill(Path(roundedRect: collar, cornerRadius: 3 * k), with: steel(collar))
     }
 }
