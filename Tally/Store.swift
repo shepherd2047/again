@@ -33,7 +33,8 @@ final class Store {
     @ObservationIgnored private var loading = false
     @ObservationIgnored var statsCache: HistoryStats?
 
-    private struct Snapshot: Codable {
+    /// The whole save file (`tally.json`). Internal so tests can read and write it.
+    struct Snapshot: Codable {
         var finished: [Workout]
         var active: Workout?
         var settings: Settings
