@@ -220,16 +220,29 @@ struct GhostPlates: View {
 /// Last time's outline drawn over today's drawing, for the parts today's drawing would hide:
 /// a thin dark line carrying light dashes, so it reads on a plate of any colour. No glow.
 /// Mask it with today's drawing; outside it the faint outline behind is already visible.
+/// Kept sparse: only last time's plates that differ from today's, plus its outermost plate.
 struct GhostOnTop: View {
     let path: Path
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 150, height: 100)
-            path.stroke(Color.black.opacity(0.55), lineWidth: 1)
-            path.stroke(Color.white.opacity(0.95), style: StrokeStyle(lineWidth: 1, dash: [2.5, 2.5]))
+            path.stroke(Color.black.opacity(0.42), lineWidth: 1)
+            path.stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [2, 2.5]))
         }
         .allowsHitTesting(false)
+    }
+
+    /// The plates of last time worth marking on top of today's: those that sit where today has
+    /// no identical plate, and the outermost one (two for a dumbbell, one per end), which shows
+    /// where last time's load ended even when today's simply adds to it.
+    static func marked(_ ghost: [PlacedPlate], over now: [PlacedPlate], ends: Int = 1) -> [PlacedPlate] {
+        func same(_ a: PlacedPlate, _ b: PlacedPlate) -> Bool {
+            abs(a.x - b.x) < 0.01 && abs(a.y - b.y) < 0.01 && abs(a.w - b.w) < 0.01 && abs(a.h - b.h) < 0.01
+        }
+        return ghost.enumerated().filter { e in
+            e.offset >= ghost.count - ends || !now.contains { same(e.element, $0) }
+        }.map { $0.element }
     }
 
     /// The outlines of placed plates, half a point inside their edges.
@@ -365,7 +378,7 @@ struct BarbellDrawing: View {
                 .compositingGroup()
                 .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 8)
             if differs(totalKg, lastKg) {
-                GhostOnTop(path: GhostOnTop.plates(ghost)).mask { solid }
+                GhostOnTop(path: GhostOnTop.plates(GhostOnTop.marked(ghost, over: now.plates))).mask { solid }
             }
             GhostPlates(plates: ghost, color: Color.tallyAccent).opacity(flash ? 1 : 0)
         }
@@ -479,7 +492,7 @@ struct DumbbellDrawing: View {
                 .compositingGroup()
                 .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 8)
             if differs(totalKg, lastKg) {
-                GhostOnTop(path: GhostOnTop.plates(ghost)).mask { solid }
+                GhostOnTop(path: GhostOnTop.plates(GhostOnTop.marked(ghost, over: now.plates, ends: 2))).mask { solid }
             }
             GhostPlates(plates: ghost, color: Color.tallyAccent).opacity(flash ? 1 : 0)
         }
@@ -707,10 +720,8 @@ struct KettlebellDrawing: View {
         let scale = KettlebellLoad.diameter(kg) / KettlebellLoad.maxDiameter
         let paint = KettlebellLoad.paint(kg)
         let d = KettlebellLoad.maxDiameter
-        let ghost: Path? = lastKg.map { last in
-            let g = KettlebellLoad.paths(diameter: KettlebellLoad.diameter(last))
-            return g.body.union(g.handle)
-        }
+        let ghostParts = lastKg.map { KettlebellLoad.paths(diameter: KettlebellLoad.diameter($0)) }
+        let ghost: Path? = ghostParts.map { $0.body.union($0.handle) }
         let solid = ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 150, height: 100)
             full.handle.fill(LinearGradient(colors: [paint.light, paint.dark],
@@ -734,8 +745,9 @@ struct KettlebellDrawing: View {
             solid
                 .compositingGroup()
                 .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 6)
-            if let ghost, differs(kg, lastKg) {
-                GhostOnTop(path: ghost).mask { solid }
+            // On the bell itself only last time's ball: the two handles nearly coincide.
+            if let ghostParts, differs(kg, lastKg) {
+                GhostOnTop(path: ghostParts.body).mask { solid }
             }
             if let ghost { ghost.stroke(Color.tallyAccent, lineWidth: 1.5).opacity(flash ? 1 : 0) }
         }
@@ -851,7 +863,7 @@ struct BeltDrawing: View {
                 .compositingGroup()
                 .shadow(color: LoadPalette.shadow(dark: dark), radius: dark ? 7 : 6, y: 6)
             if differs(kg, lastKg) {
-                GhostOnTop(path: GhostOnTop.plates(ghost, round: true)).mask { solid }
+                GhostOnTop(path: GhostOnTop.plates(GhostOnTop.marked(ghost, over: now), round: true)).mask { solid }
             }
             ForEach(ghost) { p in
                 Circle().strokeBorder(Color.tallyAccent, lineWidth: 1.5)
