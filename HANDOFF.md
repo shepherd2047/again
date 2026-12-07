@@ -30,7 +30,7 @@ screenshots/              simulator screenshots (demo data)
 docs/code-notes-2026-12-06.md   older file-by-file notes and DEBUG launch arguments
 ```
 
-DEBUG launch arguments for deterministic screenshots (details in the code notes): `-demoData`, `-noSeed`, `-tab workout|dashboard|history|progress`, `-appearance light|dark|system`, `-demoLogged`, `-demoRest`, `-demoPad`, `-exercises`, `-detail`, `-settings`, `-templateEditor`.
+DEBUG launch arguments for deterministic screenshots (details in the code notes): `-demoData`, `-noSeed`, `-tab workout|dashboard|history|progress`, `-appearance light|dark|system`, `-name <text>`, `-goal 1…7`, `-demoLogged`, `-demoRest`, `-demoPad`, `-exercises`, `-detail`, `-settings`, `-templateEditor`.
 
 ## 3. What is built and running on the phone
 

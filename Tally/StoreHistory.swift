@@ -281,7 +281,7 @@ extension Store {
         }
     }
 
-    /// -tab workout|dashboard|history|progress, -appearance light|dark,
+    /// -tab workout|dashboard|history|progress, -appearance light|dark, -name <text>, -goal 1…7,
     /// and -demoLogged / -demoRest / -demoPad (which need a workout in progress).
     func demoArguments(_ args: [String]) {
         func value(_ flag: String) -> String? {
@@ -290,6 +290,8 @@ extension Store {
         }
         if let t = value("-tab").flatMap(AppTab.init(rawValue:)) { tab = t }
         if let a = value("-appearance").flatMap(Appearance.init(rawValue:)) { settings.appearance = a }
+        if let n = value("-name") { settings.name = n }
+        if let g = value("-goal").flatMap(Int.init), (1...7).contains(g) { settings.weeklyGoal = g }
         let wantsLive = ["-demoLogged", "-demoRest", "-demoPad"].contains { args.contains($0) }
         if wantsLive, active == nil {
             var w = Workout(name: "Leg day", start: .now.addingTimeInterval(-14 * 60))

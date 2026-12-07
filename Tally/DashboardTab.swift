@@ -1,27 +1,25 @@
 import SwiftUI
 
-/// Dashboard tab: this week at a glance, a 12-week trend, where the sets went in the last
-/// 30 days, and the latest records.
+/// Dashboard tab, built from widgets: a personal greeting, this week at a glance, workouts per
+/// week against the weekly goal, where the sets went in the last 30 days, and the latest records.
 struct DashboardTab: View {
     @Environment(Store.self) private var store
-    @State private var metric: WeekMetric = .workouts
-
-    enum WeekMetric: Hashable { case workouts, volume, sets }
+    @State private var showSettings = false
 
     var body: some View {
         let unit = store.settings.unit
-        let weeks = store.weekSummaries(12)
+        let weeks = store.weekSummaries(8)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenTitle(text: "Dashboard")
-                    .padding(.top, 16)
+                header
+                    .padding(.top, 8)
                     .padding(.horizontal, 24)
                 if store.finished.isEmpty {
                     emptyState.padding(.horizontal, 24)
                 } else {
                     thisWeek(weeks, unit: unit)
-                        .padding(.top, 18)
-                    trend(weeks, unit: unit)
+                        .padding(.top, 26)
+                    perWeek(weeks)
                         .padding(.top, 30)
                     bodyParts
                         .padding(.top, 30)
@@ -36,6 +34,59 @@ struct DashboardTab: View {
         }
         .scrollIndicators(.hidden)
         .dialBackground()
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    // MARK: Greeting
+
+    private var header: some View {
+        let g = store.greeting()
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(g.kicker)
+                    .font(.text(14))
+                    .foregroundStyle(Color.tallyMuted)
+                Spacer()
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.tallyInk)
+                        .frame(width: 44, height: 44)
+                        .raised(Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Settings")
+                .padding(.trailing, -8)
+            }
+            // One line when it fits; long names wrap to two rather than shrink.
+            ViewThatFits(in: .horizontal) {
+                greetingTitle(g.title).lineLimit(1)
+                greetingTitle(g.title).lineLimit(2)
+            }
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
+            if !g.lines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(g.lines.enumerated()), id: \.offset) { i, line in
+                        Text(line)
+                            .font(.text(16, i == 0 ? .semibold : .medium).monospacedDigit())
+                            .foregroundStyle(i == 0 ? Color.tallyInk : Color.tallyMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, 8)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func greetingTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.display(34, .bold))
+            .tracking(-1)
+            .foregroundStyle(Color.tallyInk)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var emptyState: some View {
@@ -43,7 +94,7 @@ struct DashboardTab: View {
             Text("Nothing here yet")
                 .font(.display(19))
                 .foregroundStyle(Color.tallyInk)
-            Text("Finish a workout and this page shows your week, your last 12 weeks and your latest records.")
+            Text("Finish a workout and this page shows your week, your workouts against your weekly goal, and your latest records.")
                 .font(.text(15))
                 .foregroundStyle(Color.tallyMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -86,62 +137,98 @@ struct DashboardTab: View {
         }
     }
 
-    // MARK: 12-week trend
+    // MARK: Workouts per week
 
-    private func trend(_ weeks: [WeekSummary], unit: WeightUnit) -> some View {
-        let values: [Double] = weeks.map {
-            switch metric {
-            case .workouts: Double($0.workouts)
-            case .volume: unit.fromKg($0.volumeKg)
-            case .sets: Double($0.sets)
-            }
-        }
-        let top = max(values.max() ?? 1, 1)
-        // Average over finished weeks since the first trained one, so a new user isn't diluted
-        // by empty weeks before they started.
-        let past = values.dropLast().drop { $0 == 0 }
-        let avg = past.isEmpty ? 0 : past.reduce(0, +) / Double(past.count)
-        let fmt: (Double) -> String = { metric == .volume ? Self.compact($0) : Fmt.number($0.rounded()) }
-        let avgText = metric == .volume ? Self.compact(avg) : Fmt.number((avg * 10).rounded() / 10)
+    private func perWeek(_ weeks: [WeekSummary]) -> some View {
+        @Bindable var store = store
+        let goal = store.settings.weeklyGoal
+        let counts = weeks.map(\.workouts)
+        let top = Double(max(counts.max() ?? 0, goal) + 1)
+        let chartHeight: CGFloat = 112
+        // Finished weeks since the first trained one, so a new user isn't marked down for
+        // weeks before they started.
+        let past = counts.dropLast().drop { $0 == 0 }
+        let met = past.filter { $0 >= goal }.count
         return VStack(alignment: .leading, spacing: 0) {
-            SectionLabel(text: "Last 12 weeks", trailing: past.isEmpty ? nil : "Avg \(avgText) / wk")
-                .padding(.horizontal, 24)
-                .padding(.bottom, 10)
-            CapsuleSegments(options: [(WeekMetric.workouts, "Workouts"), (.volume, "Volume"), (.sets, "Sets")],
-                            selection: $metric, height: 36)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+            HStack(alignment: .center) {
+                SectionLabel(text: "Workouts per week")
+                Menu {
+                    Picker("Weekly goal", selection: $store.settings.weeklyGoal) {
+                        ForEach(1...7, id: \.self) { n in Text("\(n) per week").tag(n) }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Goal \(goal)")
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+                    }
+                    .font(.text(13, .semibold).monospacedDigit())
+                    .foregroundStyle(Color.tallyInk)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Weekly goal, \(goal) workouts")
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 2)
             VStack(spacing: 8) {
-                HStack(alignment: .bottom, spacing: 6) {
-                    ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-                        let current = i == values.count - 1
+                HStack(alignment: .bottom, spacing: 0) {
+                    ForEach(Array(counts.enumerated()), id: \.offset) { i, n in
+                        let current = i == counts.count - 1
                         Capsule()
-                            .fill(current && v > 0 ? Color.tallyAccent
-                                  : v == 0 ? Color.tallyTickMinor : Color.tallyInk)
-                            .shadow(color: current && v > 0 ? Color.tallyAccent.opacity(0.5) : .clear, radius: 6)
-                            .frame(width: 8, height: v == 0 ? 8 : max(12, CGFloat(v / top) * 96))
+                            .fill(n == 0 ? Color.tallyTickMinor
+                                  : current ? Color.tallyAccent
+                                  : n >= goal ? Color.tallyInk : Color.tallyTickMinor)
+                            .shadow(color: current && n > 0 ? Color.tallyAccent.opacity(0.5) : .clear, radius: 6)
+                            .frame(width: 10, height: n == 0 ? 10 : max(14, CGFloat(Double(n) / top) * chartHeight))
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .frame(height: 96, alignment: .bottom)
-                .animation(.snappy(duration: 0.25), value: metric)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Last 12 weeks: \(values.map(fmt).joined(separator: ", "))")
-                HStack {
-                    Text("12 weeks ago")
-                    Spacer()
-                    Text("This week · \(fmt(values.last ?? 0))")
-                        .foregroundStyle(Color.tallyInk)
+                .frame(height: chartHeight, alignment: .bottom)
+                .overlay(alignment: .bottom) {
+                    // Goal line, dashed in ink so the accent stays on this week's bar.
+                    let y = CGFloat(Double(goal) / top) * chartHeight
+                    ZStack(alignment: .trailing) {
+                        Line()
+                            .stroke(Color.tallyInk.opacity(0.45),
+                                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 5]))
+                            .frame(height: 1.5)
+                    }
+                    .padding(.bottom, y)
+                    .allowsHitTesting(false)
                 }
-                .font(.text(12).monospacedDigit())
-                .foregroundStyle(Color.tallyMuted)
+                .animation(.snappy(duration: 0.25), value: goal)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Workouts per week, last 8 weeks: \(counts.map(String.init).joined(separator: ", ")). Goal \(goal).")
+                HStack(spacing: 0) {
+                    ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
+                        Text(Self.weekLabel(w.start))
+                            .font(.text(11, i == weeks.count - 1 ? .semibold : .medium).monospacedDigit())
+                            .foregroundStyle(i == weeks.count - 1 ? Color.tallyInk : Color.tallyMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
                 .accessibilityHidden(true)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
+            .padding(.horizontal, 10)
+            .padding(.top, 18)
+            .padding(.bottom, 14)
             .well(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(.horizontal, 16)
+            if !past.isEmpty {
+                Text("Goal met in \(met) of the last \(past.count) \(past.count == 1 ? "week" : "weeks")")
+                    .font(.text(13).monospacedDigit())
+                    .foregroundStyle(Color.tallyMuted)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 10)
+            }
         }
+    }
+
+    /// "11/30": month/day, short enough for eight columns.
+    static func weekLabel(_ d: Date) -> String {
+        d.formatted(.dateTime.month(.defaultDigits).day())
     }
 
     // MARK: Body parts
@@ -307,5 +394,76 @@ extension Store {
             if rows.count >= limit { break }
         }
         return Array(rows.prefix(limit))
+    }
+}
+
+/// A horizontal line across the middle of its frame, for the dashed goal line.
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        }
+    }
+}
+
+// MARK: - Greeting
+
+struct DashboardGreeting {
+    /// "Good evening · Sunday 6 December"
+    var kicker: String
+    /// "Welcome back, Mu" or, with no name set, "Welcome back".
+    var title: String
+    /// At most two lines, the most relevant first: goal progress, then one personal fact.
+    var lines: [String]
+}
+
+extension Store {
+    func greeting(now: Date = .now) -> DashboardGreeting {
+        let cal = Calendar.mondayFirst
+        let hour = cal.component(.hour, from: now)
+        let part = switch hour {
+        case 5..<12: "Good morning"
+        case 12..<17: "Good afternoon"
+        default: "Good evening"
+        }
+        let kicker = "\(part) · \(now.formatted(.dateTime.weekday(.wide).day().month(.wide)))"
+        let name = settings.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hello = finished.isEmpty ? "Welcome" : "Welcome back"
+        let title = name.isEmpty ? hello : "\(hello), \(name)"
+
+        guard let last = historyNewestFirst.first else {
+            return DashboardGreeting(kicker: kicker, title: title,
+                                     lines: ["Your first workout starts everything on this page."])
+        }
+
+        // 1. Progress toward this week's goal.
+        let goal = settings.weeklyGoal
+        let done = weekSummaries(1).first?.workouts ?? 0
+        let weekEnd = cal.date(byAdding: .day, value: 7, to: cal.startOfWeek(now)) ?? now
+        let daysLeft = max(1, cal.dateComponents([.day], from: cal.startOfDay(for: now), to: weekEnd).day ?? 1)
+        let goalLine: String
+        if done >= goal {
+            goalLine = done > goal ? "Goal beaten: \(done) of \(goal) this week." : "Goal met: \(done) of \(goal) this week."
+        } else {
+            let left = goal - done
+            let days = daysLeft == 1 ? "week ends today" : "\(daysLeft) days left"
+            goalLine = "\(done) of \(goal) this week. \(left) to go, \(days)."
+        }
+
+        // 2. The most personal fact: a fresh record, a long gap, or the streak.
+        var second: String?
+        let sinceLast = cal.dateComponents([.day], from: cal.startOfDay(for: last.start), to: cal.startOfDay(for: now)).day ?? 0
+        if let pr = recentRecords(limit: 1).first,
+           let age = cal.dateComponents([.day], from: cal.startOfDay(for: pr.date), to: cal.startOfDay(for: now)).day,
+           age <= 3 {
+            let when = age == 0 ? "today" : age == 1 ? "yesterday" : "on \(pr.date.formatted(.dateTime.weekday(.wide)))"
+            second = "New best on \(pr.name) \(when): \(Lift.text(pr.entry, pr.type, settings.unit, compact: true))."
+        } else if sinceLast >= 4 {
+            second = "Your last workout was \(sinceLast) days ago."
+        } else if weekStreak > 1 {
+            second = "\(weekStreak) weeks in a row with a workout."
+        }
+        return DashboardGreeting(kicker: kicker, title: title, lines: [goalLine] + (second.map { [$0] } ?? []))
     }
 }

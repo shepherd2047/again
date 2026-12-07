@@ -19,6 +19,24 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 24)
 
+                group("You", note: "Your name and goal are used for the greeting and the goal line on the Dashboard.") {
+                    inlineRow("Name") {
+                        TextField("Optional", text: $store.settings.name)
+                            .font(.text(15))
+                            .foregroundStyle(Color.tallyInk)
+                            .tint(Color.tallyAccent)
+                            .multilineTextAlignment(.trailing)
+                            .textContentType(.givenName)
+                            .submitLabel(.done)
+                            .padding(.trailing, 8)
+                    }
+                    Hairline()
+                    stackedRow("Workouts per week") {
+                        CapsuleSegments(options: (1...7).map { ($0, "\($0)") },
+                                        selection: $store.settings.weeklyGoal, height: 32)
+                    }
+                }
+
                 group("Weights") {
                     inlineRow("Unit") {
                         CapsuleSegments(options: [(WeightUnit.kg, "kg"), (.lb, "lb")],
