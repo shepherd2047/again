@@ -1,14 +1,25 @@
 import SwiftUI
 
-/// Workout tab when nothing is in progress: start empty, from a template, or repeat a recent workout.
+/// Workout tab when nothing is in progress: the week, the templates (each with its own play
+/// button, a tap opens a preview), Empty workout last, and an "Up next" dock above the tab bar.
 struct StartView: View {
     @Environment(Store.self) private var store
     @State private var editing: TemplateDraft?
+    @State private var previewing: PreviewItem?
+    /// Set by the preview's Edit/Save; the editor opens once the preview has gone.
+    @State private var editAfterPreview: TemplateDraft?
+    @State private var pickingEmpty = false
     @State private var showSettings = false
-    @State private var path: [UUID] = []
+
+    struct PreviewItem: Identifiable {
+        var template: Template
+        var isSaved: Bool
+        var id: UUID { template.id }
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        let upNext = store.upNext()
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
@@ -19,32 +30,17 @@ struct StartView: View {
 
                     weekStrip
                         .padding(.horizontal, 16)
-                        .padding(.top, 18)
+                        .padding(.top, 16)
                     weekSummary
                         .padding(.horizontal, 24)
-                        .padding(.top, 14)
+                        .padding(.top, 12)
 
                     templatesHeader
                         .padding(.horizontal, 24)
-                        .padding(.top, 30)
-                        .padding(.bottom, 6)
-                    templatesCard
+                        .padding(.top, 24)
+                        .padding(.bottom, 4)
+                    templatesCard(hiding: upNext?.isSaved == true ? upNext?.template.id : nil)
                         .padding(.horizontal, 16)
-
-                    let recent = Array(store.historyNewestFirst.prefix(3))
-                    if !recent.isEmpty {
-                        SectionLabel(text: "Recent")
-                            .padding(.horizontal, 24)
-                            .padding(.top, 30)
-                            .padding(.bottom, 10)
-                        card {
-                            ForEach(Array(recent.enumerated()), id: \.element.id) { i, w in
-                                if i > 0 { Hairline() }
-                                recentRow(w)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    }
                 }
                 .padding(.top, 4)
                 .padding(.bottom, 24)
@@ -52,28 +48,56 @@ struct StartView: View {
             .scrollIndicators(.hidden)
             .dialBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                BigButton(title: "Start empty workout") { store.startEmpty() }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 12)
-                    .background {
-                        LinearGradient(colors: [Dial.bgBottom.opacity(0), Dial.bgBottom],
-                                       startPoint: .top, endPoint: .init(x: 0.5, y: 0.35))
-                            .ignoresSafeArea()
-                    }
+                if let upNext {
+                    dock(upNext)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .padding(.bottom, 10)
+                        .background {
+                            LinearGradient(colors: [Dial.bgBottom.opacity(0), Dial.bgBottom],
+                                           startPoint: .top, endPoint: .init(x: 0.5, y: 0.3))
+                                .ignoresSafeArea()
+                        }
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: UUID.self) { id in
-                WorkoutDetailView(workoutID: id, backTitle: "Workout")
-            }
         }
         .sheet(item: $editing) { TemplateEditor(draft: $0) }
+        .sheet(item: $previewing, onDismiss: {
+            if let d = editAfterPreview { editAfterPreview = nil; editing = d }
+        }) { item in
+            TemplatePreview(template: item.template, isSaved: item.isSaved) {
+                previewing = nil
+                store.start(item.template)
+            } onEdit: {
+                if item.isSaved {
+                    editAfterPreview = TemplateDraft(item.template)
+                } else {
+                    var d = TemplateDraft(nil)
+                    d.template = Template(name: item.template.name, items: item.template.items)
+                    d.id = d.template.id
+                    editAfterPreview = d
+                }
+                previewing = nil
+            }
+        }
+        .sheet(isPresented: $pickingEmpty) {
+            // Empty workout: pick first, then start with what was picked. Cancel starts nothing.
+            ExercisePicker(addAllToWorkout: false) { names in
+                guard !names.isEmpty else { return }
+                store.begin(name: Workout.defaultName(), items: names.map { ($0, 3) })
+            }
+        }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         #if DEBUG
         .task {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-settings") { showSettings = true }
             if args.contains("-templateEditor"), let t = store.templates.first { editing = TemplateDraft(t) }
+            if args.contains("-demoPreview"), let u = store.upNext() {
+                previewing = PreviewItem(template: u.template, isSaved: u.isSaved)
+            }
+            if args.contains("-demoEmptyPicker") { pickingEmpty = true }
         }
         #endif
     }
@@ -104,7 +128,7 @@ struct StartView: View {
     // MARK: Week strip
 
     private var weekDays: [Date] {
-        let cal = Calendar.current
+        let cal = Calendar.mondayFirst
         guard let start = cal.dateInterval(of: .weekOfYear, for: .now)?.start else { return [] }
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
     }
@@ -115,20 +139,20 @@ struct StartView: View {
     }
 
     private var weekStrip: some View {
-        let cal = Calendar.current
+        let cal = Calendar.mondayFirst
         let trained = trainedDays
         return HStack(spacing: 0) {
             ForEach(weekDays, id: \.self) { day in
                 let isToday = cal.isDateInToday(day)
                 let didTrain = trained.contains(cal.startOfDay(for: day))
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     ZStack {
                         Capsule()
                             .fill(isToday ? Color.tallyAccent : didTrain ? Color.tallyInk : Color.tallyTickMinor)
-                            .frame(width: 6, height: didTrain || isToday ? 34 : 12)
+                            .frame(width: 6, height: didTrain ? 30 : 12)
                             .shadow(color: isToday ? Color.tallyAccent.opacity(0.6) : .clear, radius: 6)
                     }
-                    .frame(height: 34)
+                    .frame(height: 30)
                     Text(day.formatted(.dateTime.weekday(.narrow)))
                         .font(.text(12, isToday ? .semibold : .medium))
                         .foregroundStyle(isToday ? Color.tallyInk : Color.tallyMuted)
@@ -138,25 +162,32 @@ struct StartView: View {
                 .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide)))\(isToday ? ", today" : ""), \(didTrain ? "trained" : "rest")")
             }
         }
-        .padding(.vertical, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
         .padding(.horizontal, 8)
         .well(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
+    /// "3 of 4 this week", against the Dashboard's weekly goal.
     private var weekSummary: some View {
-        let cal = Calendar.current
-        let days = weekDays
-        let count = store.finished.filter { w in days.contains { cal.isDate($0, inSameDayAs: w.start) } }.count
-        let trainedToday = store.finished.contains { cal.isDateInToday($0.start) }
+        let goal = store.settings.weeklyGoal
+        let done = store.thisWeekCount
+        let note: String = switch done {
+        case _ where done > goal: "Goal beaten"
+        case goal: "Goal met"
+        case goal - 1: "One more to hit your goal"
+        default: "\(goal - done) more to hit your goal"
+        }
         return HStack {
-            (Text(count == 1 ? "1 workout" : "\(count) workouts").foregroundStyle(Color.tallyInk).font(.text(14, .semibold))
+            (Text("\(done) of \(goal)").foregroundStyle(Color.tallyInk).font(.text(14, .semibold))
              + Text(" this week"))
                 .monospacedDigit()
             Spacer()
-            Text(trainedToday ? "Today is a training day" : "Nothing logged today")
+            Text(note)
         }
         .font(.text(14))
         .foregroundStyle(Color.tallyMuted)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Templates
@@ -176,121 +207,154 @@ struct StartView: View {
         }
     }
 
-    @ViewBuilder private var templatesCard: some View {
-        if store.templates.isEmpty {
-            card {
+    /// Templates (minus the one in the dock), then Empty workout as the last row.
+    private func templatesCard(hiding hidden: UUID?) -> some View {
+        let last = store.lastDoneByName
+        let shown = store.templates.filter { $0.id != hidden }
+        return card {
+            if store.templates.isEmpty {
                 Button { editing = TemplateDraft(nil) } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
                         Text("New template: save a routine you repeat").font(.text(15))
                         Spacer()
                     }
                     .foregroundStyle(Color.tallyMuted)
                     .padding(.horizontal, 20)
-                    .frame(height: 72)
+                    .frame(height: 64)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                Hairline()
             }
-        } else {
-            let last = lastDoneByName
-            card {
-                ForEach(Array(store.templates.enumerated()), id: \.element.id) { i, t in
-                    if i > 0 { Hairline() }
-                    templateRow(t, lastDone: last[t.name.lowercased()])
-                        .contextMenu {
-                            Button { store.start(t) } label: { Label("Start", systemImage: "play") }
-                            Button { editing = TemplateDraft(t) } label: { Label("Edit", systemImage: "pencil") }
-                            Button(role: .destructive) { delete(t) } label: { Label("Delete", systemImage: "trash") }
-                        }
-                }
+            ForEach(shown) { t in
+                templateRow(t, lastDone: last[t.name.lowercased()])
+                    .contextMenu {
+                        Button(role: .destructive) { delete(t) } label: { Label("Delete", systemImage: "trash") }
+                    }
+                Hairline()
             }
+            emptyWorkoutRow
         }
-    }
-
-    /// Most recent finished workout per (lowercased) name.
-    private var lastDoneByName: [String: Date] {
-        var d: [String: Date] = [:]
-        for w in store.finished {
-            let k = w.name.lowercased()
-            if d[k].map({ w.start > $0 }) ?? true { d[k] = w.start }
-        }
-        return d
     }
 
     private func templateRow(_ t: Template, lastDone: Date?) -> some View {
-        Button { store.start(t) } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(t.name)
-                        .font(.display(18))
-                        .foregroundStyle(Color.tallyInk)
-                        .lineLimit(1)
-                    Text(t.items.isEmpty ? "No exercises yet" : t.items.map(\.exerciseName).joined(separator: ", "))
-                        .font(.text(13))
-                        .foregroundStyle(Color.tallyMuted)
-                        .lineLimit(1)
+        HStack(spacing: 12) {
+            Button { previewing = PreviewItem(template: t, isSaved: true) } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(t.name)
+                            .font(.display(18))
+                            .foregroundStyle(Color.tallyInk)
+                            .lineLimit(1)
+                        Text(t.items.isEmpty ? "No exercises yet" : t.items.map(\.exerciseName).joined(separator: ", "))
+                            .font(.text(13))
+                            .foregroundStyle(Color.tallyMuted)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if let lastDone {
+                        Text(RelativeDay.text(lastDone))
+                            .font(.text(13))
+                            .foregroundStyle(Color.tallyMuted)
+                            .lineLimit(1)
+                    }
                 }
-                Spacer(minLength: 8)
-                if let lastDone {
-                    Text(relativeDay(lastDone))
-                        .font(.text(13))
-                        .foregroundStyle(Color.tallyMuted)
-                        .lineLimit(1)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.tallyMuted)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the exercises, with Start and Edit.")
+
+            Button { store.start(t) } label: {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Color.tallyInk)
+                    .frame(width: 40, height: 40)
+                    .raised(Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle())
+            .disabled(t.items.isEmpty)
+            .opacity(t.items.isEmpty ? 0.35 : 1)
+            .accessibilityLabel("Start \(t.name)")
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 10)
+    }
+
+    private var emptyWorkoutRow: some View {
+        Button { pickingEmpty = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                Text("Empty workout").font(.text(15))
+                Spacer(minLength: 8)
+                Text("add exercises as you go").font(.text(13)).lineLimit(1)
+            }
+            .foregroundStyle(Color.tallyMuted)
+            .padding(.leading, 20)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Starts a workout from this template. Touch and hold to edit or delete.")
+        .accessibilityHint("Pick exercises, then the workout starts.")
     }
 
-    private func relativeDay(_ d: Date) -> String {
-        let cal = Calendar.current
-        let n = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
-        switch n {
-        case ..<1: return "Today"
-        case 1: return "Yesterday"
-        default: return "\(n) days ago"
-        }
-    }
+    // MARK: Up next dock
 
-    // MARK: Recent
-
-    private func recentRow(_ w: Workout) -> some View {
+    private func dock(_ u: UpNext) -> some View {
         HStack(spacing: 12) {
-            Button { path.append(w.id) } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(w.name)
-                        .font(.display(18))
+            Button { previewing = PreviewItem(template: u.template, isSaved: u.isSaved) } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("UP NEXT")
+                        .font(.text(11, .semibold))
+                        .tracking(0.9)
+                        .foregroundStyle(Color.tallyMuted)
+                    Text(u.template.name)
+                        .font(.display(22, .bold))
+                        .tracking(-0.4)
                         .foregroundStyle(Color.tallyInk)
                         .lineLimit(1)
-                    Text(recentLine(w))
+                        .minimumScaleFactor(0.7)
+                    Text(dockLine(u))
                         .font(.text(13))
                         .foregroundStyle(Color.tallyMuted)
-                        .monospacedDigit()
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            RaisedButton(title: "Repeat") { store.repeatWorkout(w) }
-                .accessibilityLabel("Repeat \(w.name)")
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Shows the exercises.")
+
+            Button { store.start(u.template) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
+                    Text("Start").font(.display(19, .bold))
+                }
+                .foregroundStyle(Dial.ctaLabel)
+                .padding(.horizontal, 26)
+                .frame(height: 56)
+                .background { CTAFill() }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Start \(u.template.name)")
         }
-        .padding(.horizontal, 20)
-        .frame(minHeight: 68)
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
+        .padding(.vertical, 12)
+        .raised(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
-    private func recentLine(_ w: Workout) -> String {
-        let day = w.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        let mins = Fmt.duration((w.end ?? w.start).timeIntervalSince(w.start))
-        return "\(day) · \(mins) · \(w.doneSetCount) sets"
+    private func dockLine(_ u: UpNext) -> String {
+        let n = u.template.items.count
+        var s = n == 1 ? "1 exercise" : "\(n) exercises"
+        if let d = u.lastDone { s += " · last done " + RelativeDay.text(d).lowercased() }
+        return s
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
