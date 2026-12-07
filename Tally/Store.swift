@@ -288,6 +288,28 @@ final class Store {
         addExercises([name])
     }
 
+    /// The exercise the live screen shows: the selected one, else the first with sets left.
+    /// Shared with the workout bar on the other tabs, so both name the same exercise.
+    func currentExercise(in w: Workout) -> ExerciseEntry? {
+        if let id = selectedExerciseID, let e = w.exercises.first(where: { $0.id == id }) { return e }
+        return w.exercises.first { $0.sets.contains { !$0.done } } ?? w.exercises.first
+    }
+
+    /// The exercise to go to next. Among the others with sets left, the one under way that is
+    /// furthest behind (fewest sets logged; ties go to the next in order, wrapping round). That
+    /// gives A → B → A for a superset and A → B → C → A for a circuit. With none under way,
+    /// the next exercise in order with sets left (straight sets).
+    func upNext(after id: UUID?, in w: Workout) -> UUID? {
+        guard let id, let i = w.exercises.firstIndex(where: { $0.id == id }), w.exercises.count > 1 else { return nil }
+        let n = w.exercises.count
+        let others = (1..<n).map { w.exercises[(i + $0) % n] }.filter { $0.sets.contains { !$0.done } }
+        let started = others.filter { $0.sets.contains(where: \.done) }
+        if let behind = started.min(by: { $0.sets.filter(\.done).count < $1.sets.filter(\.done).count }) {
+            return behind.id
+        }
+        return others.first?.id
+    }
+
     /// Appends exercises with three empty sets each and selects the first one added.
     func addExercises(_ names: [String]) {
         let new = names.map { ExerciseEntry(name: $0, sets: (0..<3).map { _ in SetEntry() }) }

@@ -96,10 +96,7 @@ struct WorkoutView: View {
 
     // MARK: Selection
 
-    private func currentExercise(_ w: Workout) -> ExerciseEntry? {
-        if let id = store.selectedExerciseID, let e = w.exercises.first(where: { $0.id == id }) { return e }
-        return w.exercises.first { $0.sets.contains { !$0.done } } ?? w.exercises.first
-    }
+    private func currentExercise(_ w: Workout) -> ExerciseEntry? { store.currentExercise(in: w) }
 
     /// The set the hero shows: the undone set the pad is on, else the first undone set.
     private func heroIndex(_ ex: ExerciseEntry) -> Int? {
@@ -265,16 +262,7 @@ struct WorkoutView: View {
     /// (fewest sets logged; ties go to the next in order, wrapping round). That gives A → B → A
     /// for a superset and A → B → C → A for a circuit. With none under way, the next exercise in
     /// order with sets left (straight sets).
-    private func upNext(after id: UUID?, in w: Workout) -> UUID? {
-        guard let id, let i = w.exercises.firstIndex(where: { $0.id == id }), w.exercises.count > 1 else { return nil }
-        let n = w.exercises.count
-        let others = (1..<n).map { w.exercises[(i + $0) % n] }.filter { $0.sets.contains { !$0.done } }
-        let started = others.filter { $0.sets.contains(where: \.done) }
-        if let behind = started.min(by: { $0.sets.filter(\.done).count < $1.sets.filter(\.done).count }) {
-            return behind.id
-        }
-        return others.first?.id
-    }
+    private func upNext(after id: UUID?, in w: Workout) -> UUID? { store.upNext(after: id, in: w) }
 
     // MARK: Set chips
 

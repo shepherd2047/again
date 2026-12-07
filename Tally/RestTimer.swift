@@ -9,6 +9,9 @@ final class RestTimer {
     private(set) var total: TimeInterval = 90
     private(set) var endDate: Date?
     private(set) var pausedRemaining: TimeInterval?
+    /// When the last rest ran out on its own (not skipped). The workout bar on the other
+    /// tabs uses it to say "Rest over" for a while.
+    private(set) var finishedAt: Date?
 
     @ObservationIgnored private var initial: TimeInterval = 90
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -19,6 +22,15 @@ final class RestTimer {
 
     var isActive: Bool { anchor != nil }
     var isPaused: Bool { pausedRemaining != nil }
+
+    /// True for a minute after a rest ran out on its own, until the next rest starts.
+    func finishedRecently(at now: Date = .now) -> Bool {
+        guard !isActive, let f = finishedAt else { return false }
+        return now.timeIntervalSince(f) < 60
+    }
+
+    /// Clears "Rest over" once the user is back on the workout.
+    func acknowledgeFinish() { finishedAt = nil }
 
     func remaining(at now: Date = .now) -> TimeInterval {
         if let p = pausedRemaining { return p }
@@ -34,6 +46,7 @@ final class RestTimer {
     func start(seconds: Int, anchor: UUID) {
         initial = TimeInterval(seconds)
         total = initial
+        finishedAt = nil
         self.anchor = anchor
         pausedRemaining = nil
         endDate = .now.addingTimeInterval(initial)
@@ -107,6 +120,7 @@ final class RestTimer {
         if let end = endDate, Date.now.timeIntervalSince(end) < 2 {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
+        finishedAt = endDate ?? .now
         stop()
     }
 
