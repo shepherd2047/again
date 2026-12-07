@@ -51,7 +51,7 @@ struct RootView: View {
             // Back on the workout, the rest panel speaks for itself.
             if tab == .workout { store.rest.acknowledgeFinish() }
         }
-        .sheet(item: $store.summary) { SummarySheet(workout: $0) }
+        .fullScreenCover(item: $store.summary) { SummarySheet(workout: $0) }
         .onAppear { applyAppearance() }
         .onChange(of: store.settings.appearance) { applyAppearance() }
     }
