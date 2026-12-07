@@ -22,13 +22,17 @@ struct RootView: View {
         // A VStack rather than a safe-area inset: every tab's content (including
         // bottom-pinned buttons) then ends exactly at the top of the tab bar.
         VStack(spacing: 0) {
-            ZStack {
-                tab(.workout) {
-                    if store.active != nil { WorkoutView() } else { StartView() }
+            // The system tab view (its own bar hidden; `TallyTabBar` below is the bar) keeps each
+            // tab's scroll position and pushed screens, but takes the tabs that are not showing
+            // out of the window, so they cost nothing while a workout is being logged or a sheet
+            // opens over it. A tab is built the first time it is opened.
+            TabView(selection: $store.tab) {
+                Tab(value: AppTab.workout) {
+                    tab { if store.active != nil { WorkoutView() } else { StartView() } }
                 }
-                tab(.dashboard) { DashboardTab() }
-                tab(.history) { HistoryView() }
-                tab(.progress) { ProgressTab() }
+                Tab(value: AppTab.dashboard) { tab { DashboardTab() } }
+                Tab(value: AppTab.history) { tab { HistoryView() } }
+                Tab(value: AppTab.progress) { tab { ProgressTab() } }
             }
             .frame(maxHeight: .infinity)
             // A live workout keeps running on every other tab; this bar shows it and leads back.
@@ -52,6 +56,12 @@ struct RootView: View {
             if tab == .workout { store.rest.acknowledgeFinish() }
         }
         .fullScreenCover(item: $store.summary) { SummarySheet(workout: $0) }
+        .alert("Workout data", isPresented: Binding(get: { store.storageProblem != nil },
+                                                    set: { if !$0 { store.storageProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.storageProblem ?? "")
+        }
         .onAppear { applyAppearance() }
         .onChange(of: store.settings.appearance) { applyAppearance() }
     }
@@ -61,13 +71,10 @@ struct RootView: View {
         store.active != nil && store.tab != .workout && store.pad.focus == nil
     }
 
-    /// Every tab stays alive so each keeps its scroll position and pushed screens.
-    private func tab<Content: View>(_ t: AppTab, @ViewBuilder content: () -> Content) -> some View {
-        let on = store.tab == t
-        return content()
-            .opacity(on ? 1 : 0)
-            .allowsHitTesting(on)
-            .accessibilityHidden(!on)
+    private func tab<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     /// Window-level override, so sheets follow and "Automatic" returns to the system setting at once.

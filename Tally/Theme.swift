@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 import UIKit
 import CoreText
 
@@ -113,7 +114,27 @@ enum Funnel {
         }
     }
 
+    private struct Key: Hashable {
+        var name: String
+        var size: CGFloat
+        var axis: CGFloat
+    }
+    private static let cache = OSAllocatedUnfairLock(initialState: [Key: Font]())
+
+    /// One font object per face, size and weight, made once. Every text asks for its font each time
+    /// its view updates, and building a new variable-font instance each time showed up in profiles
+    /// of the phone (a few percent of the main-thread time when a sheet opens).
     static func font(_ postScriptName: String, size: CGFloat, weight: Font.Weight) -> Font {
+        let key = Key(name: postScriptName, size: size, axis: axisValue(weight))
+        return cache.withLock { fonts in
+            if let f = fonts[key] { return f }
+            let f = make(postScriptName, size: size, weight: weight)
+            fonts[key] = f
+            return f
+        }
+    }
+
+    private static func make(_ postScriptName: String, size: CGFloat, weight: Font.Weight) -> Font {
         let wghtAxis = 0x7767_6874  // 'wght'
         let attributes: [CFString: Any] = [
             kCTFontNameAttribute: postScriptName,

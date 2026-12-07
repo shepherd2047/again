@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import UIKit
+import os
 
 /// State of the custom number pad (not persisted).
 @Observable @MainActor
@@ -15,11 +17,13 @@ enum AppTab: String { case workout, dashboard, history, progress }
 
 @Observable @MainActor
 final class Store {
-    var finished: [Workout] = [] { didSet { statsCache = nil; save() } }
-    var active: Workout? { didSet { save() } }
-    var settings = Settings() { didSet { save() } }
-    var templates: [Template] = [] { didSet { save() } }
-    var customExercises: [ExerciseInfo] = [] { didSet { save() } }
+    var finished: [Workout] = [] { didSet { statsCache = nil; finishedVersion &+= 1; setNeedsSave() } }
+    var active: Workout? { didSet { setNeedsSave() } }
+    var settings = Settings() { didSet { setNeedsSave() } }
+    var templates: [Template] = [] { didSet { setNeedsSave() } }
+    var customExercises: [ExerciseInfo] = [] { didSet { setNeedsSave() } }
+    /// Set when the save file could not be read or written; shown once as an alert.
+    var storageProblem: String?
     /// The workout just finished, shown in the summary sheet.
     var summary: Workout?
     /// Exercise shown on the focus screen (not persisted).
@@ -31,7 +35,18 @@ final class Store {
     let rest = RestTimer()
 
     @ObservationIgnored private var loading = false
+    /// Changes not yet handed to the writer.
+    @ObservationIgnored private var needsSave = false
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var reportedWriteFailure = false
+    /// True when an unreadable save file could not be set aside: nothing is written in this run.
+    @ObservationIgnored private var saveDisabled = false
+    /// Encodes and writes off the main thread, one snapshot at a time, in order.
+    private static let writer = DispatchQueue(label: "tally.store.writer", qos: .utility)
+    private static let log = Logger(subsystem: "app.tally", category: "store")
     @ObservationIgnored var statsCache: HistoryStats?
+    /// Bumped with every change to `finished`, so stats built in the background are only kept if still current.
+    @ObservationIgnored private var finishedVersion = 0
 
     private struct Snapshot: Codable {
         var finished: [Workout]
@@ -62,13 +77,29 @@ final class Store {
         return dir.appendingPathComponent("tally.json")
     }
 
-    init() { load() }
+    init() {
+        load()
+        warmStats()
+        // Leaving the app is the last safe moment: write whatever is pending before suspension.
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.flushSave() }
+            }
+        }
+    }
 
     // MARK: Persistence
 
     private func load() {
         loading = true
-        defer { loading = false; save() }
+        // Only write after loading when loading itself changed something (first run, demo data).
+        // A file that was read fine is left alone; one that could not be read is never overwritten.
+        var changed = true
+        defer {
+            loading = false
+            needsSave = false
+            if changed { setNeedsSave() }
+        }
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-noSeed") {
@@ -83,13 +114,31 @@ final class Store {
             return
         }
         #endif
-        if let data = try? Data(contentsOf: Self.fileURL),
-           let snap = try? JSONDecoder().decode(Snapshot.self, from: data) {
-            finished = snap.finished
-            active = snap.active
-            settings = snap.settings
-            templates = snap.templates
-            customExercises = snap.customExercises
+        let url = Self.fileURL
+        if FileManager.default.fileExists(atPath: url.path) {
+            do {
+                let snap = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: url))
+                finished = snap.finished
+                active = snap.active
+                settings = snap.settings
+                templates = snap.templates
+                customExercises = snap.customExercises
+                changed = false
+            } catch {
+                // Keep the unreadable file under another name and start empty, so the next save
+                // cannot replace the only copy of the history.
+                Self.log.error("load failed: \(String(describing: error), privacy: .public)")
+                let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
+                let backup = url.deletingLastPathComponent().appendingPathComponent("tally-unreadable-\(stamp).json")
+                do {
+                    try FileManager.default.moveItem(at: url, to: backup)
+                    storageProblem = "Your workout data could not be read, so the app has started empty. Nothing was deleted: the old file is kept as a backup."
+                } catch {
+                    // Could not set it aside either: never write over it in this run.
+                    saveDisabled = true
+                    storageProblem = "Your workout data could not be read. It has been left untouched, and changes made now will not be saved."
+                }
+            }
         } else {
             #if DEBUG
             seed()
@@ -97,14 +146,79 @@ final class Store {
         }
         #if DEBUG
         demoArguments(args)
+        // Screenshot and demo flags may have changed the state just loaded.
+        if args.dropFirst().contains(where: { $0.hasPrefix("-") }) { changed = true }
         #endif
-        if ProcessInfo.processInfo.arguments.contains("-addSampleData"), !hasSampleData { addSampleData() }
+        if ProcessInfo.processInfo.arguments.contains("-addSampleData"), !hasSampleData { addSampleData(); changed = true }
     }
 
-    private func save() {
-        guard !loading else { return }
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: Self.fileURL, options: .atomic)
+    /// Builds the history stats and loads the exercise library in the background after launch, so
+    /// the first screen that needs them (the add-exercise sheet during a workout) does not pay for it.
+    private func warmStats() {
+        guard statsCache == nil, !finished.isEmpty else { return }
+        let f = finished, custom = customExercises, version = finishedVersion
+        Task.detached(priority: .utility) { [weak self] in
+            let c = HistoryStats(f) { name in
+                (custom.first { $0.id == name.lowercased() } ?? Library.byKey[name.lowercased()])?.type ?? .weightReps
+            }
+            await self?.adoptStats(c, version: version)
+        }
+    }
+
+    private func adoptStats(_ c: HistoryStats, version: Int) {
+        guard statsCache == nil, finishedVersion == version else { return }
+        statsCache = c
+    }
+
+    /// Marks the store changed. Changes within a short pause are written together, off the main
+    /// thread; `flushSave()` writes at once (a logged set, a finished workout, leaving the app).
+    private func setNeedsSave() {
+        guard !loading, !saveDisabled else { return }
+        needsSave = true
+        guard saveTask == nil else { return }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            self?.saveTask = nil
+            self?.writeSnapshot(wait: false)
+        }
+    }
+
+    /// Writes pending changes now. Encoding and the file write still happen off the main thread,
+    /// except with `wait` (the app is about to be suspended).
+    func flushSave(wait: Bool = true) {
+        saveTask?.cancel()
+        saveTask = nil
+        writeSnapshot(wait: wait)
+    }
+
+    private func writeSnapshot(wait: Bool) {
+        guard needsSave, !saveDisabled else {
+            if wait { Self.writer.sync {} }
+            return
+        }
+        needsSave = false
+        // Copying the snapshot is cheap (copy-on-write arrays); the encode is the slow part.
+        let snap = snapshot
+        let url = Self.fileURL
+        let work = { [weak self] in
+            do {
+                let data = try JSONEncoder().encode(snap)
+                try data.write(to: url, options: .atomic)
+            } catch {
+                Self.log.error("save failed: \(String(describing: error), privacy: .public)")
+                Task { @MainActor in self?.saveFailed() }
+            }
+        }
+        if wait { Self.writer.sync(execute: work) } else { Self.writer.async(execute: work) }
+    }
+
+    /// A failed write stays pending and is retried with the next change; the user is told once.
+    private func saveFailed() {
+        needsSave = true
+        guard !reportedWriteFailure else { return }
+        reportedWriteFailure = true
+        storageProblem = "Your latest changes could not be saved. Check that the phone has free space."
     }
 
     private var snapshot: Snapshot {
@@ -218,6 +332,7 @@ final class Store {
         if settings.restSeconds > 0 {
             rest.start(seconds: settings.restSeconds, anchor: setID)
         }
+        flushSave(wait: false)
         return true
     }
 
@@ -366,6 +481,7 @@ final class Store {
         finished.append(w)
         active = nil
         summary = w
+        flushSave(wait: false)
     }
 
     /// Closes the pad and stops the rest timer if they point at a set about to disappear.
