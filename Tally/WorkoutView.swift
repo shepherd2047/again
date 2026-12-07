@@ -344,13 +344,18 @@ struct WorkoutView: View {
         if editing?.setID == setID { editing = nil }
         withAnimation(.snappy(duration: 0.25)) {
             store.removeSet(exID, setID)
-            undo = UndoItem(message: "Removed set \(j + 1) of \(ex.name)", exercise: ex, index: nil)
+            undo = UndoItem(message: "Removed set \(j + 1) of \(ex.name)", exercise: ex, index: nil,
+                            removedSet: ex.sets[j], setIndex: j)
         }
     }
 
     private func performUndo(_ u: UndoItem) {
         withAnimation(.snappy(duration: 0.25)) {
-            store.restoreExercise(u.exercise, at: u.index)
+            if let s = u.removedSet, let j = u.setIndex {
+                store.restoreSet(s, at: j, in: u.exercise)
+            } else {
+                store.restoreExercise(u.exercise, at: u.index)
+            }
             undo = nil
         }
     }
