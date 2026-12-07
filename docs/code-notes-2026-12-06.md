@@ -132,3 +132,9 @@ On the owner's iPhone with a free Apple ID:
 - New DEBUG flags: `-detail` (History pushes the newest workout), `-exercises` (live picker with two preselected; use with `-demoLogged`), `-exercise <name>` (Progress selects it). `-noSeed` now honours `-tab`.
 - Screenshots in `screenshots/`: start, template-editor, exercises, history, history-detail, history-dark, progress, progress-bodyweight, settings, live, empty-start, empty-history, empty-progress.
 - A visual restyle is being designed in a separate thread. Colours and type live in `Theme.swift` and the shared parts in `Components.swift`, so the new style can be dropped in there.
+
+## Update 2026-12-06: CSV import
+
+- `CSVImport.swift` (Foundation only): RFC 4180 parser, column lookup by header name, exercise-name matching to the library (`ExerciseMatcher`, with an override table for names worded differently), custom exercises for the rest with a log type inferred from the data, stable workout ids, and duplicate detection (a workout starting in the same minute as an existing non-sample one is skipped).
+- `ImportSheet.swift`: `Store.planImport` / `Store.applyImport` and the review sheet (counts, date range, weight and distance unit, name mapping, remove-sample-data switch). Opened from Settings › Your data › Import workouts.
+- `Workout.imported` (optional Bool) marks imported workouts. "Rest Timer" rows are skipped. The export has no unit column, so the sheet asks (defaults to lb); applying also sets Settings › Unit.

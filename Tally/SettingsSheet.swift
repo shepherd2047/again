@@ -6,6 +6,9 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var exportURL: URL?
     @State private var confirmClear = false
+    @State private var pickingFile = false
+    @State private var importFile: ImportFile?
+    @State private var importError: String?
 
     var body: some View {
         @Bindable var store = store
@@ -73,6 +76,11 @@ struct SettingsSheet: View {
                         actionRow("Export all workouts", value: "JSON", symbol: "square.and.arrow.up").opacity(0.35)
                     }
                     Hairline()
+                    Button { pickingFile = true } label: {
+                        actionRow("Import workouts", value: "CSV", symbol: "square.and.arrow.down")
+                    }
+                    .buttonStyle(.plain)
+                    Hairline()
                     Button {
                         if store.hasSampleData { confirmClear = true } else { withAnimation { store.addSampleData() } }
                     } label: {
@@ -98,6 +106,15 @@ struct SettingsSheet: View {
         } message: {
             Text("Only the sample workouts are removed. Workouts you logged yourself stay.")
         }
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: ImportFile.types) { result in
+            do { importFile = try ImportFile.read(result.get()) } catch { importError = error.localizedDescription }
+        }
+        .sheet(item: $importFile) { ImportSheet(file: $0) }
+        .alert("Couldn’t open the file", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(importError ?? "")
+        }
         .onAppear { exportURL = store.exportFile() }
         .onChange(of: store.finished) { exportURL = store.exportFile() }
     }
@@ -108,7 +125,11 @@ struct SettingsSheet: View {
         let sample = store.hasSampleData
             ? "Sample workouts are marked as samples. Clearing removes only them; your own workouts stay."
             : "Sample workouts fill History and Progress with about ten weeks of examples. You can clear them any time."
-        return export + " " + sample
+        let imported = store.importedCount
+        let importNote = imported > 0
+            ? "\(imported == 1 ? "1 workout" : "\(imported) workouts") came from an import. Importing a file again skips workouts already here."
+            : "Import reads a CSV export from another workout app: one row per set, with date, exercise, weight and reps."
+        return export + " " + importNote + " " + sample
     }
 
     // MARK: Building blocks
