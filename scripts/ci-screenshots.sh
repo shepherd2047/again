@@ -20,8 +20,8 @@
 #   SIM_DEVICE  exact device name, e.g. "iPhone 17" (default: newest plain or Pro iPhone)
 set -euo pipefail
 
-ALL_SHOTS="start-light live-light rest-light history-light progress-light
-start-dark live-dark rest-dark history-dark progress-dark
+ALL_SHOTS="start-light live-light rest-light dashboard-light history-light progress-light
+start-dark live-dark rest-dark dashboard-dark history-dark progress-dark
 number-pad add-exercise workout-detail settings
 live-dumbbell-dark live-dumbbell-light live-machine-dark live-machine-light live-cable-light live-cable-dark
 live-kettlebell-dark live-weighted-light live-assisted-dark live-reps-light live-duration-dark live-distance-light"
@@ -46,6 +46,7 @@ shot_args() {
     start)          printf '%s\n' -tab workout -appearance "$mode" ;;
     live)           printf '%s\n' -tab workout -appearance "$mode" -demoLogged ;;
     rest)           printf '%s\n' -tab workout -appearance "$mode" -demoRest ;;
+    dashboard)      printf '%s\n' -tab dashboard -appearance "$mode" ;;
     history)        printf '%s\n' -tab history -appearance "$mode" ;;
     progress)       printf '%s\n' -tab progress -appearance "$mode" ;;
     number-pad)     printf '%s\n' -tab workout -appearance "$mode" -demoPad ;;

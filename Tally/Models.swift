@@ -77,6 +77,10 @@ struct Settings: Codable, Equatable {
     /// Which earlier session feeds the live screen's placeholders and "Last time" caption.
     var lastTime: LastTimeMode = .any
     var appearance: Appearance = .system
+    /// Optional first name for the Dashboard greeting; empty means no name.
+    var name: String = ""
+    /// Workouts per week the Dashboard measures against.
+    var weeklyGoal: Int = 3
 
     init() {}
 
@@ -87,6 +91,8 @@ struct Settings: Codable, Equatable {
         restSeconds = try c.decodeIfPresent(Int.self, forKey: .restSeconds) ?? 90
         lastTime = try c.decodeIfPresent(LastTimeMode.self, forKey: .lastTime) ?? .any
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? .system
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        weeklyGoal = try c.decodeIfPresent(Int.self, forKey: .weeklyGoal) ?? 3
     }
 }
 

@@ -26,6 +26,7 @@ struct RootView: View {
                 tab(.workout) {
                     if store.active != nil { WorkoutView() } else { StartView() }
                 }
+                tab(.dashboard) { DashboardTab() }
                 tab(.history) { HistoryView() }
                 tab(.progress) { ProgressTab() }
             }
@@ -88,6 +89,7 @@ struct TallyTabBar: View {
 
     private let items: [(AppTab, String, String)] = [
         (.workout, "Workout", "dumbbell"),
+        (.dashboard, "Dashboard", "gauge.with.dots.needle.50percent"),
         (.history, "History", "calendar"),
         (.progress, "Progress", "chart.line.uptrend.xyaxis"),
     ]
