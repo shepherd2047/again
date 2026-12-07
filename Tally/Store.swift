@@ -245,15 +245,20 @@ final class Store {
     func toggleDone(_ exID: UUID, _ setID: UUID) -> Bool {
         guard let idx = exercise(exID)?.sets.firstIndex(where: { $0.id == setID }) else { return false }
         let sug = suggestion(exID, index: idx)
+        let type = logType(ex: exID)
         var nowDone = false
         updateSet(exID, setID) { s in
             if s.done {
                 s.done = false
             } else {
-                if s.weightKg == nil { s.weightKg = sug.weightKg }
-                if s.reps == nil { s.reps = sug.reps }
-                if s.seconds == nil { s.seconds = sug.seconds }
-                if s.distanceM == nil { s.distanceM = sug.distanceM }
+                var filled = s
+                if filled.weightKg == nil { filled.weightKg = sug.weightKg }
+                if filled.reps == nil { filled.reps = sug.reps }
+                if filled.seconds == nil { filled.seconds = sug.seconds }
+                if filled.distanceM == nil { filled.distanceM = sug.distanceM }
+                // A set with no reps (or no time) is not a set: leave it to do (data rule 10).
+                guard Lift.isLoggable(filled, type) else { return }
+                s = filled
                 s.done = true
                 s.loggedAt = .now
                 nowDone = true
