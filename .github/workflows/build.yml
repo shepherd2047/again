@@ -32,16 +32,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - id: early-265
-            early: 1
+          - id: serial-262
+            early: 0
+            sim_os: "26.2"
           - id: serial-265
             early: 0
-          - id: early-262
-            early: 1
-            sim_os: "26.2"
-          - id: cache-265
+          - id: cachehit-265-early
             early: 1
             sim_set: /Users/runner/ci-simset
+            cache_key: simset-exp1-cache-265
+          - id: cachehit-265-serial
+            early: 0
+            sim_set: /Users/runner/ci-simset
+            cache_key: simset-exp1-cache-265
+          - id: cachesave-262
+            early: 0
+            sim_os: "26.2"
+            sim_set: /Users/runner/ci-simset
+            cache_key: simset-exp2-262
     env:
       SIM_OS: ${{ matrix.sim_os }}
       SIM_SET: ${{ matrix.sim_set }}
@@ -63,7 +71,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ matrix.sim_set }}
-          key: simset-exp1-${{ matrix.id }}
+          key: ${{ matrix.cache_key }}
 
       # Started before the compile so the two overlap; also rejects a mistyped name.
       - name: Start the simulator
@@ -101,7 +109,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ matrix.sim_set }}
-          key: simset-exp1-${{ matrix.id }}
+          key: ${{ matrix.cache_key }}
 
       - name: Upload screenshots
         if: always() && env.SHOTS != 'none'

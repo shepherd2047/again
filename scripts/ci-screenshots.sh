@@ -126,12 +126,12 @@ for devs in json.load(sys.stdin)["devices"].values():
 
 start_boot() {
   local udid; udid="$(cat "$state/udid")"
+  rm -f "$state/boot-finished" "$state/boot-failed"
   now > "$state/boot-started"
   (
     sim boot "$udid" || true
-    sim bootstatus "$udid" -b
-    now > "$state/boot-finished"
-  ) > "$state/boot.log" 2>&1 &
+    if sim bootstatus "$udid" -b; then now > "$state/boot-finished"; else touch "$state/boot-failed"; fi
+  ) </dev/null > "$state/boot.log" 2>&1 &
 }
 
 # One line per boot phase instead of the four lines a second bootstatus prints.
@@ -149,35 +149,40 @@ boot_summary() {
   fi
 }
 
-# Saves a screenshot once the screen has stopped changing: three identical
-# frames in a row that are not the blank launch screen. Falls back to the
-# latest frame after $2 seconds (a screen that animates forever).
+# Saves a screenshot once the screen has stopped changing: two identical frames
+# in a row that are not the blank launch screen. A screen that never stops
+# (a running clock) is taken as it is after SETTLE_MAX seconds. A screen that
+# is still blank then gets until BLANK_MAX, and fails the shot after that.
 MIN_BYTES=300000
+SETTLE_MAX=5
+BLANK_MAX=90
 settle() {
-  local dest="$1" max="$2" start same=0 frames=0 size
+  local dest="$1" start same=0 frames=0 size
   start="$(now)"
   rm -f "$state/prev.png"
   while :; do
     sim io "$udid" screenshot "$state/cur.png" >/dev/null 2>&1
     frames=$((frames + 1))
     size="$(stat -f%z "$state/cur.png")"
-    if [ -f "$state/prev.png" ] && [ "$size" -ge "$MIN_BYTES" ] && cmp -s "$state/cur.png" "$state/prev.png"; then
-      same=$((same + 1))
-    else
-      same=0
+    if [ "$size" -ge "$MIN_BYTES" ]; then
+      if [ -f "$state/prev.png" ] && cmp -s "$state/cur.png" "$state/prev.png"; then
+        settled="still after $(since "$start")s, $frames frames"; break
+      fi
+      if over "$start" "$SETTLE_MAX"; then
+        settled="still moving after $(since "$start")s, kept frame $frames"; break
+      fi
+    elif over "$start" "$BLANK_MAX"; then
+      settled="BLANK after $(since "$start")s"
+      echo "::error::$(basename "$dest"): the app showed nothing within ${BLANK_MAX}s"
+      failed=1; break
     fi
-    [ "${SHOT_DEBUG:-0}" = 1 ] && echo "    poll +$(since "$start")s size=$size same=$same"
-    if [ "$same" -ge 2 ]; then
-      settled="still after $(since "$start")s, $frames frames"; break
-    fi
-    if perl -e 'exit(!($ARGV[1] - $ARGV[0] >= $ARGV[2]))' "$start" "$(now)" "$max"; then
-      settled="still changing after ${max}s, kept the latest of $frames frames"; break
-    fi
+    [ "${SHOT_DEBUG:-0}" = 1 ] && echo "    poll +$(since "$start")s size=$size"
     mv "$state/cur.png" "$state/prev.png"
-    sleep 0.25
+    sleep 0.2
   done
   mv "$state/cur.png" "$dest"
 }
+over() { perl -e 'exit(!($ARGV[1] - $ARGV[0] >= $ARGV[2]))' "$1" "$(now)" "$2"; }
 
 shot() {
   local name="$1" t launched
@@ -185,7 +190,7 @@ shot() {
   # shellcheck disable=SC2046
   sim launch --terminate-running-process "$udid" "$bundle_id" -demoData $(shot_args "$name") >/dev/null
   launched="$(since "$t")"
-  settle "$out/$name.png" "$2"
+  settle "$out/$name.png"
   echo "saved $name.png in $(since "$t")s (launch ${launched}s; $settled)"
 }
 
@@ -218,7 +223,12 @@ case "$mode" in
     udid="$(cat "$state/udid")"
 
     t="$(now)"
-    sim bootstatus "$udid" -b >/dev/null
+    until [ -f "$state/boot-finished" ]; do
+      if [ -f "$state/boot-failed" ] || over "$t" 900; then
+        echo "::error::The simulator did not boot"; tail -20 "$state/boot.log"; exit 1
+      fi
+      sleep 1
+    done
     echo "[time] waited $(since "$t")s more for the simulator"
     boot_summary
     if [ "${SHOT_DEBUG:-0}" = 1 ]; then
@@ -233,15 +243,13 @@ case "$mode" in
     sim install "$udid" "$app"
     echo "[time] install $(since "$t")s"
 
-    first=1
-    for name in $shots; do
-      # The first launch after a boot is the slow one; give it longer.
-      if [ "$first" = 1 ]; then shot "$name" 60; first=0; else shot "$name" 6; fi
-    done
+    failed=0
+    for name in $shots; do shot "$name"; done
     echo "[time] screenshots step total $(since "$t0")s"
 
     sim shutdown "$udid" || true
     ls -la "$out"
+    exit "$failed"
     ;;
 
   *)
