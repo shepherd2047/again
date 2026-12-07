@@ -100,12 +100,8 @@ struct SummarySheet: View {
     /// each with the best it beat.
     @ViewBuilder
     private func records(unit: WeightUnit) -> some View {
-        let ids = store.prSetIDs(workout)
-        let rows: [(name: String, set: SetEntry, beat: SetEntry?, type: LogType)] = workout.exercises.flatMap { e in
-            e.sets.filter { ids.contains($0.id) }.map { s in
-                let type = store.logType(e.name)
-                return (e.name, s, priorBest(e.name, type), type)
-            }
+        let rows: [(name: String, set: SetEntry, beat: SetEntry?, type: LogType)] = store.records.events(workout.id).map { e in
+            (e.name, e.set, e.previous.set, store.logType(e.name))
         }
         if !rows.isEmpty {
             SectionLabel(text: "Records")
@@ -140,15 +136,6 @@ struct SummarySheet: View {
             .raised(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, 16)
         }
-    }
-
-    /// Best set of this exercise in workouts before this one, by the record score.
-    private func priorBest(_ name: String, _ type: LogType) -> SetEntry? {
-        store.sessions(name)
-            .filter { $0.workoutID != workout.id && $0.date < workout.start }
-            .flatMap(\.sets)
-            .compactMap { s in Lift.score(s, type).map { (s, $0) } }
-            .max { $0.1 < $1.1 }?.0
     }
 
     // MARK: This week

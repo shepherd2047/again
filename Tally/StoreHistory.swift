@@ -1,31 +1,19 @@
 import Foundation
 
 /// Derived facts about finished workouts, rebuilt whenever `finished` changes.
+/// Records are not here: they come from `RecordIndex` (`Store.records`).
 struct HistoryStats {
-    /// Workout id -> ids of the sets that set a record.
-    var prSets: [UUID: Set<UUID>] = [:]
     /// Lower-cased exercise name -> (workouts it appears in, last date, name as last written).
     var usage: [String: (count: Int, last: Date, name: String)] = [:]
 
     init(_ finished: [Workout], type: (String) -> LogType) {
-        var best: [String: Double] = [:]
         for w in finished.sorted(by: { $0.start < $1.start }) {
-            var byName: [String: (name: String, sets: [SetEntry])] = [:]
-            for e in w.exercises {
-                let key = e.name.lowercased()
-                byName[key, default: (e.name, [])].sets += e.sets.filter(\.done)
-            }
-            var prs = Set<UUID>()
-            for (key, entry) in byName {
+            var names: [String: String] = [:]
+            for e in w.exercises { names[e.name.lowercased()] = names[e.name.lowercased()] ?? e.name }
+            for (key, name) in names {
                 let u = usage[key]
-                usage[key] = ((u?.count ?? 0) + 1, w.start, entry.name)
-                let t = type(entry.name)
-                let scored = entry.sets.compactMap { s in Lift.score(s, t).map { (s, $0) } }
-                guard let (top, value) = scored.max(by: { $0.1 < $1.1 }) else { continue }
-                if let prior = best[key], value > prior + 0.0001 { prs.insert(top.id) }
-                best[key] = max(best[key] ?? 0, value)
+                usage[key] = ((u?.count ?? 0) + 1, w.start, name)
             }
-            if !prs.isEmpty { prSets[w.id] = prs }
         }
     }
 }
@@ -37,7 +25,8 @@ struct ExerciseSession: Identifiable {
     var date: Date
     var sets: [SetEntry]
 
-    var bestE1RM: Double { sets.map(Lift.e1RM).max() ?? 0 }
+    /// Same rule as records: sets of 1–10 reps only.
+    var bestE1RM: Double { sets.compactMap(RecordIndex.e1RM).max() ?? 0 }
     var heaviest: Double { sets.compactMap(\.weightKg).max() ?? 0 }
     var volume: Double { Lift.volume(sets) }
     var bestReps: Int { sets.compactMap(\.reps).max() ?? 0 }
@@ -66,11 +55,37 @@ extension Store {
     var stats: HistoryStats {
         let f = finished  // registers observation even when the cache is warm
         if let c = statsCache { return c }
-        let c = HistoryStats(f) { [customExercises] name in
-            (customExercises.first { $0.id == name.lowercased() } ?? Library.byKey[name.lowercased()])?.type ?? .weightReps
-        }
+        let c = HistoryStats(f, type: Self.logTypes(customExercises))
         statsCache = c
         return c
+    }
+
+    /// Every record, from one index (docs/data-rules.md, rule 6). Rebuilt after any change to
+    /// `finished` or the custom exercises; usually warmed in the background at launch.
+    var records: RecordIndex {
+        let f = finished, custom = customExercises  // register observation even when warm
+        if let r = recordCache { return r }
+        let r = RecordIndex.build(f, type: Self.logTypes(custom), key: Self.exerciseKeys(custom))
+        recordCache = r
+        return r
+    }
+
+    /// The exercise's identity for records (`ExerciseKey`), given the owner's custom exercises.
+    func exerciseKey(_ name: String) -> String {
+        ExerciseKey.of(name, custom: Set(customExercises.map(\.id)))
+    }
+
+    nonisolated static func logTypes(_ custom: [ExerciseInfo]) -> (String) -> LogType {
+        let byKey = Dictionary(custom.map { ($0.id, $0.type) }, uniquingKeysWith: { a, _ in a })
+        return { name in
+            let k = name.lowercased()
+            return byKey[k] ?? Library.byKey[k]?.type ?? .weightReps
+        }
+    }
+
+    nonisolated static func exerciseKeys(_ custom: [ExerciseInfo]) -> (String) -> String {
+        let names = Set(custom.map(\.id))
+        return { ExerciseKey.of($0, custom: names) }
     }
 
     // MARK: History queries
@@ -79,9 +94,10 @@ extension Store {
 
     func workout(_ id: UUID) -> Workout? { finished.first { $0.id == id } }
 
-    func prSetIDs(_ w: Workout) -> Set<UUID> { stats.prSets[w.id] ?? [] }
+    /// The sets in this workout that set a record (at most one per exercise).
+    func prSetIDs(_ w: Workout) -> Set<UUID> { Set(records.events(w.id).map(\.set.id)) }
 
-    func prCount(_ w: Workout) -> Int { stats.prSets[w.id]?.count ?? 0 }
+    func prCount(_ w: Workout) -> Int { records.events(w.id).count }
 
     /// Weight moved in the workout, leaving out assisted, timed and distance work.
     func volumeKg(_ w: Workout) -> Double {

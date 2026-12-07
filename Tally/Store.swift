@@ -17,11 +17,12 @@ enum AppTab: String { case workout, dashboard, history, progress }
 
 @Observable @MainActor
 final class Store {
-    var finished: [Workout] = [] { didSet { statsCache = nil; finishedVersion &+= 1; setNeedsSave() } }
+    var finished: [Workout] = [] { didSet { statsCache = nil; recordCache = nil; finishedVersion &+= 1; setNeedsSave() } }
     var active: Workout? { didSet { setNeedsSave() } }
     var settings = Settings() { didSet { setNeedsSave() } }
     var templates: [Template] = [] { didSet { setNeedsSave() } }
-    var customExercises: [ExerciseInfo] = [] { didSet { setNeedsSave() } }
+    // Log types come from custom exercises, so the derived history does too.
+    var customExercises: [ExerciseInfo] = [] { didSet { statsCache = nil; recordCache = nil; customVersion &+= 1; setNeedsSave() } }
     /// Set when the save file could not be read or written; shown once as an alert.
     var storageProblem: String?
     /// The workout just finished, shown in the summary sheet.
@@ -47,8 +48,14 @@ final class Store {
     @ObservationIgnored var statsCache: HistoryStats?
     /// Bumped with every change to `finished`, so stats built in the background are only kept if still current.
     @ObservationIgnored private var finishedVersion = 0
+    @ObservationIgnored private var customVersion = 0
+    @ObservationIgnored var recordCache: RecordIndex?
+    /// Changes whenever anything derived from history may change (a finished workout added, edited
+    /// or removed, or a custom exercise changed). Key caches by this, never by `finished.count`.
+    var historyVersion: Int { finishedVersion &* 31 &+ customVersion }
 
-    private struct Snapshot: Codable {
+    /// The whole save file (`tally.json`). Internal so tests can read and write it.
+    struct Snapshot: Codable {
         var finished: [Workout]
         var active: Workout?
         var settings: Settings
@@ -156,18 +163,19 @@ final class Store {
     /// the first screen that needs them (the add-exercise sheet during a workout) does not pay for it.
     private func warmStats() {
         guard statsCache == nil, !finished.isEmpty else { return }
-        let f = finished, custom = customExercises, version = finishedVersion
+        let f = finished, custom = customExercises, version = historyVersion
         Task.detached(priority: .utility) { [weak self] in
-            let c = HistoryStats(f) { name in
-                (custom.first { $0.id == name.lowercased() } ?? Library.byKey[name.lowercased()])?.type ?? .weightReps
-            }
-            await self?.adoptStats(c, version: version)
+            let type = Store.logTypes(custom)
+            let c = HistoryStats(f, type: type)
+            let r = RecordIndex.build(f, type: type, key: Store.exerciseKeys(custom))
+            await self?.adoptStats(c, records: r, version: version)
         }
     }
 
-    private func adoptStats(_ c: HistoryStats, version: Int) {
-        guard statsCache == nil, finishedVersion == version else { return }
-        statsCache = c
+    private func adoptStats(_ c: HistoryStats, records r: RecordIndex, version: Int) {
+        guard historyVersion == version else { return }
+        if statsCache == nil { statsCache = c }
+        if recordCache == nil { recordCache = r }
     }
 
     /// Marks the store changed. Changes within a short pause are written together, off the main

@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// The live workout screen, "Dial" layout in three zones: the exercise rail, one raised panel for
-/// the set (weight and set number as equal numerals, then the plates, ruler and reps), and one
-/// bar for the thumb: a raised secondary on the left (End, Cancel or Add) and the primary on the
-/// right (Log set, Skip rest, Save set, Finish workout).
+/// The live workout screen (issue #28, option B): one list that scrolls through every exercise
+/// and set. Logged sets are flat rows; sets still to do show last time's values, muted. Only the
+/// current set opens into a compact instrument card (weight numeral and plates, ruler, reps), the
+/// one metal surface in the list. Tap any set to make it current; tap a logged one to fix it.
+/// Rest folds the card into a band under the header, so the whole workout stays in view for
+/// planning. One bar for the thumb: End / Cancel / Add on the left; Log set, Skip rest, Save set
+/// or Finish workout on the right.
 struct WorkoutView: View {
     @Environment(Store.self) private var store
     @State private var showAddExercise = false
@@ -11,6 +14,7 @@ struct WorkoutView: View {
     @State private var showDiscard = false
     @State private var showRename = false
     @State private var showNote = false
+    @State private var noteTarget: UUID?
     @State private var showReorder = false
     @State private var showEnd = false
     /// Run once the End sheet has gone (finish or discard), so two sheets never overlap.
@@ -18,9 +22,19 @@ struct WorkoutView: View {
     @State private var draft = ""
     /// The logged set being fixed, with its values from before the edit (for Cancel).
     @State private var editing: EditingSet?
+    /// The set the user tapped to do next (else the exercise's first set left).
+    @State private var picked: SetRef?
+    /// The card opened during rest, to adjust the next set before it starts.
+    @State private var peekDuringRest = false
+    @State private var undo: UndoItem?
+    @State private var confirmRemove: ExerciseEntry?
+    @State private var history = LiveHistoryCache()
+    @State private var scrollRequest: ScrollRequest?
     private static let rpeValues: [Double] = Array(stride(from: 10.0, through: 6.0, by: -0.5))
-    /// Weight and set number share one size, so the top line reads as two equal numerals.
-    private static let heroSize: CGFloat = 88
+    /// The weight numeral in the card (~48 pt, design audit A11; was 88 pt full screen).
+    private static let heroSize: CGFloat = 48
+    /// After a log the next set settles in the upper third of the list.
+    private static let logAnchor = UnitPoint(x: 0.5, y: 0.3)
 
     struct EditingSet: Equatable {
         var exID: UUID
@@ -30,45 +44,82 @@ struct WorkoutView: View {
 
     enum EndChoice { case finish, discard }
 
+    struct ScrollRequest: Equatable {
+        let id: AnyHashable
+        let anchor: UnitPoint?
+        let token = UUID()
+    }
+
+    /// What the list centres on, worked out once per redraw.
+    private struct Focus {
+        /// The set to do next: the card, or (during rest) the ringed row.
+        var next: (ex: ExerciseEntry, index: Int)?
+        /// The set drawn as the card.
+        var expanded: UUID?
+        /// Index of the logged set being fixed, in its exercise.
+        var editIndex: Int?
+    }
+
     var body: some View {
         let w = store.active ?? Workout(name: "", start: .now)
-        let ex = currentExercise(w)
+        let f = focus(w)
         VStack(spacing: 0) {
             header(w)
-                .padding(.leading, 32)
-                .padding(.trailing, 16)
+                .padding(.leading, 20)
+                .padding(.trailing, 8)
                 .padding(.top, 4)
-            rail(w, selected: ex?.id)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-            panel(ex, in: w)
-                .padding(16)
-                .frame(maxHeight: .infinity)
+            if store.rest.isActive {
+                restBanner(w, next: f.next)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            list(w, f)
         }
         .dialBackground()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if store.pad.focus != nil {
                 NumberPad().transition(.move(edge: .bottom))
             } else {
-                bottomBar(ex, in: w)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
+                VStack(spacing: 8) {
+                    if let u = undo {
+                        UndoToast(item: u) { performUndo(u) }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    bottomBar(w, f)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .background(alignment: .bottom) {
+                    // The list scrolls under the bar: fade it out behind the buttons.
+                    LinearGradient(stops: [.init(color: Dial.bgBottom.opacity(0), location: 0),
+                                           .init(color: Dial.bgBottom, location: 0.35)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -20)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .animation(.snappy(duration: 0.25), value: store.pad.focus != nil)
         .animation(.easeInOut(duration: 0.25), value: store.rest.isActive)
-        .animation(.easeInOut(duration: 0.2), value: editing)
-        .onChange(of: ex?.id) { _, id in
-            if let e = editing, e.exID != id { editing = nil }
+        .animation(.easeInOut(duration: 0.2), value: undo)
+        .task(id: undo?.id) {
+            guard let id = undo?.id else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if undo?.id == id { undo = nil }
         }
-        .sheet(isPresented: $showAddExercise) { ExercisePicker(preselected: pickerPreselected) { store.addExercises($0) } }
+        .onChange(of: store.rest.isActive) { _, active in
+            if !active { peekDuringRest = false }
+        }
+        .sheet(isPresented: $showAddExercise) { ExercisePicker(preselected: pickerPreselected) { addExercises($0) } }
         .sheet(isPresented: $showReorder) { ReorderExercisesSheet() }
         .sheet(isPresented: $showEnd, onDismiss: {
             let choice = afterEnd
             afterEnd = nil
             switch choice {
             case .finish?: finish()
-            case .discard?: editing = nil; store.discard()
+            case .discard?: editing = nil; picked = nil; store.discard()
             case nil: break
             }
         }) {
@@ -78,9 +129,17 @@ struct WorkoutView: View {
                             onDiscard: { guard afterEnd == nil else { return }; afterEnd = .discard; showEnd = false })
         }
         .confirmationDialog("Discard this workout?", isPresented: $showDiscard, titleVisibility: .visible) {
-            Button("Discard workout", role: .destructive) { editing = nil; store.discard() }
+            Button("Discard workout", role: .destructive) { editing = nil; picked = nil; store.discard() }
         } message: {
             Text("Everything logged in this workout will be lost.")
+        }
+        .confirmationDialog("Remove \(confirmRemove?.name ?? "exercise")?",
+                            isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }),
+                            titleVisibility: .visible, presenting: confirmRemove) { ex in
+            Button("Remove exercise", role: .destructive) { removeExercise(ex.id) }
+        } message: { ex in
+            let n = ex.sets.filter(\.done).count
+            Text("Its \(n) logged \(n == 1 ? "set goes" : "sets go") too. You can undo right after.")
         }
         .alert("Rename workout", isPresented: $showRename) {
             TextField("Workout name", text: $draft)
@@ -93,7 +152,7 @@ struct WorkoutView: View {
         .alert("Note", isPresented: $showNote) {
             TextField("e.g. belt on the top set", text: $draft)
             Button("Save") {
-                if let id = ex?.id {
+                if let id = noteTarget {
                     let note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
                     store.updateExercise(id) { $0.note = note }
                 }
@@ -105,74 +164,221 @@ struct WorkoutView: View {
         #endif
     }
 
-    // MARK: Selection
+    // MARK: Focus
 
-    private func currentExercise(_ w: Workout) -> ExerciseEntry? { store.currentExercise(in: w) }
+    private func focus(_ w: Workout) -> Focus {
+        var f = Focus()
+        if let ex = focusExercise(w), let i = currentIndex(ex) { f.next = (ex, i) }
+        if let e = editing, let ex = w.exercises.first(where: { $0.id == e.exID }),
+           let i = ex.sets.firstIndex(where: { $0.id == e.setID }) {
+            f.expanded = e.setID
+            f.editIndex = i
+        } else if let n = f.next, !store.rest.isActive || peekDuringRest {
+            f.expanded = n.ex.sets[n.index].id
+        }
+        return f
+    }
 
-    /// The set the panel shows: the undone set the pad is on, else the first undone set.
-    private func heroIndex(_ ex: ExerciseEntry) -> Int? {
+    /// The exercise being worked on: the selected one while it has sets left, else the one to
+    /// do next (`Store.upNext`: A → B → A for supersets), else the first with sets left.
+    private func focusExercise(_ w: Workout) -> ExerciseEntry? {
+        let sel = store.currentExercise(in: w)
+        if let sel, sel.sets.contains(where: { !$0.done }) { return sel }
+        if let id = store.upNext(after: sel?.id, in: w), let e = w.exercises.first(where: { $0.id == id }) { return e }
+        return w.exercises.first { $0.sets.contains { !$0.done } }
+    }
+
+    /// The set to do next in `ex`: the one the pad is on, else the one tapped, else the first left.
+    private func currentIndex(_ ex: ExerciseEntry) -> Int? {
         if let f = store.pad.focus, f.exID == ex.id,
            let i = ex.sets.firstIndex(where: { $0.id == f.setID }), !ex.sets[i].done {
+            return i
+        }
+        if let p = picked, p.exID == ex.id,
+           let i = ex.sets.firstIndex(where: { $0.id == p.setID }), !ex.sets[i].done {
             return i
         }
         return ex.sets.firstIndex { !$0.done }
     }
 
-    private func select(_ id: UUID) {
-        store.padDone()
-        withAnimation(.easeInOut(duration: 0.2)) { store.selectedExerciseID = id }
+    /// The set as the list shows it: its own values, else last time's same set, else the set
+    /// above as shown (so a set added after planned ones repeats them). Logging saves these.
+    private func shown(_ ex: ExerciseEntry, _ i: Int, last: [SetEntry]) -> SetEntry {
+        var s = ex.sets[i]
+        guard !s.done else { return s }
+        var sug = LiveHistoryCache.suggestion(ex, index: i, last: last)
+        if i > 0 {
+            let above = shown(ex, i - 1, last: last)
+            if sug.weightKg == nil { sug.weightKg = above.weightKg }
+            if sug.reps == nil { sug.reps = above.reps }
+            if sug.seconds == nil { sug.seconds = above.seconds }
+            if sug.distanceM == nil { sug.distanceM = above.distanceM }
+        }
+        if s.weightKg == nil { s.weightKg = sug.weightKg }
+        if s.reps == nil { s.reps = sug.reps }
+        if s.seconds == nil { s.seconds = sug.seconds }
+        if s.distanceM == nil { s.distanceM = sug.distanceM }
+        return s
     }
 
-    /// The set being edited, if it belongs to this exercise and still exists.
-    private func editIndex(_ ex: ExerciseEntry?) -> Int? {
-        guard let e = editing, let ex, e.exID == ex.id else { return nil }
-        return ex.sets.firstIndex { $0.id == e.setID }
+    // MARK: Actions
+
+    /// A tap on a set row: a logged set opens for editing (keeping changes made to another one
+    /// so far); a set still to do becomes the current set, also during rest.
+    private func tapSet(_ exID: UUID, _ setID: UUID) {
+        guard let ex = store.exercise(exID), let i = ex.sets.firstIndex(where: { $0.id == setID }) else { return }
+        store.padDone()
+        withAnimation(.snappy(duration: 0.25)) {
+            if ex.sets[i].done {
+                editing = EditingSet(exID: exID, setID: setID, original: ex.sets[i])
+            } else {
+                editing = nil
+                picked = SetRef(exID: exID, setID: setID)
+                store.selectedExerciseID = exID
+                if store.rest.isActive { peekDuringRest = true }
+            }
+        }
+        scrollRequest = ScrollRequest(id: setID, anchor: nil)
     }
 
-    // MARK: Editing a logged set
-
-    /// Steps back to a logged set: the panel loads its weight and reps, the bar offers Cancel
-    /// and Save. Moving to another logged set keeps the changes made so far.
-    private func beginEdit(_ exID: UUID, _ index: Int) {
-        guard let ex = store.exercise(exID), ex.sets.indices.contains(index), ex.sets[index].done else { return }
+    /// Logs a set, starts the rest, and moves on: the next set left in this exercise, else the
+    /// next exercise (selected, so the bar on the other tabs names it too).
+    private func log(_ exID: UUID, _ setID: UUID) {
         store.padDone()
-        if store.selectedExerciseID != exID { store.selectedExerciseID = exID }
-        editing = EditingSet(exID: exID, setID: ex.sets[index].id, original: ex.sets[index])
+        guard let ex0 = store.exercise(exID), let i0 = ex0.sets.firstIndex(where: { $0.id == setID }) else { return }
+        // Log exactly what the row and card show.
+        let v = shown(ex0, i0, last: history.entry(ex0.name, store: store).last)
+        store.updateSet(exID, setID) { s in
+            if s.weightKg == nil { s.weightKg = v.weightKg }
+            if s.reps == nil { s.reps = v.reps }
+            if s.seconds == nil { s.seconds = v.seconds }
+            if s.distanceM == nil { s.distanceM = v.distanceM }
+        }
+        withAnimation(.snappy(duration: 0.25)) {
+            guard store.toggleDone(exID, setID) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            if store.settings.restSeconds > 0 {
+                store.rest.start(seconds: store.settings.restSeconds, anchor: setID)
+            }
+            peekDuringRest = false
+            guard let ex = store.exercise(exID), let w = store.active else { return }
+            let after = ex.sets.indices.first { $0 > i0 && !ex.sets[$0].done } ?? ex.sets.firstIndex { !$0.done }
+            if let j = after {
+                picked = SetRef(exID: exID, setID: ex.sets[j].id)
+                store.selectedExerciseID = exID
+                scrollRequest = ScrollRequest(id: ex.sets[j].id, anchor: Self.logAnchor)
+            } else if let next = store.upNext(after: exID, in: w) {
+                picked = nil
+                store.selectedExerciseID = next
+                scrollRequest = ScrollRequest(id: next, anchor: Self.logAnchor)
+            } else {
+                picked = nil
+            }
+        }
     }
 
     /// Keeps the changes and returns to the current set.
     private func saveEdit() {
         store.padDone()
-        editing = nil
+        withAnimation(.snappy(duration: 0.25)) { editing = nil }
     }
 
     /// Puts the set back as it was logged and returns to the current set.
     private func cancelEdit() {
         store.padDone()
         if let e = editing { store.updateSet(e.exID, e.setID) { $0 = e.original } }
-        editing = nil
+        withAnimation(.snappy(duration: 0.25)) { editing = nil }
     }
 
     private func finish() {
         editing = nil
+        picked = nil
         store.finish()
     }
 
-    // MARK: Header and exercise rail
+    /// New exercises go at the end. The exercise under way keeps the card; a new one takes it
+    /// only when nothing else is left to do (an empty workout, or everything logged).
+    private func addExercises(_ names: [String]) {
+        guard !names.isEmpty else { return }
+        let keep = store.active.flatMap(focusExercise)
+        let before = store.active?.exercises.count ?? 0
+        withAnimation(.snappy(duration: 0.25)) {
+            store.addExercises(names)
+            if let keep { store.selectedExerciseID = keep.id }
+        }
+        if let first = store.active?.exercises.dropFirst(before).first {
+            scrollRequest = ScrollRequest(id: keep == nil ? first.id : "add", anchor: nil)
+        }
+    }
+
+    private func exerciseAction(_ a: ExerciseAction, _ exID: UUID) {
+        guard let ex = store.exercise(exID) else { return }
+        switch a {
+        case .addSet: withAnimation(.snappy(duration: 0.25)) { store.addSet(exID) }
+        case .removeLastSet: if let s = ex.sets.last { removeSet(exID, s.id) }
+        case .moveUp: withAnimation(.snappy(duration: 0.25)) { store.moveUp(exID) }
+        case .moveDown: withAnimation(.snappy(duration: 0.25)) { store.moveDown(exID) }
+        case .reorder: store.padDone(); showReorder = true
+        case .note: noteTarget = exID; draft = ex.note; showNote = true
+        case .remove: requestRemove(exID)
+        }
+    }
+
+    /// Removing an exercise with logged sets asks first; every removal can be undone (#41).
+    private func requestRemove(_ exID: UUID) {
+        guard let ex = store.exercise(exID) else { return }
+        if ex.sets.contains(where: \.done) { confirmRemove = ex } else { removeExercise(exID) }
+    }
+
+    private func removeExercise(_ exID: UUID) {
+        guard let i = store.active?.exercises.firstIndex(where: { $0.id == exID }), let ex = store.exercise(exID) else { return }
+        if editing?.exID == exID { editing = nil }
+        withAnimation(.snappy(duration: 0.25)) {
+            store.removeExercise(exID)
+            undo = UndoItem(message: "Removed \(ex.name)", exercise: ex, index: i)
+        }
+    }
+
+    private func removeSet(_ exID: UUID, _ setID: UUID) {
+        guard let ex = store.exercise(exID), let j = ex.sets.firstIndex(where: { $0.id == setID }) else { return }
+        if editing?.setID == setID { editing = nil }
+        withAnimation(.snappy(duration: 0.25)) {
+            store.removeSet(exID, setID)
+            undo = UndoItem(message: "Removed set \(j + 1) of \(ex.name)", exercise: ex, index: nil)
+        }
+    }
+
+    private func performUndo(_ u: UndoItem) {
+        withAnimation(.snappy(duration: 0.25)) {
+            store.restoreExercise(u.exercise, at: u.index)
+            undo = nil
+        }
+    }
+
+    // MARK: Header
 
     private func header(_ w: Workout) -> some View {
         HStack(alignment: .center, spacing: 8) {
-            Text(w.name)
-                .font(.display(17))
-                .foregroundStyle(Color.tallyInk)
-                .lineLimit(1)
-            TimelineView(.periodic(from: w.start, by: 1)) { ctx in
-                Text(Fmt.elapsed(ctx.date.timeIntervalSince(w.start)))
-                    .font(.text(15).monospacedDigit())
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(w.name)
+                        .font(.display(17))
+                        .foregroundStyle(Color.tallyInk)
+                        .lineLimit(1)
+                    TimelineView(.periodic(from: w.start, by: 1)) { ctx in
+                        Text(Fmt.elapsed(ctx.date.timeIntervalSince(w.start)))
+                            .font(.text(15).monospacedDigit())
+                            .foregroundStyle(Color.tallyMuted)
+                            .fixedSize()
+                    }
+                    .accessibilityLabel("Elapsed time")
+                }
+                Text(remainingLine(w))
+                    .font(.text(13).monospacedDigit())
                     .foregroundStyle(Color.tallyMuted)
-                    .fixedSize()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
-            .accessibilityLabel("Elapsed time")
             Spacer(minLength: 8)
             Menu {
                 Button { draft = w.name; showRename = true } label: { Label("Rename", systemImage: "pencil") }
@@ -189,301 +395,266 @@ struct WorkoutView: View {
                     .foregroundStyle(Color.tallyInk)
                     .frame(width: 40, height: 40)
                     .raised(Circle())
+                    .frame(width: 48, height: 48)
                     .contentShape(Circle())
             }
             .menuOrder(.fixed)
             .accessibilityLabel("Workout options")
         }
-        .frame(height: 44)
+        .frame(minHeight: 52)
     }
 
-    /// The exercise rail: one well, the current exercise as the knob with its set pips, the
-    /// others as names; the one to do next carries a NEXT tag. Touch and hold for move/remove.
-    private func rail(_ w: Workout, selected: UUID?) -> some View {
-        let next = upNext(after: selected, in: w)
-        return ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, e in
-                        let isSel = e.id == selected
-                        Button { select(e.id) } label: {
-                            railItem(e, current: isSel, next: e.id == next)
-                        }
-                        .buttonStyle(PressStyle())
-                        .contextMenu {
-                            Button { withAnimation { store.moveUp(e.id) } } label: {
-                                Label("Move left", systemImage: "arrow.left")
-                            }
-                            .disabled(i == 0)
-                            Button(role: .destructive) { withAnimation { store.removeExercise(e.id) } } label: {
-                                Label("Remove exercise", systemImage: "trash")
-                            }
-                        }
-                        .id(e.id)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(exerciseA11y(e, current: isSel, next: e.id == next))
-                        .accessibilityAddTraits(isSel ? [.isButton, .isSelected] : .isButton)
-                    }
-                    Button { store.padDone(); showAddExercise = true } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.tallyMuted)
-                            .frame(width: 44, height: 48)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel("Add exercise")
-                }
-                .padding(4)
-            }
-            .scrollIndicators(.hidden)
-            .frame(height: 56)
-            .clipShape(Capsule())
-            .well(Capsule())
-            .onChange(of: selected) { _, id in
-                guard let id else { return }
-                withAnimation { proxy.scrollTo(id, anchor: .center) }
-            }
+    /// "9 sets left · 3 exercises · about 25 min". The estimate is the average gap between the
+    /// sets logged so far times the sets left; it shows once two sets are logged.
+    private func remainingLine(_ w: Workout) -> String {
+        if w.exercises.isEmpty { return "No exercises yet" }
+        let left = w.plannedSetCount - w.loggedSetCount
+        if left == 0 { return w.plannedSetCount == 0 ? "No sets planned" : "All \(w.plannedSetCount) sets logged" }
+        let exLeft = w.exercises.filter { $0.sets.contains { !$0.done } }.count
+        var parts = ["\(left) \(left == 1 ? "set" : "sets") left",
+                     "\(exLeft) \(exLeft == 1 ? "exercise" : "exercises")"]
+        let times = w.exercises.flatMap { $0.sets.compactMap { $0.done ? $0.loggedAt : nil } }
+        if times.count >= 2, let a = times.min(), let b = times.max(), b > a {
+            let per = b.timeIntervalSince(a) / Double(times.count - 1)
+            parts.append("about \(max(1, Int((per * Double(left) / 60).rounded(.up)))) min")
         }
+        return parts.joined(separator: " · ")
     }
 
-    @ViewBuilder
-    private func railItem(_ e: ExerciseEntry, current: Bool, next: Bool) -> some View {
-        let done = e.sets.filter(\.done).count
-        let total = e.sets.count
-        let finished = total > 0 && done == total
-        if current {
-            HStack(spacing: 8) {
-                Circle().fill(Color.tallyAccent).frame(width: 8, height: 8)
-                Text(e.name)
-                    .font(.text(15, .semibold))
-                    .lineLimit(1)
-                if total > 0 && total <= 8 {
-                    HStack(spacing: 4) {
-                        ForEach(0..<total, id: \.self) { k in
-                            Capsule().fill(Color.tallyOnKnob.opacity(k < done ? 1 : 0.25)).frame(width: 8, height: 4)
-                        }
-                    }
-                    .padding(.leading, 4)
-                } else {
-                    Text("\(done)/\(total)").font(.text(12, .semibold).monospacedDigit())
-                }
-            }
-            .foregroundStyle(Color.tallyOnKnob)
-            .padding(.leading, 12)
-            .padding(.trailing, 16)
-            .frame(height: 48)
-            .knob(Capsule())
-            .contentShape(Capsule())
-        } else {
-            HStack(spacing: 8) {
-                Text(e.name)
-                    .font(.text(15, .semibold))
-                    .foregroundStyle(Color.tallyMuted)
-                    .lineLimit(1)
-                if finished {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.tallyMuted)
-                } else if next {
-                    NextTag()
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 48)
-            .contentShape(Capsule())
-        }
-    }
+    // MARK: List
 
-    private func exerciseA11y(_ e: ExerciseEntry, current: Bool, next: Bool) -> String {
-        let done = e.sets.filter(\.done).count
-        var parts = [e.name, "\(done) of \(e.sets.count) sets done"]
-        if current { parts.append("current") } else if next { parts.append("up next") }
-        return parts.joined(separator: ", ")
-    }
-
-    /// The exercise to do after `id` (see `Store.upNext`): A → B → A for supersets.
-    private func upNext(after id: UUID?, in w: Workout) -> UUID? { store.upNext(after: id, in: w) }
-
-    /// The exercise the rail marks "Next" (wraps round, skips finished ones).
-    private func nextExercise(after ex: ExerciseEntry, in w: Workout) -> ExerciseEntry? {
-        upNext(after: ex.id, in: w).flatMap { id in w.exercises.first { $0.id == id } }
-    }
-
-    // MARK: Panel
-
-    @ViewBuilder
-    private func panel(_ ex: ExerciseEntry?, in w: Workout) -> some View {
-        Group {
-            if let ex {
-                if let i = editIndex(ex), let e = editing {
-                    setPanel(ex, index: i, edit: e)
-                } else if store.rest.isActive {
-                    restPanel(ex, in: w)
-                } else if let i = heroIndex(ex) {
-                    setPanel(ex, index: i, edit: nil)
-                } else if w.allSetsLogged {
-                    allDonePanel(ex, in: w)
-                } else {
-                    exerciseDonePanel(ex, in: w)
-                }
-            } else {
-                emptyState
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .raised(RoundedRectangle(cornerRadius: 32, style: .continuous))
-    }
-
-    /// The current set, or (with `edit`) a logged set being fixed.
-    @ViewBuilder
-    private func setPanel(_ ex: ExerciseEntry, index: Int, edit: EditingSet?) -> some View {
-        let s = ex.sets[index]
-        let sug = store.suggestion(ex.id, index: index)
+    private func list(_ w: Workout, _ f: Focus) -> some View {
         let unit = store.settings.unit
+        let currentID = f.next?.ex.id
+        let nextID = store.upNext(after: currentID, in: w)
+        let ringID: UUID? = f.expanded == nil ? f.next.map { $0.ex.sets[$0.index].id } : nil
+        return ScrollViewReader { proxy in
+            List {
+                ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, ex in
+                    exerciseRows(ex, i: i, count: w.exercises.count, f: f,
+                                 current: ex.id == currentID, next: ex.id == nextID, ringID: ringID, unit: unit)
+                }
+                footer(w)
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
+            .contentMargins(.top, 4, for: .scrollContent)
+            .onChange(of: scrollRequest) { _, r in
+                guard let r else { return }
+                // Wait for the card to open or fold (0.25 s) so the scroll sees its final height.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(280))
+                    guard scrollRequest == r else { return }
+                    withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(r.id, anchor: r.anchor) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func exerciseRows(_ ex: ExerciseEntry, i: Int, count: Int, f: Focus, current: Bool, next: Bool,
+                              ringID: UUID?, unit: WeightUnit) -> some View {
         let type = store.logType(ex.name)
+        let h = history.entry(ex.name, store: store)
+        // The PR tag hides while a set is being fixed (vermilion stays off while editing).
+        let prs: Set<UUID> = editing == nil && ex.sets.contains(where: \.done)
+            ? LiveHistoryCache.records(ex, prior: h.prior, type: type).ids : []
+        let exID = ex.id
+        ExerciseHeaderRow(m: ExerciseHeaderModel(name: ex.name, note: ex.note, done: ex.sets.filter(\.done).count,
+                                                 total: ex.sets.count, current: current, next: next && !current,
+                                                 first: i == 0, last: i == count - 1, canReorder: count > 1)) { a in
+            exerciseAction(a, exID)
+        }
+        .equatable()
+        .id(ex.id)
+        .plainRow()
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button { requestRemove(exID) } label: { Label("Remove", systemImage: "trash") }
+                .tint(.red)
+        }
+        ForEach(Array(ex.sets.enumerated()), id: \.element.id) { j, s in
+            if s.id == f.expanded {
+                setCard(ex, index: j, type: type, last: h.last, best: h.best, unit: unit)
+                    .id(s.id)
+                    .plainRow(vertical: 6)
+            } else {
+                let v = shown(ex, j, last: h.last)
+                let text = liftText(v, type, unit)
+                let pr = prs.contains(s.id)
+                SetRow(m: SetRowModel(index: j, text: text, done: s.done, pr: pr, upNext: s.id == ringID,
+                                      a11y: "\(ex.name), set \(j + 1), \(Lift.text(v, type, unit)), \(s.done ? "done" : "to do")\(pr ? ", record" : "")")) {
+                    tapSet(exID, s.id)
+                }
+                .equatable()
+                .id(s.id)
+                .plainRow(vertical: 2)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button { removeSet(exID, s.id) } label: { Label("Delete", systemImage: "trash") }
+                        .tint(.red)
+                }
+            }
+        }
+        AddSetRow { withAnimation(.snappy(duration: 0.25)) { store.addSet(exID) } }
+            .accessibilityLabel("Add a set to \(ex.name)")
+            .plainRow()
+    }
+
+    @ViewBuilder
+    private func footer(_ w: Workout) -> some View {
+        if w.exercises.isEmpty {
+            emptyState.plainRow(vertical: 12)
+        }
+        if w.allSetsLogged {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("All \(w.plannedSetCount) sets logged")
+                    .font(.display(24, .bold))
+                    .tracking(-0.7)
+                    .foregroundStyle(Color.tallyInk)
+                finishPreview(w)
+            }
+            .padding(.horizontal, 4)
+            .plainRow(vertical: 16)
+        }
+        Button { store.padDone(); showAddExercise = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus").font(.system(size: 14, weight: .bold))
+                Text("Add exercise").font(.text(16, .semibold))
+            }
+            .foregroundStyle(Color.tallyInk)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background {
+                Capsule().strokeBorder(Color.tallyTickMinor, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(RowPressStyle())
+        .id("add")
+        .plainRow(vertical: 20)
+        Color.clear.frame(height: 16).plainRow()
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Add your first exercise")
+                .font(.display(34))
+                .tracking(-1)
+                .foregroundStyle(Color.tallyInk)
+            Text("Pick a lift. Every set you plan shows up here, and the one you are on opens up.")
+                .font(.text(15))
+                .foregroundStyle(Color.tallyMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+    }
+
+    // MARK: Current set card
+
+    /// The current set (or a logged set being fixed): set number and weight numeral with the
+    /// plates, the change against last time, the ruler and the reps strip. The only metal in the list.
+    private func setCard(_ ex: ExerciseEntry, index: Int, type: LogType, last: [SetEntry],
+                         best: (score: Double, set: SetEntry)?, unit: WeightUnit) -> some View {
+        let s = ex.sets[index]
+        let sug = shown(ex, index, last: last)
         let fields = type.fields
-        let last = store.lastSets(for: ex.name)
         let lastSet = index < last.count && last[index].done ? last[index] : nil
         let key = "\(ex.id)-\(s.id)"
         let kg = s.weightKg ?? sug.weightKg
-        VStack(alignment: .leading, spacing: 0) {
-            if let edit {
-                editingRow(ex, index: index, original: edit.original)
-                    .padding(.bottom, 16)
+        let edit = editing.flatMap { $0.setID == s.id ? $0 : nil }
+        let primary: FieldKind = fields.contains(.weight) ? .weight : fields[0]
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if edit != nil { KnobTag(text: "EDITING") }
+                CapLabel(text: "Set \(index + 1) of \(ex.sets.count)", color: edit == nil ? .tallyAccent : .tallyMuted)
+                if let t = edit?.original.loggedAt {
+                    Text("logged \(t.formatted(date: .omitted, time: .shortened))")
+                        .font(.text(12))
+                        .foregroundStyle(Color.tallyMuted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                CapLabel(text: fieldLabel(primary, type: type, unit: unit))
             }
-            topLine(ex, s, sug, index: index, type: type, unit: unit, editing: edit != nil)
-                .fixedSize(horizontal: false, vertical: true)
-            metaLine(ex, index: index, edit: edit, lastSet: lastSet, kg: kg, type: type, unit: unit)
-                .frame(height: 28)
-                .padding(.top, 8)
-            platesLine(ex, s, sug, type: type, unit: unit, lastSet: lastSet, best: last.filter(\.done).compactMap(\.seconds).max())
-                .id(key)
-                .frame(minHeight: 40)
-                .padding(.top, 8)
-            Spacer(minLength: 16)
+            .frame(height: 24)
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    numeral(FieldRef(exID: ex.id, setID: s.id, kind: primary),
+                            value: fieldValue(primary, s, sug, unit: unit), unit: unit.rawValue, size: Self.heroSize,
+                            inset: 0, expand: false, splitFraction: primary == .weight, showUnit: primary == .weight)
+                    Group {
+                        if let edit {
+                            (Text("Logged as ").foregroundStyle(Color.tallyMuted)
+                             + Text(liftText(edit.original, type, unit)).font(.text(13, .semibold)).foregroundStyle(Color.tallyInk))
+                        } else {
+                            deltaLine(lastSet, type: type, unit: unit, currentKg: kg)
+                        }
+                    }
+                    .font(.text(13).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(minHeight: 18)
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 0)
+                loadBlock(ex, s, sug, type: type, unit: unit, lastSet: lastSet,
+                          best: last.filter(\.done).compactMap(\.seconds).max())
+                    .id(key)
+            }
+            .padding(.top, 2)
             if fields.contains(.weight) {
-                WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.weightKg, unit: unit) { v in
+                WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.weightKg, unit: unit, height: 56) { v in
                     store.updateSet(ex.id, s.id) { $0.weightKg = v }
                 }
                 .id(key)
-                Spacer(minLength: 16)
+                .padding(.top, 10)
             } else if fields != [.reps] {
-                VStack(spacing: 8) {
+                VStack(spacing: 4) {
                     ForEach(fields, id: \.self) { k in stepperRow(ex.id, s, sug, k, unit: unit) }
                 }
-                Spacer(minLength: 16)
+                .padding(.top, 8)
             }
+            HStack(spacing: 0) {
+                if fields.contains(.reps) { CapLabel(text: "Reps") }
+                Spacer(minLength: 8)
+                noteAndRPE(ex, setID: s.id)
+            }
+            .frame(height: 32)
+            .padding(.top, 4)
             if fields.contains(.reps) {
-                HStack(spacing: 0) {
-                    CapLabel(text: "Reps")
-                    Spacer(minLength: 8)
-                    noteAndRPE(ex, setID: s.id)
-                }
-                .frame(height: 28)
-                RepsPicker(value: s.reps ?? sug.reps ?? 8) { r in
+                RepsPicker(value: s.reps ?? sug.reps ?? 8, height: 52) { r in
                     store.updateSet(ex.id, s.id) { $0.reps = r }
                 }
                 .id(key)
-                .padding(.top, 4)
-            } else {
-                HStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    noteAndRPE(ex, setID: s.id)
-                }
-                .frame(height: 28)
             }
         }
+        .padding(14)
+        .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    /// "EDITING  Set 2 · logged 13:58          Back to set 3 ›"
-    private func editingRow(_ ex: ExerciseEntry, index: Int, original: SetEntry) -> some View {
-        let logged = original.loggedAt.map { " · logged \($0.formatted(date: .omitted, time: .shortened))" } ?? " · logged"
-        let current = ex.sets.firstIndex { !$0.done }
-        return HStack(spacing: 8) {
-            KnobTag(text: "EDITING")
-            Text("Set \(index + 1)\(logged)")
-                .font(.text(13))
-                .foregroundStyle(Color.tallyMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer(minLength: 8)
-            Button { saveEdit() } label: {
-                Text(current.map { "Back to set \($0 + 1) ›" } ?? "Done ›")
-                    .font(.text(13, .semibold))
-                    .foregroundStyle(Color.tallyInk)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(height: 28)
-    }
-
-    /// Weight (or the first field) and SET n/m as equal numerals, an engraved line between.
-    private func topLine(_ ex: ExerciseEntry, _ s: SetEntry, _ sug: SetEntry, index: Int,
-                         type: LogType, unit: WeightUnit, editing: Bool) -> some View {
+    /// The small load drawing over "25 + 20 / side" at the right of the numeral.
+    @ViewBuilder
+    private func loadBlock(_ ex: ExerciseEntry, _ s: SetEntry, _ sug: SetEntry, type: LogType,
+                           unit: WeightUnit, lastSet: SetEntry?, best: Int?) -> some View {
         let fields = type.fields
-        let primary: FieldKind = fields.contains(.weight) ? .weight : fields[0]
-        let size = Self.heroSize
-        let prevDone = index > 0 && ex.sets[index - 1].done
-        let hasNext = index + 1 < ex.sets.count
-        return HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                CapLabel(text: fieldLabel(primary, type: type, unit: unit))
-                    .frame(height: 28)
-                numeral(FieldRef(exID: ex.id, setID: s.id, kind: primary),
-                        value: fieldValue(primary, s, sug, unit: unit), unit: "", size: size,
-                        inset: 0, expand: false, splitFraction: primary == .weight, showUnit: false)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 0)
-            Groove(height: 80)
-                .padding(.top, 36)
-                .padding(.horizontal, 12)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 4) {
-                    CapLabel(text: "Set", color: editing ? .tallyMuted : .tallyAccent)
-                    Spacer(minLength: 8)
-                    setStep("chevron.left", "Previous set", enabled: prevDone) { beginEdit(ex.id, index - 1) }
-                    setStep("chevron.right", "Next set", enabled: editing && hasNext) {
-                        if ex.sets[index + 1].done { beginEdit(ex.id, index + 1) } else { saveEdit() }
-                    }
-                }
-                .frame(height: 28)
-                HStack(alignment: .lastTextBaseline, spacing: 2) {
-                    Text("\(index + 1)")
-                        .font(.display(size, .bold).monospacedDigit())
-                        .tracking(-size * 0.05)
-                        .foregroundStyle(Dial.heroFill)
-                    Text("/\(ex.sets.count)")
-                        .font(.display(34, .bold).monospacedDigit())
+        if let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type) {
+            let (value, last): (Double, Double?) = {
+                if fields.contains(.weight) { return (s.weightKg ?? sug.weightKg ?? 0, lastSet?.weightKg) }
+                if fields.contains(.distance) { return (s.distanceM ?? sug.distanceM ?? 0, lastSet?.distanceM) }
+                if fields.contains(.seconds) { return (Double(s.seconds ?? sug.seconds ?? 0), best.map { Double($0) }) }
+                return (Double(s.reps ?? sug.reps ?? 0), lastSet?.reps.map { Double($0) })
+            }()
+            VStack(alignment: .trailing, spacing: 2) {
+                CompactLoad(kind: load, value: value, last: last, unit: unit, scale: 0.42)
+                if let caption = CompactLoad.caption(load, value: value, unit: unit) {
+                    Text(caption)
+                        .font(.text(12).monospacedDigit())
                         .foregroundStyle(Color.tallyMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-                .lineLimit(1)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Set \(index + 1) of \(ex.sets.count)")
             }
-            .fixedSize()
         }
-    }
-
-    private func setStep(_ symbol: String, _ a11y: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color.tallyInk)
-                .frame(width: 28, height: 28)
-                .raised(Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(PressStyle())
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
-        .accessibilityLabel(a11y)
     }
 
     private func fieldLabel(_ k: FieldKind, type: LogType, unit: WeightUnit) -> String {
@@ -501,28 +672,6 @@ struct WorkoutView: View {
         case .reps: (s.reps ?? sug.reps).map(String.init) ?? "0"
         case .seconds: (s.seconds ?? sug.seconds).map { Fmt.clock(Double($0)) } ?? "0:00"
         case .distance: (s.distanceM ?? sug.distanceM).map { Fmt.number(unit.fromMetres($0)) } ?? "0"
-        }
-    }
-
-    /// Delta vs last time (or, while editing, what was logged) on the left; logged sets as
-    /// chips on the right. A chip steps back to that set.
-    private func metaLine(_ ex: ExerciseEntry, index: Int, edit: EditingSet?, lastSet: SetEntry?,
-                          kg: Double?, type: LogType, unit: WeightUnit) -> some View {
-        HStack(spacing: 12) {
-            Group {
-                if let edit {
-                    (Text("Logged as ").foregroundStyle(Color.tallyMuted)
-                     + Text(liftText(edit.original, type, unit)).font(.text(13, .semibold)).foregroundStyle(Color.tallyInk))
-                } else {
-                    deltaLine(lastSet, type: type, unit: unit, currentKg: kg)
-                }
-            }
-            .font(.text(13).monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .layoutPriority(1)
-            Spacer(minLength: 0)
-            setChips(ex, selected: edit?.setID, trailing: true)
         }
     }
 
@@ -548,90 +697,7 @@ struct WorkoutView: View {
         Lift.text(s, type, unit, compact: true).replacingOccurrences(of: "×", with: " × ")
     }
 
-    /// The exercise's logged sets as small chips ("2  110 × 5 PR"). The one being edited is the knob.
-    private func setChips(_ ex: ExerciseEntry, selected: UUID?, trailing: Bool) -> some View {
-        let row = HStack(spacing: 8) {
-            ForEach(Array(ex.sets.enumerated()), id: \.element.id) { i, s in
-                if s.done { setChip(ex, index: i, selected: s.id == selected) }
-            }
-        }
-        .padding(.vertical, 6)
-        return ViewThatFits(in: .horizontal) {
-            row
-            ScrollView(.horizontal) { row.padding(.horizontal, 2) }
-                .scrollIndicators(.hidden)
-                .defaultScrollAnchor(trailing ? .trailing : .leading)
-        }
-    }
-
-    private func setChip(_ ex: ExerciseEntry, index i: Int, selected: Bool) -> some View {
-        let s = ex.sets[i]
-        let type = store.logType(ex.name)
-        let unit = store.settings.unit
-        // Vermilion stays off while editing (the PR tag hides).
-        let pr = editing == nil && records(ex).ids.contains(s.id)
-        return Button { beginEdit(ex.id, i) } label: {
-            HStack(spacing: 6) {
-                Text("\(i + 1)")
-                    .foregroundStyle(selected ? Color.tallyOnKnob.opacity(0.55) : Color.tallyMuted)
-                Text(liftText(s, type, unit))
-                    .foregroundStyle(selected ? Color.tallyOnKnob : Color.tallyInk)
-                if pr {
-                    Text("PR").font(.text(11, .bold)).foregroundStyle(Color.tallyAccent)
-                }
-            }
-            .font(.text(13, .semibold).monospacedDigit())
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background {
-                if selected { Color.clear.knob(Capsule()) } else { Color.clear.raised(Capsule()) }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel("Set \(i + 1), \(Lift.text(s, type, unit))\(pr ? ", record" : "")")
-        .accessibilityHint(selected ? "Editing" : "Edit this set")
-    }
-
-    /// The small load drawing, "25 + 20 / side · the note", and + to add a set.
-    private func platesLine(_ ex: ExerciseEntry, _ s: SetEntry, _ sug: SetEntry, type: LogType,
-                            unit: WeightUnit, lastSet: SetEntry?, best: Int?) -> some View {
-        let fields = type.fields
-        let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
-        let (value, last): (Double, Double?) = {
-            if fields.contains(.weight) { return (s.weightKg ?? sug.weightKg ?? 0, lastSet?.weightKg) }
-            if fields.contains(.distance) { return (s.distanceM ?? sug.distanceM ?? 0, lastSet?.distanceM) }
-            if fields.contains(.seconds) { return (Double(s.seconds ?? sug.seconds ?? 0), best.map { Double($0) }) }
-            return (Double(s.reps ?? sug.reps ?? 0), lastSet?.reps.map { Double($0) })
-        }()
-        let parts = [load.flatMap { CompactLoad.caption($0, value: value, unit: unit) },
-                     ex.note.isEmpty ? nil : ex.note].compactMap { $0 }
-        return HStack(spacing: 8) {
-            if let load {
-                CompactLoad(kind: load, value: value, last: last, unit: unit)
-            }
-            Text(parts.joined(separator: " · "))
-                .font(.text(13).monospacedDigit())
-                .foregroundStyle(Color.tallyMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer(minLength: 8)
-            Button { store.addSet(ex.id) } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Color.tallyInk)
-                    .frame(width: 32, height: 32)
-                    .raised(Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Add a set")
-        }
-    }
-
-    /// Time and distance: the value with − and + (the big numeral above opens the pad).
+    /// Time and distance: the value with − and + (the numeral above opens the pad).
     private func stepperRow(_ exID: UUID, _ s: SetEntry, _ sug: SetEntry, _ k: FieldKind, unit: WeightUnit) -> some View {
         let label = fieldLabel(k, type: store.logType(ex: exID), unit: unit)
         let step = switch k {
@@ -664,7 +730,7 @@ struct WorkoutView: View {
         .accessibilityLabel(a11y)
     }
 
-    /// The hero numeral. Tap to type.
+    /// The numeral. Tap to type.
     /// With `splitFraction`, the fractional part (".5") is drawn small beside it, in a column
     /// whose width is always reserved, so the integer keeps one size while the value alternates
     /// between whole and half numbers (e.g. dragging the weight ruler). The integer is
@@ -734,195 +800,41 @@ struct WorkoutView: View {
 
     // MARK: Rest
 
-    private func restPanel(_ ex: ExerciseEntry, in w: Workout) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            RestClock()
-            newBestLine(ex)
-                .frame(height: 28)
-                .padding(.top, 8)
-            Spacer(minLength: 16)
-            RestTicks()
-            RestControls()
-                .padding(.top, 16)
-            Spacer(minLength: 16)
-            upNextBlock(ex, in: w)
-        }
-    }
-
-    /// "UP NEXT · Set 3" with the weight, a small "× reps", the set number and the plates;
-    /// the next exercise when this one is done; the finish preview after the last set.
-    @ViewBuilder
-    private func upNextBlock(_ ex: ExerciseEntry, in w: Workout) -> some View {
-        let anchor = store.rest.anchor
-        let anchorEx = w.exercises.first { e in e.sets.contains { $0.id == anchor } }
-        let anchorIndex = anchorEx?.sets.firstIndex { $0.id == anchor }
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                CapLabel(text: w.allSetsLogged ? "Workout" : "Up next")
-                Spacer(minLength: 8)
-                if let anchorEx, let anchorIndex {
-                    Button { beginEdit(anchorEx.id, anchorIndex) } label: {
-                        Text("Edit set \(anchorIndex + 1)")
-                            .font(.text(13, .medium))
-                            .foregroundStyle(Color.tallyMuted)
-                            .frame(height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .frame(height: 24)
-            if let i = ex.sets.firstIndex(where: { !$0.done }) {
-                upNextSet(ex, index: i)
-            } else if w.allSetsLogged {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("All \(w.plannedSetCount) sets logged")
-                        .font(.display(28, .bold))
-                        .tracking(-0.8)
-                        .foregroundStyle(Color.tallyInk)
-                    finishPreview(w)
-                }
-            } else if let next = nextExercise(after: ex, in: w) {
-                let i = next.sets.firstIndex { !$0.done } ?? 0
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(next.name)
-                        .font(.display(28, .bold))
-                        .tracking(-0.8)
-                        .foregroundStyle(Color.tallyInk)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text("Set \(i + 1) of \(next.sets.count)")
-                        .font(.text(13))
-                        .foregroundStyle(Color.tallyMuted)
-                }
-            }
-        }
-    }
-
-    private func upNextSet(_ ex: ExerciseEntry, index i: Int) -> some View {
-        let sug = store.suggestion(ex.id, index: i)
-        var s = ex.sets[i]
-        if s.weightKg == nil { s.weightKg = sug.weightKg }
-        if s.reps == nil { s.reps = sug.reps }
-        if s.seconds == nil { s.seconds = sug.seconds }
-        if s.distanceM == nil { s.distanceM = sug.distanceM }
-        let type = store.logType(ex.name)
+    /// The band under the header while resting: what comes next, or the record just set.
+    private func restBanner(_ w: Workout, next: (ex: ExerciseEntry, index: Int)?) -> some View {
         let unit = store.settings.unit
-        let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
-        let weighted = type.fields.contains(.weight)
-        let kg = s.weightKg ?? 0
-        let caption = weighted ? load.flatMap { CompactLoad.caption($0, value: kg, unit: unit) } : nil
-        let sign = type == .weightedBodyweight ? "+" : type == .assistedBodyweight ? "\u{2212}" : ""
-        let big = weighted ? sign + Fmt.number(unit.fromKg(kg)) : Lift.text(s, type, unit, compact: true)
-        return HStack(alignment: .bottom, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(big)
-                        .font(.display(40, .bold).monospacedDigit())
-                        .tracking(-1.2)
-                        .foregroundStyle(Color.tallyInk)
-                    if weighted {
-                        Text("\(unit.rawValue) × \(s.reps.map(String.init) ?? "–")")
-                            .font(.text(15).monospacedDigit())
-                            .foregroundStyle(Color.tallyMuted)
-                    }
-                    Groove(height: 28)
-                        .padding(.horizontal, 12)
-                    CapLabel(text: "Set")
-                        .padding(.trailing, 2)
-                    Text("\(i + 1)")
-                        .font(.display(40, .bold).monospacedDigit())
-                        .tracking(-1.2)
-                        .foregroundStyle(Color.tallyInk)
-                    Text("/\(ex.sets.count)")
-                        .font(.display(18, .bold).monospacedDigit())
-                        .foregroundStyle(Color.tallyMuted)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                if let caption {
-                    Text(caption)
-                        .font(.text(13).monospacedDigit())
-                        .foregroundStyle(Color.tallyMuted)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            if weighted, let load {
-                CompactLoad(kind: load, value: kg, last: nil, unit: unit, scale: 0.6)
+        var title = "All \(w.plannedSetCount) sets logged"
+        var detail = "Finish when you are ready"
+        if let n = next {
+            let type = store.logType(n.ex.name)
+            let h = history.entry(n.ex.name, store: store)
+            title = n.ex.name
+            detail = "Set \(n.index + 1) · \(liftText(shown(n.ex, n.index, last: h.last), type, unit))"
+        }
+        var newBest = false
+        var label = "Next"
+        if let anchor = store.rest.anchor,
+           let ex = w.exercises.first(where: { e in e.sets.contains { $0.id == anchor } }),
+           let set = ex.sets.first(where: { $0.id == anchor }) {
+            let type = store.logType(ex.name)
+            let rec = LiveHistoryCache.records(ex, prior: history.entry(ex.name, store: store).prior, type: type)
+            if rec.ids.contains(anchor), let old = rec.beaten[anchor] {
+                newBest = true
+                label = "New best · \(liftText(set, type, unit))"
+                detail = next.map { "Next: \($0.ex.name), set \($0.index + 1)" } ?? detail
+                title = "beats \(liftText(old, type, unit))"
             }
         }
-    }
-
-    // MARK: Done states
-
-    /// Every planned set is logged: the bar offers Finish workout, and Add on the left.
-    private func allDonePanel(_ ex: ExerciseEntry, in w: Workout) -> some View {
-        VStack(spacing: 0) {
-            HStack {
-                setChips(ex, selected: nil, trailing: false)
-                Spacer(minLength: 0)
-            }
-            Spacer(minLength: 16)
-            VStack(spacing: 0) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(Color.tallyMuted)
-                    .frame(width: 72, height: 72)
-                    .well(Circle())
-                Text("All \(w.plannedSetCount) sets logged")
-                    .font(.display(30, .bold))
-                    .tracking(-0.9)
-                    .foregroundStyle(Color.tallyInk)
-                    .padding(.top, 16)
-                finishPreview(w)
-                    .padding(.top, 6)
-            }
-            .frame(maxWidth: .infinity)
-            Spacer(minLength: 16)
-            Text("Need more? Add a set or an exercise first.")
-                .font(.text(13))
-                .foregroundStyle(Color.tallyMuted)
-        }
-    }
-
-    /// This exercise is done, others are not.
-    private func exerciseDonePanel(_ ex: ExerciseEntry, in w: Workout) -> some View {
-        let next = nextExercise(after: ex, in: w)
-        return VStack(spacing: 0) {
-            HStack {
-                setChips(ex, selected: nil, trailing: false)
-                Spacer(minLength: 0)
-            }
-            Spacer(minLength: 16)
-            VStack(spacing: 10) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(Color.tallyMuted)
-                    .frame(width: 64, height: 64)
-                    .well(Circle())
-                Text(ex.sets.isEmpty ? "No sets planned" : "All sets done")
-                    .font(.display(24))
-                    .foregroundStyle(Color.tallyInk)
-                Text(next.map { "Up next: \($0.name)" } ?? "Add a set when you are ready.")
-                    .font(.text(15))
-                    .foregroundStyle(Color.tallyMuted)
-            }
-            .frame(maxWidth: .infinity)
-            Spacer(minLength: 16)
-            HStack {
-                Spacer()
-                noteAndRPE(ex, setID: nil)
-            }
-            .frame(height: 28)
-        }
+        return RestBanner(label: label, nextTitle: title, nextDetail: detail, newBest: newBest)
     }
 
     /// "52 min · 6,240 kg · ↑ 2 records": what Finish will save.
     private func finishPreview(_ w: Workout) -> some View {
         let unit = store.settings.unit
         let volume = w.exercises.reduce(0.0) { $0 + Lift.volume($1.sets, store.logType($1.name)) }
-        let recordCount = w.exercises.reduce(0) { $0 + records($1).ids.count }
+        let recordCount = w.exercises.reduce(0) { n, e in
+            n + LiveHistoryCache.records(e, prior: history.entry(e.name, store: store).prior, type: store.logType(e.name)).ids.count
+        }
         return TimelineView(.periodic(from: w.start, by: 30)) { ctx in
             let base = [Fmt.duration(ctx.date.timeIntervalSince(w.start)),
                         volume > 0 ? "\(Fmt.grouped(unit.fromKg(volume))) \(unit.rawValue)" : nil]
@@ -941,90 +853,29 @@ struct WorkoutView: View {
         }
     }
 
-    private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Add your first exercise")
-                .font(.display(34))
-                .tracking(-1)
-                .foregroundStyle(Color.tallyInk)
-            Text("Pick a lift and Again will show one set at a time.")
-                .font(.text(15))
-                .foregroundStyle(Color.tallyMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-    }
-
-    // MARK: Records
-
-    /// Sets logged in this workout that beat every earlier set of the exercise (history first,
-    /// then earlier sets today), with the set each one beat. No records without any history.
-    private func records(_ ex: ExerciseEntry) -> (ids: Set<UUID>, beaten: [UUID: SetEntry]) {
-        let type = store.logType(ex.name)
-        var best: (score: Double, set: SetEntry)?
-        for session in store.sessions(ex.name) {
-            for s in session.sets {
-                if let v = Lift.score(s, type), v > (best?.score ?? -Double.infinity) { best = (v, s) }
-            }
-        }
-        guard var b = best else { return ([], [:]) }
-        var ids = Set<UUID>()
-        var beaten: [UUID: SetEntry] = [:]
-        for s in ex.sets where s.done {
-            guard let v = Lift.score(s, type), v > b.score + 0.0001 else { continue }
-            ids.insert(s.id)
-            beaten[s.id] = b.set
-            b = (v, s)
-        }
-        return (ids, beaten)
-    }
-
-    /// During rest after a record: "↑ New best · 95 × 8 beats 92.5 × 8".
-    @ViewBuilder
-    private func newBestLine(_ ex: ExerciseEntry) -> some View {
-        let rec = records(ex)
-        if let anchor = store.rest.anchor, rec.ids.contains(anchor),
-           let set = ex.sets.first(where: { $0.id == anchor }), let old = rec.beaten[anchor] {
-            let type = store.logType(ex.name)
-            let unit = store.settings.unit
-            Text("\(Text("↑").font(.text(13, .bold)).foregroundStyle(Color.tallyAccent)) \(Text("New best").font(.text(13, .semibold)).foregroundStyle(Color.tallyInk)) · \(liftText(set, type, unit)) beats \(liftText(old, type, unit))")
-                .font(.text(13).monospacedDigit())
-                .foregroundStyle(Color.tallyMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-    }
-
     // MARK: Bottom bar
 
     /// One bar on every state: raised secondary on the left, the primary on the right.
     @ViewBuilder
-    private func bottomBar(_ ex: ExerciseEntry?, in w: Workout) -> some View {
+    private func bottomBar(_ w: Workout, _ f: Focus) -> some View {
         HStack(spacing: 10) {
-            if let i = editIndex(ex) {
+            if let i = f.editIndex {
                 SideButton(title: "Cancel", symbol: "xmark") { cancelEdit() }
                     .accessibilityLabel("Cancel editing")
                 BigButton(title: "Save set \(i + 1)") { saveEdit() }
             } else if w.allSetsLogged {
                 // After the last planned set (also during its rest): Finish, with Add on the left.
-                addMenu(ex)
+                addMenu(store.currentExercise(in: w))
                 BigButton(title: "Finish workout") { finish() }
             } else {
                 SideButton(title: "End", symbol: "flag") { store.padDone(); showEnd = true }
                     .accessibilityLabel("End workout")
-                if let ex {
-                    if store.rest.isActive {
+                if let n = f.next {
+                    if store.rest.isActive && !peekDuringRest {
                         BigButton(title: "Skip rest", fill: .ink) { store.rest.skip() }
-                    } else if let idx = heroIndex(ex) {
-                        BigButton(title: "Log set \(idx + 1)") {
-                            if store.logCurrentSet(ex.id) {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            }
-                        }
-                    } else if let next = nextExercise(after: ex, in: w) {
-                        BigButton(title: "Next: \(next.name)") { select(next.id) }
                     } else {
-                        BigButton(title: "Add a set") { store.addSet(ex.id) }
+                        BigButton(title: "Log set \(n.index + 1)") { log(n.ex.id, n.ex.sets[n.index].id) }
+                            .accessibilityLabel("Log \(n.ex.name), set \(n.index + 1)")
                     }
                 } else {
                     BigButton(title: "Add exercise") { showAddExercise = true }
@@ -1046,11 +897,12 @@ struct WorkoutView: View {
         .accessibilityLabel("Add a set or exercise")
     }
 
-    /// "Note" and "RPE" text buttons; they sit on the right of the REPS label row.
+    /// "Note" and "RPE" text buttons on the right of the REPS label row.
     private func noteAndRPE(_ ex: ExerciseEntry, setID currentID: UUID?) -> some View {
         let currentRPE = currentID.flatMap { store.set(ex.id, $0)?.rpe }
         return HStack(spacing: 16) {
             Button(ex.note.isEmpty ? "Note" : "Edit note") {
+                noteTarget = ex.id
                 draft = ex.note
                 showNote = true
             }
@@ -1180,7 +1032,7 @@ struct WorkoutView: View {
             store.rest.start(seconds: store.settings.restSeconds, anchor: ex.sets[1].id)
         }
         if args.contains("-demoEditSet") {
-            beginEdit(ex.id, 1)
+            editing = EditingSet(exID: ex.id, setID: ex.sets[1].id, original: store.set(ex.id, ex.sets[1].id) ?? ex.sets[1])
         }
         if args.contains("-demoPad") {
             store.focusField(FieldRef(exID: ex.id, setID: ex.sets[2].id, kind: .weight))
@@ -1190,90 +1042,12 @@ struct WorkoutView: View {
     #endif
 }
 
-// MARK: Rest pieces
-
-/// "REST … of 1:30" over the big countdown.
-struct RestClock: View {
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        let rest = store.rest
-        TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
-            let remaining = rest.remaining(at: ctx.date)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    CapLabel(text: rest.isPaused ? "Paused" : "Rest", color: .tallyAccent)
-                    Spacer(minLength: 8)
-                    Text("of \(Fmt.clock(rest.total))")
-                        .font(.text(13).monospacedDigit())
-                        .foregroundStyle(Color.tallyMuted)
-                }
-                .frame(height: 24)
-                Text(Fmt.clock(remaining))
-                    .font(.display(136, .bold).monospacedDigit())
-                    .tracking(-136 * 0.05)
-                    .foregroundStyle(Dial.heroFill)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.vertical, -136 * 0.12)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Rest, \(Fmt.clock(remaining)) left of \(Fmt.clock(rest.total))")
-        }
-    }
-}
-
-/// A well of ticks that go out as the rest runs down.
-struct RestTicks: View {
-    @Environment(Store.self) private var store
-    private let tickCount = 30
-
-    var body: some View {
-        let rest = store.rest
-        TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
-            let remaining = rest.remaining(at: ctx.date)
-            let lit = Int((Double(tickCount) * (rest.total > 0 ? remaining / rest.total : 0)).rounded(.up))
-            HStack(spacing: 0) {
-                ForEach(0..<tickCount, id: \.self) { i in
-                    let on = i < lit
-                    Capsule()
-                        .fill(on ? Color.tallyAccent : Color.tallyTickMinor)
-                        .frame(width: 2.5, height: on ? 32 : 12)
-                        .shadow(color: on ? Color.tallyAccent.opacity(0.5) : .clear, radius: 3)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: 64)
-            .padding(.horizontal, 16)
-            .well(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .accessibilityHidden(true)
-        }
-    }
-}
-
-/// −15 s, Pause / Resume, +15 s.
-struct RestControls: View {
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        let rest = store.rest
-        HStack(spacing: 8) {
-            capsule("−15 s") { rest.adjust(by: -15) }.accessibilityLabel("Minus 15 seconds")
-            capsule(rest.isPaused ? "Resume" : "Pause") { rest.togglePause() }
-            capsule("+15 s") { rest.adjust(by: 15) }.accessibilityLabel("Plus 15 seconds")
-        }
-    }
-
-    private func capsule(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.text(15, .semibold).monospacedDigit())
-                .foregroundStyle(Color.tallyInk)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .raised(Capsule())
-        }
-        .buttonStyle(PressStyle())
+private extension View {
+    /// A list row with no separator, no background and the screen's 16 pt gutters.
+    func plainRow(vertical: CGFloat = 0) -> some View {
+        listRowInsets(EdgeInsets(top: vertical, leading: 16, bottom: vertical, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 }
 
@@ -1283,9 +1057,12 @@ struct WeightRuler: View {
     let valueKg: Double
     let lastKg: Double?
     let unit: WeightUnit
+    /// 80 pt full size; 56 pt in the list card. Ticks and needle scale with it.
+    var height: CGFloat = 80
     let onChange: (Double) -> Void
     @State private var pos: Int?
 
+    private var k: CGFloat { height / 80 }
     private var step: Double { unit.step }
     private var count: Int { unit == .kg ? 201 : 201 }
     private func index(_ kg: Double) -> Int { min(count - 1, max(0, Int((unit.fromKg(kg) / step).rounded()))) }
@@ -1296,7 +1073,7 @@ struct WeightRuler: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(0..<count, id: \.self) { i in
-                        tick(i, last: i == lastIndex).frame(width: 13, height: 80).id(i)
+                        tick(i, last: i == lastIndex).frame(width: 13, height: height).id(i)
                     }
                 }
                 .scrollTargetLayout()
@@ -1306,7 +1083,7 @@ struct WeightRuler: View {
             .scrollPosition(id: $pos, anchor: .center)
             .scrollIndicators(.hidden)
         }
-        .frame(height: 80)
+        .frame(height: height)
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
                                      .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
@@ -1336,27 +1113,27 @@ struct WeightRuler: View {
         return ZStack {
             Capsule()
                 .fill(major ? Color.tallyTickMajor : Color.tallyTickMinor)
-                .frame(width: major ? 2 : 1.5, height: major ? 26 : 14)
-                .offset(y: major ? -10 : -4)
+                .frame(width: major ? 2 : 1.5, height: (major ? 26 : 14) * k)
+                .offset(y: (major ? -10 : -4) * k)
             if i % 4 == 0 {
                 Text(Fmt.number(Double(i) * step))
                     .font(.text(11, .semibold).monospacedDigit())
                     .foregroundStyle(Color.tallyMuted)
                     .fixedSize()
-                    .offset(y: 20)
+                    .offset(y: 20 * k)
             }
             if last {
                 Circle().strokeBorder(Color.tallyMuted, lineWidth: 1.5)
                     .frame(width: 9, height: 9)
-                    .offset(y: -30)
+                    .offset(y: -30 * k)
             }
         }
     }
 
     private var needle: some View {
         ZStack {
-            Capsule().fill(Color.tallyAccent).frame(width: 2, height: 40).offset(y: -6)
-            Triangle().fill(Color.tallyAccent).frame(width: 10, height: 6).offset(y: -29)
+            Capsule().fill(Color.tallyAccent).frame(width: 2, height: 40 * k).offset(y: -6 * k)
+            Triangle().fill(Color.tallyAccent).frame(width: 10, height: 6).offset(y: -29 * k)
         }
     }
 }
@@ -1375,6 +1152,8 @@ struct Triangle: Shape {
 /// Horizontal reps picker: numbers fade with distance, the chosen one sits in a knob.
 struct RepsPicker: View {
     let value: Int
+    /// 64 pt full size; 52 pt in the list card.
+    var height: CGFloat = 64
     let onChange: (Int) -> Void
     @State private var pos: Int?
     private static let fade: [Double] = [0.8, 0.55, 0.32, 0.14]
@@ -1389,7 +1168,7 @@ struct RepsPicker: View {
                         Text("\(n)")
                             .font(.display(d == 0 ? 27 : 19, d == 0 ? .bold : .medium).monospacedDigit())
                             .foregroundStyle(d == 0 ? Color.tallyOnKnob : Color.tallyInk.opacity(Self.fade[min(d - 1, 3)]))
-                            .frame(width: 36, height: 64)
+                            .frame(width: 36, height: height)
                             .contentShape(Rectangle())
                             .onTapGesture { withAnimation(.snappy) { pos = n } }
                             .id(n)
@@ -1402,8 +1181,8 @@ struct RepsPicker: View {
             .scrollPosition(id: $pos, anchor: .center)
             .scrollIndicators(.hidden)
         }
-        .frame(height: 64)
-        .background { Color.clear.frame(width: 52, height: 52).knob(Circle()) }
+        .frame(height: height)
+        .background { Color.clear.frame(width: height - 12, height: height - 12).knob(Circle()) }
         .clipShape(Capsule())
         .well(Capsule())
         .onAppear { pos = max(1, min(60, value)) }
