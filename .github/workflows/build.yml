@@ -2,11 +2,25 @@ name: Build and screenshots
 
 # Builds the app on a GitHub-hosted Mac and saves simulator screenshots of the
 # main screens, so a change can be checked without opening Xcode locally.
+#
+# Two jobs start together. "Compile" reports the build result in about a minute.
+# "Screenshots" spends that minute booting a simulator on its own machine, then
+# installs the app Compile built. Booting and compiling on one machine at the
+# same time was measured to be far slower than either alone.
+#
+# One screen only:    gh workflow run build.yml --ref <branch> -f shots="live-dark"
+# Compile only:       gh workflow run build.yml --ref <branch> -f shots=none
+# Names:              scripts/ci-screenshots.sh names
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      shots:
+        description: 'Screenshots: "all", "none" (compile only), or names separated by spaces, e.g. "live-dark rest-dark"'
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -15,20 +29,25 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Pull requests and pushes have no input and take the full set.
+  SHOTS: ${{ inputs.shots || 'all' }}
+  APP_ARTIFACT: app-${{ github.run_attempt }}
+
 jobs:
-  build:
+  compile:
+    name: Compile
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - name: Select the newest Xcode on the runner
         run: |
-          ls -d /Applications/Xcode*.app
-          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-          sudo xcode-select -s "$newest"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
 
+      # Prints each error and warning once; errors also become annotations.
       - name: Build for the iPhone simulator
         run: |
           set -o pipefail
@@ -38,12 +57,75 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
+            ARCHS="$(uname -m)" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | grep -E '^(/.*(error|warning):|\*\* |error:|ld:|Undefined)' || true
+            | tee build.log | scripts/ci-build-filter.sh
           grep -q '\*\* BUILD SUCCEEDED \*\*' build.log
 
+      # A tar keeps the executable bits that a plain artifact upload drops.
+      - name: Pack the app for the Screenshots job
+        if: env.SHOTS != 'none'
+        run: tar -C build/Build/Products/Debug-iphonesimulator -cf app.tar "$(cd build/Build/Products/Debug-iphonesimulator && ls -d *.app | head -1)"
+
+      - name: Upload the app
+        if: env.SHOTS != 'none'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_ARTIFACT }}
+          path: app.tar
+          retention-days: 1
+          compression-level: 1
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+  screenshots:
+    name: Screenshots
+    if: (inputs.shots || 'all') != 'none'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      # The oldest iOS on the runner image boots in about half the time of the newest.
+      SIM_OS: "26.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode on the runner
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+
+      # Also rejects a mistyped screenshot name before anything slow happens.
+      - name: Start the simulator
+        run: scripts/ci-screenshots.sh boot $SHOTS
+
+      - name: Wait for the compiled app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          until gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$APP_ARTIFACT" -D app 2>/dev/null; do
+            result="$(gh api "$jobs" --jq '.jobs[] | select(.name == "Compile") | .conclusion // ""' || true)"
+            if [ -n "$result" ] && [ "$result" != success ]; then
+              echo "::error::Compile ended with '$result', so there is no app to screenshot."
+              exit 1
+            fi
+            if [ "$result" = success ]; then
+              late=$((${late:-0} + 1))
+              if [ "$late" -gt 12 ]; then echo "::error::Compile succeeded but its app artifact never appeared."; exit 1; fi
+            fi
+            sleep 5
+          done
+          tar -C app -xf app/app.tar
+
       - name: Take screenshots
-        run: scripts/ci-screenshots.sh build/Build/Products/Debug-iphonesimulator ci-screenshots
+        run: scripts/ci-screenshots.sh shoot app ci-screenshots $SHOTS
 
       - name: Upload screenshots
         if: always()
@@ -52,10 +134,3 @@ jobs:
           name: screenshots
           path: ci-screenshots
           if-no-files-found: warn
-
-      - name: Upload build log
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build.log
