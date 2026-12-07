@@ -1,6 +1,50 @@
-# Tally "Dial" style (approved by mu, 2026-12-06)
+# Tally / Again style: "Dial Warm" (approved by mu, 2026-12-06 3:37 PM)
 
-Reference mockups: design canvas https://claude.ai/artifact/MUN4w41pYeficVPHyrKKmi (row "Dial": DialLog, DialRest, DialLogLight, DialRestLight). Rendered preview: `/mnt/project-files/tally-design/dial-preview-v2.png`. Exact HTML/CSS source of the mockups: `/mnt/project-files/tally-design/dial-gen.py` (all values below come from it).
+**Read this section first. It supersedes the fonts-weights, colours and a few components of the original "Dial" spec below. Everything not mentioned here (three surface depths, metrics, ruler, wells, tab bar, other screens) stays as written below.**
+
+Why: on the phone the lime-on-graphite Dial felt cold and did not read as a fitness app; a sporty orange/italic version was rejected as tacky. Dial Warm keeps Dial's restraint, warms the neutrals and adds one clear gym cue (the plates).
+
+References: canvas rows "Dial Warm" and "Dial Warm: other screens" at https://claude.ai/artifact/MUN4w41pYeficVPHyrKKmi. Previews: `dial-warm-preview.png` (log, rest, log light) and `dial-warm-screens-preview.png` (start, history, progress, settings; dark and light). Exact values: `design/mockups/gen4.py` (palettes `W` dark, `L` light; live screens) and `design/mockups/gen5.py`.
+
+## W1. Colour (replaces section 2)
+
+| Token | Dark | Light |
+|---|---|---|
+| ink | #F7F3EC | #1A1715 |
+| sub | #A59F96 | #6B655E |
+| accent | #FF4B2B (vermilion) | #E63B1C |
+| background | radial from top centre #2B2723 → #151312 (55%) → #0E0D0C | #FFFFFF → #F6F1E8 (55%) → #EEE8DD |
+| tick minor / major | ink 30% / 72% | ink 30% / 72% |
+| well fill | #080707 → #141211 | #DED6C9 → #EAE3D8 |
+| raised fill | #2B2825 → #1D1B19 | #FFFFFF → #F8F7F4 |
+| knob fill | cream #FFFCF6 → #DED6CA, text #151312 | #FFFFFF → #F3F2EE, text ink |
+| primary CTA | cream #FFFDF8 → #E4DCCF, label #151312, neutral dark shadow (no coloured glow) | #3A3531 → #151210, label #FBF7F0 |
+| hero numeral gradient | #FFFFFF (25%) → #CFC7BB | #3D3833 → #14110F (70%) |
+
+Accent is flat and rare: active-exercise dot, needle + notch, current-set ring, "REST" label and lit rest ticks, the up-arrow and "PR" tag, today's bar/ring, the latest chart point, the tab-bar dot. Glow, where used, is at most 8 pt blur at 50% (needle, dots); never on text or buttons. The primary button is never accent-coloured. No lime anywhere.
+
+## W2. Type changes
+
+Same fonts (Funnel Display / Funnel Sans, upright, never italic, no all-caps titles). Titles and hero numerals go to weight 700; exercise title 44 pt, tracking -3.5%; hero weight 124 pt, tracking -5%, left-aligned; rest countdown 148 pt; CTA label 20 pt / 700; selected rep 27 pt / 700 in dark text on the cream knob.
+
+## W3. Live workout changes
+
+- Hero row is two columns: left = weight numeral with "kg" on the baseline; right = barbell graphic with caption.
+- **Barbell graphic** (about 150 × 100 pt): side view of one sleeve of the bar. Steel shaft fading in from the left, shoulder, sleeve, then the plates for one side in loading order, then a steel collar. Plate heights/widths scale with weight (25 kg: 22 × 98; 10 kg: 16 × 66; 2.5 kg: 9 × 38). Colours follow standard plate colours: 25 red, 20 blue, 15 yellow, 10 green, 5 white, 2.5 and smaller light steel (dark steel in light mode); each plate has a left-to-right gradient and a thin highlight stripe; soft drop shadow under the whole graphic. Caption below in sub 12: "25 + 10 + 2.5 per side". It recomputes as the ruler moves (bar weight from Settings, default 20 kg; lb mode uses lb plates). Hide it for exercises that are not barbell lifts.
+- Under the numeral, when the weight beats last time: small accent up-arrow + "2.5 kg" (ink 14/600) + "more than last time" (sub 14/500). When equal or lower, show "Last time 92.5 × 8" in sub instead. The last-time ring on the ruler stays.
+- Set chips are 38 high, text 15/600. A set that set a record shows a small "PR" (accent, 12/700) instead of the check.
+- "REPS" label row carries the "Note" and "RPE" text buttons on the right; the separate info row above the CTA is gone. CTA reads "Log set 3".
+- Rest: after a record, one quiet line under the chips: accent up-arrow + "New best" (ink 15/600) + "95 × 8 beats 92.5 × 8" (sub). No banner. Countdown left-aligned, "REST" (accent caps 12/700) and "of 1:30" stacked at the right on its baseline. Tick tape 2.5 pt wide ticks. Adjust buttons 50 high. Secondary CTA "Skip rest" (raised).
+
+## W4. Other screens
+
+Identical layouts to section 7, recoloured with W1: cream knobs for trained days and selected segments (dark text) in dark mode, cream primary CTA, vermilion for today / PR dots / latest chart point.
+
+---
+
+# Original "Dial" spec (2026-12-06, still valid except where Dial Warm above overrides it)
+
+Reference mockups: design canvas https://claude.ai/artifact/MUN4w41pYeficVPHyrKKmi (row "Dial": DialLog, DialRest, DialLogLight, DialRestLight). Rendered preview: `design/dial-preview.png`. Exact HTML/CSS source of the mockups: `design/mockups/gen.py` (all values below come from it).
 
 The idea: the screen is a physical instrument. Values are read off dials that sit in recessed wells; things you press are raised. One accent colour, used only for "live" things.
 
@@ -84,7 +128,7 @@ No outlined (stroked) buttons anywhere. The only stroke is the 1.5 px accent rin
 
 ## 7. Other screens (mockups added 2026-12-06)
 
-Canvas row "Dial: other screens" (DialStart, DialHistory, DialProgress, DialSettings, plus Light versions). Rendered preview: `dial-screens-preview.png`. Mockup source: `dial-gen-screens.py` (it reuses `dial-gen.py`).
+Canvas row "Dial: other screens" (DialStart, DialHistory, DialProgress, DialSettings, plus Light versions). Rendered preview: `dial-screens-preview.png`. Mockup source: `design/mockups/gen2.py` (it reuses `design/mockups/gen.py`).
 
 - **Start**: date line (sub 14) + round raised settings button (44). Title "Workout". Week strip in a well: seven bars 6 pt wide, trained day = 34 pt ink bar, rest day = 12 pt tick-colour bar, today = accent bar with glow; day letters below. Summary line under the well. "TEMPLATES" caps label with a "New" text button; templates in one raised card, rows 72 high (name Display 18/600, exercise list sub 13, last-done sub 13, chevron). Primary CTA "Start empty workout" pinned above the tab bar.
 - **History**: title + month name with prev/next chevrons. Month grid in a well; weekday letters caps 11. Trained days are 36 pt knobs; today's knob gets the 1.5 pt accent ring; plain days are sub text, future days at 45%. Workout list in one raised card, rows 68 high; PR count shown as accent dot + "1 PR" in ink.

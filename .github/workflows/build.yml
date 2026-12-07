@@ -1,0 +1,61 @@
+name: Build and screenshots
+
+# Builds the app on a GitHub-hosted Mac and saves simulator screenshots of the
+# main screens, so a change can be checked without opening Xcode locally.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode on the runner
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - name: Build for the iPhone simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Tally.xcodeproj \
+            -scheme Tally \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build.log | grep -E '^(/.*(error|warning):|\*\* |error:|ld:|Undefined)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' build.log
+
+      - name: Take screenshots
+        run: scripts/ci-screenshots.sh build/Build/Products/Debug-iphonesimulator ci-screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ci-screenshots
+          if-no-files-found: warn
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
