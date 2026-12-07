@@ -359,10 +359,11 @@ struct WorkoutView: View {
         let lastSet = index < last.count ? last[index] : nil
         let fields = type.fields
         let key = "\(ex.id)-\(s.id)"
+        let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
+        let lastDone = lastSet?.done == true ? lastSet : nil
         VStack(alignment: .leading, spacing: 0) {
             if fields.contains(.weight) {
                 let kg = s.weightKg ?? sug.weightKg
-                let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 10) {
                         numeral(FieldRef(exID: ex.id, setID: s.id, kind: .weight),
@@ -372,8 +373,7 @@ struct WorkoutView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let load {
-                        LoadGraphic(kind: load, totalKg: kg ?? 0,
-                                    lastKg: lastSet?.done == true ? lastSet?.weightKg : nil, unit: unit)
+                        LoadGraphic(kind: load, value: kg ?? 0, last: lastDone?.weightKg, unit: unit)
                             .id(key)
                     }
                 }
@@ -386,21 +386,53 @@ struct WorkoutView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 20)
             } else if fields == [.reps] {
-                numeral(FieldRef(exID: ex.id, setID: s.id, kind: .reps),
-                        value: (s.reps ?? sug.reps).map(String.init) ?? "0", unit: "reps")
-                lastLine(lastSet, type: type, unit: unit, currentKg: nil)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 10)
+                let reps = s.reps ?? sug.reps
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        numeral(FieldRef(exID: ex.id, setID: s.id, kind: .reps),
+                                value: reps.map(String.init) ?? "0", unit: "reps", inset: 0, expand: false)
+                        lastLine(lastSet, type: type, unit: unit, currentKg: nil)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let load {
+                        LoadGraphic(kind: load, value: Double(reps ?? 0), last: lastDone?.reps.map { Double($0) }, unit: unit)
+                            .id(key)
+                    }
+                }
+                .padding(.leading, 24)
+                .padding(.trailing, 12)
             } else {
+                // Duration: the ring sits beside the time. Distance: the track sits under the two
+                // fields, beside the last-time line.
+                let graphic: LoadGraphic? = load.map { kind in
+                    if fields.contains(.distance) {
+                        return LoadGraphic(kind: kind, value: s.distanceM ?? sug.distanceM ?? 0,
+                                           last: lastDone?.distanceM, unit: unit)
+                    }
+                    let best = last.filter(\.done).compactMap(\.seconds).max()
+                    return LoadGraphic(kind: kind, value: Double(s.seconds ?? sug.seconds ?? 0),
+                                       last: best.map { Double($0) }, unit: unit)
+                }
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(fields, id: \.self) { k in
                         otherField(ex.id, s, sug, k, unit: unit)
                     }
+                    if let graphic, fields.count == 1 {
+                        graphic.id(key)
+                    }
                 }
-                .padding(.horizontal, 24)
-                lastLine(lastSet, type: type, unit: unit, currentKg: nil)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 14)
+                .padding(.leading, 24)
+                .padding(.trailing, graphic != nil && fields.count == 1 ? 12 : 24)
+                HStack(alignment: .bottom, spacing: 8) {
+                    lastLine(lastSet, type: type, unit: unit, currentKg: nil)
+                    Spacer(minLength: 0)
+                    if let graphic, fields.count > 1 {
+                        graphic.id(key)
+                    }
+                }
+                .padding(.leading, 24)
+                .padding(.trailing, 12)
+                .padding(.top, 14)
             }
             if fields.contains(.reps) {
                 HStack(spacing: 0) {
@@ -443,6 +475,22 @@ struct WorkoutView: View {
                         .font(.text(14, .semibold).monospacedDigit())
                         .foregroundStyle(Color.tallyInk)
                     Text("more than last time")
+                        .font(.text(14, .medium))
+                        .foregroundStyle(Color.tallyMuted)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityElement(children: .combine)
+            } else if type == .assistedBodyweight, currentKg != nil, l.weightKg != nil, diff < -0.001 {
+                // Less assistance is the better direction.
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.tallyAccent)
+                    Text("\(Fmt.number(-diff)) \(unit.rawValue)")
+                        .font(.text(14, .semibold).monospacedDigit())
+                        .foregroundStyle(Color.tallyInk)
+                    Text("less assist than last time")
                         .font(.text(14, .medium))
                         .foregroundStyle(Color.tallyMuted)
                 }
@@ -776,6 +824,7 @@ struct WorkoutView: View {
     /// -demoRest also starts the rest timer, -demoPad opens the pad on set 3.
     /// -demoExercise "<library name>" (with any of those) does the same on that exercise instead,
     /// adding it to the workout if needed, e.g. "Incline dumbbell press", "Leg press", "Lat pulldown".
+    /// An exercise without history first gets three earlier sessions (Store.seedDemoHistory).
     private func demoSetup() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-exercises") { pickerPreselected = ["Leg press", "Lunge"]; showAddExercise = true }
@@ -792,6 +841,7 @@ struct WorkoutView: View {
             if let e = store.active?.exercises.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
                 target = e
             } else if store.active != nil {
+                store.seedDemoHistory(name)
                 store.addExercises([name])
                 target = store.active?.exercises.last
             }
@@ -799,12 +849,33 @@ struct WorkoutView: View {
         guard let ex = target, ex.sets.count >= 3 else { return }
         store.selectedExerciseID = ex.id
         store.rest.askedPermission = true
-        // Sets 2 and 3 a little heavier than last time (the next multiple of 5 kg), so the screenshots
-        // show a record, the "more than last time" line and the load drawing over last time's ghost.
-        if let lastTop = store.lastSets(for: ex.name).compactMap(\.weightKg).max(), lastTop > 0 {
-            let heavier = (lastTop / 5).rounded(.down) * 5 + 5
-            for s in ex.sets[1...2] where !s.done { store.updateSet(ex.id, s.id) { $0.weightKg = heavier } }
+        // Sets 2 and 3 a little better than last time, so the screenshots show a record, the "more
+        // than last time" line and the load drawing over last time's ghost: the next multiple of 5 kg
+        // (the next bell, 4 kg up, for kettlebells; 5 kg less for assistance), 2 more reps, 15 s
+        // longer or 200 m further.
+        let last = store.lastSets(for: ex.name)
+        let better: (inout SetEntry) -> Void
+        switch store.logType(ex.name) {
+        case .weightReps, .weightedBodyweight:
+            let lastTop = last.compactMap(\.weightKg).max() ?? 0
+            let bell = store.info(ex.name)?.equipment == .kettlebell
+            let heavier = bell ? lastTop + 4 : (lastTop / 5).rounded(.down) * 5 + 5
+            better = { if lastTop > 0 { $0.weightKg = heavier } }
+        case .assistedBodyweight:
+            let lastLow = last.compactMap(\.weightKg).min() ?? 0
+            better = { if lastLow > 5 { $0.weightKg = (lastLow / 5).rounded(.up) * 5 - 5 } }
+        case .reps:
+            let top = last.compactMap(\.reps).max()
+            better = { if let top { $0.reps = top + 2 } }
+        case .duration:
+            let top = last.compactMap(\.seconds).max()
+            better = { if let top { $0.seconds = top + 15 } }
+        case .distanceDuration:
+            let top = last.compactMap(\.distanceM).max()
+            let time = last.compactMap(\.seconds).max()
+            better = { if let top { $0.distanceM = top + 200; $0.seconds = time } }
         }
+        for s in ex.sets[1...2] where !s.done { store.updateSet(ex.id, s.id, better) }
         for s in ex.sets.prefix(2) where !s.done { store.toggleDone(ex.id, s.id) }
         store.updateSet(ex.id, ex.sets[1].id) { $0.rpe = 8 }
         if args.contains("-demoRest") {

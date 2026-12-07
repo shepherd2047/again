@@ -250,6 +250,37 @@ extension Store {
         settings = Settings()
     }
 
+    /// Gives an exercise with no history three earlier sessions (in the three latest workouts),
+    /// so a -demoExercise screenshot shows last time's ghost. Values suit its log type.
+    func seedDemoHistory(_ name: String) {
+        guard sessions(name).isEmpty, let info = info(name) else { return }
+        let latest = finished.indices.sorted { finished[$0].start > finished[$1].start }.prefix(3)
+        for (age, i) in latest.enumerated() {
+            let sets: [SetEntry]
+            switch info.type {
+            case .weightReps:
+                let kg: Double = info.equipment == .kettlebell ? [20, 16, 16][age] : [20, 17.5, 15][age]
+                sets = [10, 10, 8].map { SetEntry(weightKg: kg, reps: $0, done: true) }
+            case .weightedBodyweight:
+                let kg: Double = [15, 10, 10][age]
+                sets = [8, 8, 6].map { SetEntry(weightKg: kg, reps: $0, done: true) }
+            case .assistedBodyweight:
+                let kg: Double = [35, 40, 40][age]
+                sets = [8, 8, 7].map { SetEntry(weightKg: kg, reps: $0, done: true) }
+            case .reps:
+                let r = [10, 9, 8][age]
+                sets = [r, r, r - 1].map { SetEntry(reps: $0, done: true) }
+            case .duration:
+                let t = [75, 70, 60][age]
+                sets = [t, t - 5, t - 15].map { SetEntry(seconds: $0, done: true) }
+            case .distanceDuration:
+                let m: Double = [5000, 4800, 4500][age]
+                sets = (0..<3).map { _ in SetEntry(seconds: Int(m * 0.34), distanceM: m, done: true) }
+            }
+            finished[i].exercises.append(ExerciseEntry(name: info.name, sets: sets))
+        }
+    }
+
     /// -tab workout|history|progress, -appearance light|dark,
     /// and -demoLogged / -demoRest / -demoPad (which need a workout in progress).
     func demoArguments(_ args: [String]) {
