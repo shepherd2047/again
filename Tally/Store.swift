@@ -11,7 +11,7 @@ final class PadState {
     var showRPE = false
 }
 
-enum AppTab: String { case workout, history, progress }
+enum AppTab: String { case workout, dashboard, history, progress }
 
 @Observable @MainActor
 final class Store {

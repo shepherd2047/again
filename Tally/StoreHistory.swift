@@ -281,7 +281,7 @@ extension Store {
         }
     }
 
-    /// -tab workout|history|progress, -appearance light|dark,
+    /// -tab workout|dashboard|history|progress, -appearance light|dark,
     /// and -demoLogged / -demoRest / -demoPad (which need a workout in progress).
     func demoArguments(_ args: [String]) {
         func value(_ flag: String) -> String? {

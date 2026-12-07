@@ -32,7 +32,7 @@ Status on 2026-12-06: **BUILD SUCCEEDED** for the iPhone 17 simulator (Xcode 27.
 - `-demoData`: reset everything to the seeded demo data on every launch (deterministic screenshots).
 - `-noSeed`: delete the saved file and start empty (empty-state check).
 - With no saved file and no flag, DEBUG seeds once; Release never seeds.
-- `-tab workout|history|progress`: open on that tab.
+- `-tab workout|dashboard|history|progress`: open on that tab.
 - `-appearance light|dark|system`: force the appearance.
 - `-demoLogged`, `-demoRest`, `-demoPad`: create a live "Leg day" if none, log two squat sets, then optionally start the rest timer or open the pad.
 - `-settings`: open the Settings sheet from the Start screen.
