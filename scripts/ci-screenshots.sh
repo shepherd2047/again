@@ -1,65 +1,251 @@
 #!/bin/bash
-# Installs the built app in an iPhone simulator and screenshots the main screens,
-# using the app's DEBUG launch arguments (demo data, never real data).
-# Usage: scripts/ci-screenshots.sh <products-dir> <output-dir>
+# Screenshots of the main screens from an iPhone simulator, using the app's
+# DEBUG launch arguments (demo data, never real data).
+#
+#   scripts/ci-screenshots.sh names
+#       List every screenshot name.
+#   scripts/ci-screenshots.sh boot [name...]
+#       Check the names, then start booting the simulator and return at once,
+#       so the boot overlaps the compile.
+#   scripts/ci-screenshots.sh shoot <products-dir> <output-dir> [name...]
+#       Wait for the simulator, install the app and save <name>.png for each name.
+#
+# No names, or "all", means the full set. Any screen also takes a -light or
+# -dark suffix (number-pad-dark, settings-dark, ...).
+#
+# Environment (all optional):
+#   SIM_OS      iOS version of the simulator, e.g. 26.2 (default: newest installed)
+#   SIM_DEVICE  exact device name, e.g. "iPhone 17" (default: newest plain or Pro iPhone)
+#   SIM_SET     directory of a private simulator device set (created if missing),
+#               so a booted device can be cached between runs
+#   SHOT_DEBUG  1 prints every readiness poll
 set -euo pipefail
 
-products="$1"
-out="$2"
-mkdir -p "$out"
+ALL_SHOTS="start-light live-light rest-light history-light progress-light
+start-dark live-dark rest-dark history-dark progress-dark
+number-pad add-exercise workout-detail settings"
 
-app="$(find "$products" -maxdepth 1 -name '*.app' | head -1)"
-[ -n "$app" ] || { echo "No .app found in $products"; exit 1; }
-bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+state="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-sim"
+mkdir -p "$state"
 
-# Newest available iPhone simulator, preferring a plain or Pro model.
-udid="$(xcrun simctl list devices available -j | python3 -c '
-import json, sys, re
-d = json.load(sys.stdin)["devices"]
+now() { perl -MTime::HiRes=time -e 'printf "%.1f", time'; }
+since() { perl -e 'printf "%.1f", $ARGV[1] - $ARGV[0]' "$1" "$(now)"; }
+sim() {
+  if [ -n "${SIM_SET:-}" ]; then xcrun simctl --set "$SIM_SET" "$@"; else xcrun simctl "$@"; fi
+}
+
+# Launch arguments for one screenshot name; fails on an unknown name.
+shot_args() {
+  local name="$1" screen mode=light
+  case "$name" in
+    *-light) screen="${name%-light}" ;;
+    *-dark)  screen="${name%-dark}"; mode=dark ;;
+    *)       screen="$name" ;;
+  esac
+  case "$screen" in
+    start)          echo "-tab workout -appearance $mode" ;;
+    live)           echo "-tab workout -appearance $mode -demoLogged" ;;
+    rest)           echo "-tab workout -appearance $mode -demoRest" ;;
+    history)        echo "-tab history -appearance $mode" ;;
+    progress)       echo "-tab progress -appearance $mode" ;;
+    number-pad)     echo "-tab workout -appearance $mode -demoPad" ;;
+    add-exercise)   echo "-tab workout -appearance $mode -demoLogged -exercises" ;;
+    workout-detail) echo "-tab history -appearance $mode -detail" ;;
+    settings)       echo "-tab workout -appearance $mode -settings" ;;
+    *) return 1 ;;
+  esac
+}
+
+# Expands "all"/nothing to the full set and rejects unknown names.
+resolve_shots() {
+  local list="$*" n bad=""
+  if [ -z "${list// /}" ] || [ "$list" = "all" ]; then list="$ALL_SHOTS"; fi
+  for n in $list; do
+    shot_args "$n" >/dev/null || bad="$bad $n"
+  done
+  if [ -n "$bad" ]; then
+    echo "::error::Unknown screenshot name(s):$bad. Valid names: $(echo $ALL_SHOTS) (any screen also takes -light or -dark)." >&2
+    exit 1
+  fi
+  echo $list
+}
+
+# Prints "udid devicetype runtime name" of an existing iPhone simulator.
+pick_device() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, os, re, sys
+want_os = os.environ.get("SIM_OS", "").strip()
+want_dev = os.environ.get("SIM_DEVICE", "").strip()
 best = None
-for runtime, devs in d.items():
+for runtime, devs in json.load(sys.stdin)["devices"].items():
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not m:
         continue
     ver = (int(m.group(1)), int(m.group(2)))
+    if want_os and "%d.%d" % ver != want_os:
+        continue
     for x in devs:
         n = x["name"]
-        if not n.startswith("iPhone"):
+        if want_dev:
+            if n != want_dev:
+                continue
+        elif not n.startswith("iPhone"):
             continue
         rank = (ver, 0 if re.fullmatch(r"iPhone \d+( Pro)?", n) else -1, n)
         if best is None or rank > best[0]:
-            best = (rank, x["udid"], n, runtime)
+            best = (rank, x["udid"], x["deviceTypeIdentifier"], runtime, n)
 if best is None:
-    sys.exit("no iPhone simulator available")
-print(best[1])
-sys.stderr.write("Using %s on %s\n" % (best[2], best[3]))
-')"
-
-xcrun simctl boot "$udid" || true
-xcrun simctl bootstatus "$udid" -b
-xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 || true
-xcrun simctl install "$udid" "$app"
-
-shot() {
-  local name="$1"; shift
-  xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
-  xcrun simctl launch "$udid" "$bundle_id" -demoData "$@" >/dev/null
-  sleep 6
-  xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null
-  echo "saved $name.png"
+    sys.exit("no matching iPhone simulator (SIM_OS=%r SIM_DEVICE=%r)" % (want_os, want_dev))
+print(best[1], best[2], best[3], best[4].replace(" ", "_"))
+'
 }
 
-for mode in light dark; do
-  shot "start-$mode"     -tab workout  -appearance "$mode"
-  shot "live-$mode"      -tab workout  -appearance "$mode" -demoLogged
-  shot "rest-$mode"      -tab workout  -appearance "$mode" -demoRest
-  shot "history-$mode"   -tab history  -appearance "$mode"
-  shot "progress-$mode"  -tab progress -appearance "$mode"
-done
-shot "number-pad"      -tab workout  -appearance light -demoPad
-shot "add-exercise"    -tab workout  -appearance light -demoLogged -exercises
-shot "workout-detail"  -tab history  -appearance light -detail
-shot "settings"        -tab workout  -appearance light -settings
+# Chooses the device (creating it in SIM_SET if needed) and records its UDID.
+choose_device() {
+  local udid type runtime name
+  read -r udid type runtime name < <(pick_device)
+  if [ -n "${SIM_SET:-}" ]; then
+    mkdir -p "$SIM_SET"
+    udid="$(sim list devices -j | python3 -c '
+import json, sys
+for devs in json.load(sys.stdin)["devices"].values():
+    for x in devs:
+        if x["name"] == "ci-phone" and x.get("isAvailable", True):
+            print(x["udid"]); sys.exit()
+')"
+    if [ -n "$udid" ]; then
+      echo "Reusing ci-phone from $SIM_SET"
+    else
+      udid="$(sim create ci-phone "$type" "$runtime")"
+      echo "Created ci-phone in $SIM_SET"
+    fi
+  fi
+  echo "Using ${name//_/ } on ${runtime##*.} ($udid)"
+  echo "$udid" > "$state/udid"
+}
 
-xcrun simctl shutdown "$udid" || true
-ls -la "$out"
+start_boot() {
+  local udid; udid="$(cat "$state/udid")"
+  now > "$state/boot-started"
+  (
+    sim boot "$udid" || true
+    sim bootstatus "$udid" -b
+    now > "$state/boot-finished"
+  ) > "$state/boot.log" 2>&1 &
+}
+
+# One line per boot phase instead of the four lines a second bootstatus prints.
+boot_summary() {
+  [ -f "$state/boot.log" ] || return 0
+  awk '
+    /Elapsed=/ { e = $0; sub(/.*Elapsed=/, "", e); sub(/\.$/, "", e) }
+    /Reason:/  { r = $0; sub(/.*Reason:/, "", r); sub(/ \(.*/, "", r)
+                 if (r != last) { print "  " e " " r; last = r } }
+    /Finished/ { print "  " e " Finished" }
+  ' "$state/boot.log"
+  if [ -f "$state/boot-started" ] && [ -f "$state/boot-finished" ]; then
+    perl -e 'printf "Simulator boot took %.0fs\n", $ARGV[1] - $ARGV[0]' \
+      "$(cat "$state/boot-started")" "$(cat "$state/boot-finished")"
+  fi
+}
+
+# Saves a screenshot once the screen has stopped changing: three identical
+# frames in a row that are not the blank launch screen. Falls back to the
+# latest frame after $2 seconds (a screen that animates forever).
+MIN_BYTES=300000
+settle() {
+  local dest="$1" max="$2" start same=0 frames=0 size
+  start="$(now)"
+  rm -f "$state/prev.png"
+  while :; do
+    sim io "$udid" screenshot "$state/cur.png" >/dev/null 2>&1
+    frames=$((frames + 1))
+    size="$(stat -f%z "$state/cur.png")"
+    if [ -f "$state/prev.png" ] && [ "$size" -ge "$MIN_BYTES" ] && cmp -s "$state/cur.png" "$state/prev.png"; then
+      same=$((same + 1))
+    else
+      same=0
+    fi
+    [ "${SHOT_DEBUG:-0}" = 1 ] && echo "    poll +$(since "$start")s size=$size same=$same"
+    if [ "$same" -ge 2 ]; then
+      settled="still after $(since "$start")s, $frames frames"; break
+    fi
+    if perl -e 'exit(!($ARGV[1] - $ARGV[0] >= $ARGV[2]))' "$start" "$(now)" "$max"; then
+      settled="still changing after ${max}s, kept the latest of $frames frames"; break
+    fi
+    mv "$state/cur.png" "$state/prev.png"
+    sleep 0.25
+  done
+  mv "$state/cur.png" "$dest"
+}
+
+shot() {
+  local name="$1" t launched
+  t="$(now)"
+  # shellcheck disable=SC2046
+  sim launch --terminate-running-process "$udid" "$bundle_id" -demoData $(shot_args "$name") >/dev/null
+  launched="$(since "$t")"
+  settle "$out/$name.png" "$2"
+  echo "saved $name.png in $(since "$t")s (launch ${launched}s; $settled)"
+}
+
+mode="${1:-}"
+[ $# -gt 0 ] && shift
+case "$mode" in
+  names)
+    echo $ALL_SHOTS
+    ;;
+
+  boot)
+    shots="$(resolve_shots ${1+"$@"})"
+    echo "Screenshots: $shots"
+    choose_device
+    start_boot
+    echo "Simulator is booting in the background."
+    ;;
+
+  shoot)
+    products="$1"; out="$2"; shift 2
+    shots="$(resolve_shots ${1+"$@"})"
+    mkdir -p "$out"
+    t0="$(now)"
+
+    app="$(find "$products" -maxdepth 1 -name '*.app' | head -1)"
+    [ -n "$app" ] || { echo "No .app found in $products"; exit 1; }
+    bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+
+    if [ ! -f "$state/udid" ]; then choose_device; start_boot; fi
+    udid="$(cat "$state/udid")"
+
+    t="$(now)"
+    sim bootstatus "$udid" -b >/dev/null
+    echo "[time] waited $(since "$t")s more for the simulator"
+    boot_summary
+    if [ "${SHOT_DEBUG:-0}" = 1 ]; then
+      uptime
+      top -l 2 -n 12 -o cpu -stats pid,command,cpu,time | tail -14 || true
+    fi
+
+    t="$(now)"
+    sim status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+    echo "[time] status_bar $(since "$t")s"
+    t="$(now)"
+    sim install "$udid" "$app"
+    echo "[time] install $(since "$t")s"
+
+    first=1
+    for name in $shots; do
+      # The first launch after a boot is the slow one; give it longer.
+      if [ "$first" = 1 ]; then shot "$name" 60; first=0; else shot "$name" 6; fi
+    done
+    echo "[time] screenshots step total $(since "$t0")s"
+
+    sim shutdown "$udid" || true
+    ls -la "$out"
+    ;;
+
+  *)
+    sed -n '2,22p' "$0"
+    exit 2
+    ;;
+esac

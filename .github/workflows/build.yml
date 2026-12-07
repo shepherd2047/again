@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      shots:
+        description: 'Screenshots: "all", "none" (compile only), or names separated by spaces, e.g. "live-dark rest-dark"'
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -15,19 +20,55 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Pull requests and pushes have no input and take the full set.
+  SHOTS: ${{ inputs.shots || 'all' }}
+
 jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: early-265
+            early: 1
+          - id: serial-265
+            early: 0
+          - id: early-262
+            early: 1
+            sim_os: "26.2"
+          - id: cache-265
+            early: 1
+            sim_set: /Users/runner/ci-simset
+    env:
+      SIM_OS: ${{ matrix.sim_os }}
+      SIM_SET: ${{ matrix.sim_set }}
+      SHOT_DEBUG: 1
     steps:
       - uses: actions/checkout@v4
 
       - name: Select the newest Xcode on the runner
         run: |
-          ls -d /Applications/Xcode*.app
           newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           sudo xcode-select -s "$newest"
           xcodebuild -version
+          sysctl -n hw.ncpu hw.memsize
+          xcrun simctl list runtimes
+
+      - name: Restore the booted simulator
+        if: matrix.sim_set
+        id: simcache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ matrix.sim_set }}
+          key: simset-exp1-${{ matrix.id }}
+
+      # Started before the compile so the two overlap; also rejects a mistyped name.
+      - name: Start the simulator
+        if: env.SHOTS != 'none' && matrix.early == 1
+        run: scripts/ci-screenshots.sh boot $SHOTS
 
       - name: Build for the iPhone simulator
         run: |
@@ -38,18 +79,35 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
+            ARCHS="$(uname -m)" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | grep -E '^(/.*(error|warning):|\*\* |error:|ld:|Undefined)' || true
+            | tee build.log | scripts/ci-build-filter.sh
           grep -q '\*\* BUILD SUCCEEDED \*\*' build.log
 
       - name: Take screenshots
-        run: scripts/ci-screenshots.sh build/Build/Products/Debug-iphonesimulator ci-screenshots
+        if: env.SHOTS != 'none'
+        run: scripts/ci-screenshots.sh shoot build/Build/Products/Debug-iphonesimulator ci-screenshots $SHOTS
+
+      - name: Simulator size
+        if: always()
+        run: |
+          du -sh ~/Library/Developer/CoreSimulator/Devices/"$(cat "$RUNNER_TEMP/ci-sim/udid")" || true
+          du -sh /Users/runner/ci-simset || true
+          tail -5 "$RUNNER_TEMP/ci-sim/boot.log" || true
+
+      - name: Save the booted simulator
+        if: matrix.sim_set && steps.simcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ matrix.sim_set }}
+          key: simset-exp1-${{ matrix.id }}
 
       - name: Upload screenshots
-        if: always()
+        if: always() && env.SHOTS != 'none'
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.id }}
           path: ci-screenshots
           if-no-files-found: warn
 
@@ -57,5 +115,5 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ matrix.id }}
           path: build.log
