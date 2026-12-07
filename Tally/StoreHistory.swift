@@ -277,11 +277,20 @@ extension Store {
                 let m: Double = [5000, 4800, 4500][age]
                 sets = (0..<3).map { _ in SetEntry(seconds: Int(m * 0.34), distanceM: m, done: true) }
             }
-            finished[i].exercises.append(ExerciseEntry(name: info.name, sets: sets))
+            finished[i].exercises.append(ExerciseEntry(name: info.name, sets: sets.map(demoSnapped)))
         }
     }
 
-    /// -tab workout|history|progress, -appearance light|dark,
+    /// With -demoUnit lb the demo weights (written in kg) move to the nearest 5 lb, as if they
+    /// had been logged in pounds.
+    private func demoSnapped(_ s: SetEntry) -> SetEntry {
+        guard settings.unit == .lb, let kg = s.weightKg else { return s }
+        var out = s
+        out.weightKg = WeightUnit.lb.toKg((WeightUnit.lb.fromKg(kg) / 5).rounded() * 5)
+        return out
+    }
+
+    /// -tab workout|history|progress, -appearance light|dark, -demoUnit kg|lb,
     /// and -demoLogged / -demoRest / -demoPad (which need a workout in progress).
     func demoArguments(_ args: [String]) {
         func value(_ flag: String) -> String? {
@@ -290,6 +299,16 @@ extension Store {
         }
         if let t = value("-tab").flatMap(AppTab.init(rawValue:)) { tab = t }
         if let a = value("-appearance").flatMap(Appearance.init(rawValue:)) { settings.appearance = a }
+        if let u = value("-demoUnit").flatMap(WeightUnit.init(rawValue:)) {
+            settings.unit = u
+            if u == .lb, args.contains("-demoData") {
+                for i in finished.indices {
+                    for j in finished[i].exercises.indices {
+                        finished[i].exercises[j].sets = finished[i].exercises[j].sets.map(demoSnapped)
+                    }
+                }
+            }
+        }
         let wantsLive = ["-demoLogged", "-demoRest", "-demoPad"].contains { args.contains($0) }
         if wantsLive, active == nil {
             var w = Workout(name: "Leg day", start: .now.addingTimeInterval(-14 * 60))

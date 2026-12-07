@@ -4,8 +4,9 @@ import UIKit
 // The load drawing beside the value in the live hero row: barbell sleeve, dumbbell, machine /
 // cable weight stack, kettlebell, dip belt, assistance stack, and for unloaded work rep ticks, a
 // time ring or a distance track. All are drawn in a 150 × 100 design box with a sub 12 caption and
-// recompute as the value changes. Last time's value is a faint outline (or a marked notch, flag)
-// behind; crossing it in the good direction plays one light haptic and briefly lights the ghost
+// recompute as the value changes. Last time's value is a faint outline behind, drawn again as a
+// thin dashed line over today's drawing wherever that would hide it (or a marked notch, ring,
+// flag); crossing it in the good direction plays one light haptic and briefly lights the ghost
 // in the accent. See design/dial-style.md (W3) for the barbell values.
 
 struct LoadGraphic: View {
@@ -52,16 +53,20 @@ struct LoadGraphic: View {
         case .kettlebell: return "\(Fmt.number(unit.fromKg(value))) \(u)"
         case .weighted: return value > 0.001 ? "+\(Fmt.number(unit.fromKg(value))) \(u)" : "Bodyweight"
         case .assisted: return value > 0.001 ? "\u{2212}\(Fmt.number(unit.fromKg(value))) \(u) assist" : "No assist"
+        // Unloaded work: the line under the numeral says "Last time ..." until today beats it;
+        // from then on it says by how much, and this caption carries last time instead.
         case .reps:
             let n = Int(value.rounded())
-            let base = "\(n) \(n == 1 ? "rep" : "reps")"
-            return last.map { "\(base) · last \(Int($0.rounded()))" } ?? base
+            if let last, value > last + 0.001 { return "Last time \(Int(last.rounded()))" }
+            return "\(n) \(n == 1 ? "rep" : "reps")"
         case .duration:
-            let base = Fmt.clock(value)
-            return last.map { "\(base) · best \(Fmt.clock($0))" } ?? base
+            if let last, value > last + 0.001 { return "Last time \(Fmt.clock(last))" }
+            return Fmt.clock(value)
         case .distance:
-            let base = "\(DistanceLoad.text(value, unit)) \(unit.distanceLabel)"
-            return last.map { "\(base) · last \(DistanceLoad.text($0, unit))" } ?? base
+            if let last, value > last + 0.001 {
+                return "Last time \(DistanceLoad.text(last, unit)) \(unit.distanceLabel)"
+            }
+            return "\(DistanceLoad.text(value, unit)) \(unit.distanceLabel)"
         }
     }
 
@@ -105,7 +110,7 @@ struct LoadGraphic: View {
         case .kettlebell: KettlebellDrawing(kg: value, lastKg: last, flash: flash)
         case .weighted: BeltDrawing(kg: value, lastKg: last, unit: unit, flash: flash)
         case .reps: RepTicksDrawing(reps: Int(value.rounded()), last: last.map { Int($0.rounded()) }, flash: flash)
-        case .duration: DurationRingDrawing(seconds: value, best: last, flash: flash)
+        case .duration: DurationRingDrawing(seconds: value, last: last, flash: flash)
         case .distance: DistanceTrackDrawing(metres: value, lastMetres: last, unit: unit, flash: flash)
         }
     }
@@ -212,6 +217,53 @@ struct GhostPlates: View {
     }
 }
 
+/// Last time's outline drawn over today's drawing, for the parts today's drawing would hide:
+/// a thin dark line carrying light dashes, so it reads on a plate of any colour. No glow.
+/// Mask it with today's drawing; outside it the faint outline behind is already visible.
+/// Kept sparse: only last time's plates that differ from today's, plus its outermost plate.
+struct GhostOnTop: View {
+    let path: Path
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 150, height: 100)
+            path.stroke(Color.black.opacity(0.42), lineWidth: 1)
+            path.stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [2, 2.5]))
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// The plates of last time worth marking on top of today's: those that sit where today has
+    /// no identical plate, and the outermost one (two for a dumbbell, one per end), which shows
+    /// where last time's load ended even when today's simply adds to it.
+    static func marked(_ ghost: [PlacedPlate], over now: [PlacedPlate], ends: Int = 1) -> [PlacedPlate] {
+        func same(_ a: PlacedPlate, _ b: PlacedPlate) -> Bool {
+            abs(a.x - b.x) < 0.01 && abs(a.y - b.y) < 0.01 && abs(a.w - b.w) < 0.01 && abs(a.h - b.h) < 0.01
+        }
+        return ghost.enumerated().filter { e in
+            e.offset >= ghost.count - ends || !now.contains { same(e.element, $0) }
+        }.map { $0.element }
+    }
+
+    /// The outlines of placed plates, half a point inside their edges.
+    static func plates(_ plates: [PlacedPlate], round: Bool = false) -> Path {
+        Path { p in
+            for q in plates {
+                let r = CGRect(x: q.x, y: q.y, width: q.w, height: q.h).insetBy(dx: 0.5, dy: 0.5)
+                if round { p.addEllipse(in: r) }
+                else { p.addRoundedRect(in: r, cornerSize: CGSize(width: min(3, r.width / 2), height: min(3, r.width / 2))) }
+            }
+        }
+    }
+}
+
+/// Whether today's value differs from last time's (the on-top ghost is hidden when they match,
+/// which is how every set starts).
+private func differs(_ a: Double, _ b: Double?) -> Bool {
+    guard let b else { return false }
+    return abs(a - b) > 0.001
+}
+
 private let loadSpring = Animation.spring(response: 0.32, dampingFraction: 0.72)
 
 // MARK: Barbell
@@ -263,9 +315,10 @@ enum BarbellLoad {
 
     /// Plates on the sleeve from x = 56, squeezed if a heavy load would run off; then the collar.
     static func layout(_ plates: [PlateSpec]) -> (plates: [PlacedPlate], collarX: CGFloat, collarWidth: CGFloat) {
+        // The sleeve ends at x = 149: plates get 79 pt, the collar always keeps its 12.
         let gap: CGFloat = 3
-        let need = plates.reduce(CGFloat(0)) { $0 + $1.width + gap } + 12
-        let squeeze = min(1, 91 / max(need, 1))
+        let need = plates.reduce(CGFloat(0)) { $0 + $1.width + gap }
+        let squeeze = min(1, 79 / max(need, 1))
         var x: CGFloat = 56
         var out: [PlacedPlate] = []
         for (i, p) in plates.enumerated() {
@@ -273,7 +326,7 @@ enum BarbellLoad {
             out.append(PlacedPlate(id: "\(i)-\(p.weight)", x: x, y: 50 - p.height / 2, w: w, h: p.height, finish: p.finish))
             x += w + gap * squeeze
         }
-        return (out, x, 12 * max(squeeze, 0.6))
+        return (out, x, 12)
     }
 }
 
@@ -302,27 +355,31 @@ struct BarbellDrawing: View {
     var body: some View {
         let now = BarbellLoad.layout(BarbellLoad.perSide(totalKg, unit) ?? [])
         let ghost = lastKg.flatMap { BarbellLoad.perSide($0, unit) }.map { BarbellLoad.layout($0).plates } ?? []
+        let solid = ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 150, height: 100)
+            Rectangle()
+                .fill(LinearGradient(colors: [LoadPalette.steelMid.opacity(0), LoadPalette.steelMid],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: 44, height: 7)
+                .offset(x: 0, y: 46.5)
+            SteelPart(width: 9, height: 20).offset(x: 44, y: 40)
+            SteelPart(width: 96, height: 12).offset(x: 53, y: 44)
+            ForEach(now.plates) { p in
+                PlateView(finish: p.finish, width: p.w, height: p.h)
+                    .offset(x: p.x, y: p.y)
+                    .transition(.asymmetric(insertion: .offset(x: 24).combined(with: .opacity), removal: .opacity))
+            }
+            SteelPart(width: now.collarWidth, height: 26, radius: 3).offset(x: now.collarX, y: 37)
+        }
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 150, height: 100)
             GhostPlates(plates: ghost, color: Color.tallyMuted.opacity(0.55))
-            ZStack(alignment: .topLeading) {
-                Color.clear.frame(width: 150, height: 100)
-                Rectangle()
-                    .fill(LinearGradient(colors: [LoadPalette.steelMid.opacity(0), LoadPalette.steelMid],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: 44, height: 7)
-                    .offset(x: 0, y: 46.5)
-                SteelPart(width: 9, height: 20).offset(x: 44, y: 40)
-                SteelPart(width: 96, height: 12).offset(x: 53, y: 44)
-                ForEach(now.plates) { p in
-                    PlateView(finish: p.finish, width: p.w, height: p.h)
-                        .offset(x: p.x, y: p.y)
-                        .transition(.asymmetric(insertion: .offset(x: 24).combined(with: .opacity), removal: .opacity))
-                }
-                SteelPart(width: now.collarWidth, height: 26, radius: 3).offset(x: now.collarX, y: 37)
+            solid
+                .compositingGroup()
+                .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 8)
+            if differs(totalKg, lastKg) {
+                GhostOnTop(path: GhostOnTop.plates(GhostOnTop.marked(ghost, over: now.plates))).mask { solid }
             }
-            .compositingGroup()
-            .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 8)
             GhostPlates(plates: ghost, color: Color.tallyAccent).opacity(flash ? 1 : 0)
         }
         .animation(loadSpring, value: totalKg)
@@ -413,26 +470,30 @@ struct DumbbellDrawing: View {
     var body: some View {
         let now = DumbbellLoad.layout(DumbbellLoad.perSide(totalKg, unit))
         let ghost = lastKg.map { DumbbellLoad.layout(DumbbellLoad.perSide($0, unit)).plates } ?? []
+        let solid = ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 150, height: 100)
+            SteelPart(width: 134, height: 6, radius: 3).offset(x: 8, y: 47)
+            SteelPart(width: 34, height: 11, radius: 3).offset(x: 58, y: 44.5)
+            SteelPart(width: 5, height: 24).offset(x: 53, y: 38)
+            SteelPart(width: 5, height: 24).offset(x: 92, y: 38)
+            ForEach(now.plates) { p in
+                PlateView(finish: p.finish, width: p.w, height: p.h)
+                    .offset(x: p.x, y: p.y)
+                    .transition(.asymmetric(insertion: .offset(x: p.id.hasPrefix("r") ? 16 : -16).combined(with: .opacity),
+                                            removal: .opacity))
+            }
+            SteelPart(width: 5, height: 16, radius: 1.5).offset(x: now.nutX, y: 42)
+            SteelPart(width: 5, height: 16, radius: 1.5).offset(x: 150 - now.nutX - 5, y: 42)
+        }
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 150, height: 100)
             GhostPlates(plates: ghost, color: Color.tallyMuted.opacity(0.55))
-            ZStack(alignment: .topLeading) {
-                Color.clear.frame(width: 150, height: 100)
-                SteelPart(width: 134, height: 6, radius: 3).offset(x: 8, y: 47)
-                SteelPart(width: 34, height: 11, radius: 3).offset(x: 58, y: 44.5)
-                SteelPart(width: 5, height: 24).offset(x: 53, y: 38)
-                SteelPart(width: 5, height: 24).offset(x: 92, y: 38)
-                ForEach(now.plates) { p in
-                    PlateView(finish: p.finish, width: p.w, height: p.h)
-                        .offset(x: p.x, y: p.y)
-                        .transition(.asymmetric(insertion: .offset(x: p.id.hasPrefix("r") ? 16 : -16).combined(with: .opacity),
-                                                removal: .opacity))
-                }
-                SteelPart(width: 5, height: 16, radius: 1.5).offset(x: now.nutX, y: 42)
-                SteelPart(width: 5, height: 16, radius: 1.5).offset(x: 150 - now.nutX - 5, y: 42)
+            solid
+                .compositingGroup()
+                .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 8)
+            if differs(totalKg, lastKg) {
+                GhostOnTop(path: GhostOnTop.plates(GhostOnTop.marked(ghost, over: now.plates, ends: 2))).mask { solid }
             }
-            .compositingGroup()
-            .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 8)
             GhostPlates(plates: ghost, color: Color.tallyAccent).opacity(flash ? 1 : 0)
         }
         .animation(loadSpring, value: totalKg)
@@ -461,16 +522,20 @@ enum StackLoad {
         return extra > 0.01 ? "\(base) + \(Fmt.number(extra))" : base
     }
 
-    /// First plate number shown, so the pin stays in view with a few plates under it.
-    static func windowStart(pin: Int, visible: Int) -> Int {
-        pin <= visible - 3 ? 1 : pin - (visible - 4)
+    /// First plate number shown, so the pin stays in view with a few plates under it, and last
+    /// time's plate too when both fit.
+    static func windowStart(pin: Int, last: Int?, visible: Int) -> Int {
+        let start = pin <= visible - 3 ? 1 : pin - (visible - 4)
+        if let last, last > 0, last < start, pin - last <= visible - 3 { return max(1, last - 1) }
+        return start
     }
 }
 
 /// A selectorized weight stack in its frame. Plates down to the pin are lifted and drawn as
 /// raised surfaces (cream in dark, white in light), the rest sit recessed like wells. The cable
 /// variant adds a pulley and cable on top. Also used for assisted machines (the stack is the
-/// assistance). Last time's pin is a small notch on the left rod with "last".
+/// assistance). Last time's pin is a small notch on the left rod with "last"; when that plate is
+/// out of view the mark sits at the top or bottom edge and points that way.
 struct StackDrawing: View {
     let totalKg: Double
     let lastKg: Double?
@@ -491,9 +556,9 @@ struct StackDrawing: View {
 
     var body: some View {
         let pin = StackLoad.pin(totalKg, unit)
-        let start = StackLoad.windowStart(pin: pin, visible: visible)
-        let range = start..<(start + visible)
         let lastPin = lastKg.map { StackLoad.pin($0, unit) }
+        let start = StackLoad.windowStart(pin: pin, last: lastPin, visible: visible)
+        let range = start..<(start + visible)
         let dark = scheme == .dark
         // Lifted = raised / knob surface, resting = recessed well, in both modes.
         let lit = LinearGradient(colors: dark ? [LoadPalette.c(0xF4F2EF), LoadPalette.c(0xBDB8B1)]
@@ -552,13 +617,26 @@ struct StackDrawing: View {
             .compositingGroup()
             .shadow(color: LoadPalette.shadow(dark: dark), radius: 5, y: 5)
             // Last time's pin: a notch on the left rod pointing at that plate, with "last".
-            if let lastPin, lastPin > 0, range.contains(lastPin) {
-                let y = plateY(lastPin, start: start, pin: pin) + plateHeight / 2
+            if let lastPin, lastPin > 0 {
+                let shown = min(max(lastPin, start), start + visible - 1)
+                let y = plateY(shown, start: start, pin: pin) + plateHeight / 2
                 let mark = flash ? Color.tallyAccent : Color.tallyMuted
                 Path { p in
-                    p.move(to: CGPoint(x: 31, y: y - 3.5))
-                    p.addLine(to: CGPoint(x: 39.5, y: y))
-                    p.addLine(to: CGPoint(x: 31, y: y + 3.5))
+                    if lastPin < start {
+                        // Above the window: points up.
+                        p.move(to: CGPoint(x: 30.5, y: y + 3))
+                        p.addLine(to: CGPoint(x: 34.5, y: y - 4))
+                        p.addLine(to: CGPoint(x: 38.5, y: y + 3))
+                    } else if lastPin > shown {
+                        // Below the window: points down.
+                        p.move(to: CGPoint(x: 30.5, y: y - 3))
+                        p.addLine(to: CGPoint(x: 34.5, y: y + 4))
+                        p.addLine(to: CGPoint(x: 38.5, y: y - 3))
+                    } else {
+                        p.move(to: CGPoint(x: 31, y: y - 3.5))
+                        p.addLine(to: CGPoint(x: 39.5, y: y))
+                        p.addLine(to: CGPoint(x: 31, y: y + 3.5))
+                    }
                     p.closeSubpath()
                 }
                 .fill(mark)
@@ -577,7 +655,10 @@ struct StackDrawing: View {
 // MARK: Kettlebell
 
 enum KettlebellLoad {
-    /// Competition kettlebell colour code (kg, light and dark end of the paint gradient).
+    /// Competition kettlebell colour code (kg, light and dark end of the paint gradient): the
+    /// scheme most makers of competition bells use (pink 8, blue 12, yellow 16, purple 20,
+    /// green 24, orange 28, red 32, grey 36, white 40, silver 44, gold 48). Federations differ at
+    /// the light end (WKSF lists 8 blue, 12 brown), so this is a convention, not a rule.
     static let bells: [(kg: Double, light: UInt32, dark: UInt32)] = [
         (8, 0xF3A6C2, 0xC65A82),   // pink
         (12, 0x4C8EFF, 0x1C4CB4),  // blue
@@ -592,9 +673,12 @@ enum KettlebellLoad {
         (48, 0xF2CF66, 0xA9811E),  // gold
     ]
 
-    /// Paint of the standard bell nearest to this weight.
+    /// Paint of the standard bell nearest to this weight, which also covers lb bells (35 lb is
+    /// the yellow 16 kg, 53 lb the green 24 kg). A weight halfway between two bells (10, 14,
+    /// 18 kg ...) takes the lighter one; below 8 kg is pink, above 48 kg gold.
     static func paint(_ kg: Double) -> (light: Color, dark: Color) {
-        let b = bells.min { abs($0.kg - kg) < abs($1.kg - kg) } ?? bells[0]
+        var b = bells[0]
+        for bell in bells where abs(bell.kg - kg) < abs(b.kg - kg) - 0.01 { b = bell }
         return (LoadPalette.c(b.light), LoadPalette.c(b.dark))
     }
 
@@ -622,7 +706,8 @@ enum KettlebellLoad {
     }
 }
 
-/// One kettlebell standing, sized and painted by weight. Last time's bell is an outline behind.
+/// One kettlebell standing, sized and painted by weight. Last time's bell is an outline behind,
+/// and a dashed one on the bell when today's is bigger.
 struct KettlebellDrawing: View {
     let kg: Double
     let lastKg: Double?
@@ -635,32 +720,35 @@ struct KettlebellDrawing: View {
         let scale = KettlebellLoad.diameter(kg) / KettlebellLoad.maxDiameter
         let paint = KettlebellLoad.paint(kg)
         let d = KettlebellLoad.maxDiameter
-        let ghost: Path? = lastKg.map { last in
-            let g = KettlebellLoad.paths(diameter: KettlebellLoad.diameter(last))
-            return g.body.union(g.handle)
+        let ghostParts = lastKg.map { KettlebellLoad.paths(diameter: KettlebellLoad.diameter($0)) }
+        let ghost: Path? = ghostParts.map { $0.body.union($0.handle) }
+        let solid = ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 150, height: 100)
+            full.handle.fill(LinearGradient(colors: [paint.light, paint.dark],
+                                            startPoint: UnitPoint(x: 0.5, y: full.handleTop / 100),
+                                            endPoint: UnitPoint(x: 0.5, y: full.center.y / 100)))
+            full.body.fill(RadialGradient(colors: [paint.light, paint.dark],
+                                          center: UnitPoint(x: (full.center.x - d * 0.2) / 150,
+                                                            y: (full.center.y - d * 0.22) / 100),
+                                          startRadius: 0, endRadius: d * 0.82))
+            // A thin highlight along the upper left of the ball.
+            Path { p in
+                p.addArc(center: full.center, radius: d / 2 - 3.5,
+                         startAngle: .degrees(200), endAngle: .degrees(250), clockwise: false)
+            }
+            .stroke(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 2, lineCap: .round))
         }
+        .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: 0.97))
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 150, height: 100)
             if let ghost { ghost.stroke(Color.tallyMuted.opacity(0.55), lineWidth: 1) }
-            ZStack(alignment: .topLeading) {
-                Color.clear.frame(width: 150, height: 100)
-                full.handle.fill(LinearGradient(colors: [paint.light, paint.dark],
-                                                startPoint: UnitPoint(x: 0.5, y: full.handleTop / 100),
-                                                endPoint: UnitPoint(x: 0.5, y: full.center.y / 100)))
-                full.body.fill(RadialGradient(colors: [paint.light, paint.dark],
-                                              center: UnitPoint(x: (full.center.x - d * 0.2) / 150,
-                                                                y: (full.center.y - d * 0.22) / 100),
-                                              startRadius: 0, endRadius: d * 0.82))
-                // A thin highlight along the upper left of the ball.
-                Path { p in
-                    p.addArc(center: full.center, radius: d / 2 - 3.5,
-                             startAngle: .degrees(200), endAngle: .degrees(250), clockwise: false)
-                }
-                .stroke(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            solid
+                .compositingGroup()
+                .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 6)
+            // On the bell itself only last time's ball: the two handles nearly coincide.
+            if let ghostParts, differs(kg, lastKg) {
+                GhostOnTop(path: ghostParts.body).mask { solid }
             }
-            .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: 0.97))
-            .compositingGroup()
-            .shadow(color: LoadPalette.shadow(dark: scheme == .dark), radius: scheme == .dark ? 7 : 6, y: 6)
             if let ghost { ghost.stroke(Color.tallyAccent, lineWidth: 1.5).opacity(flash ? 1 : 0) }
         }
         .animation(loadSpring, value: kg)
@@ -719,14 +807,7 @@ struct BeltDrawing: View {
         let dark = scheme == .dark
         // The chain ends at the front plate's hole, or hangs free with nothing on it.
         let chainEnd = now.last.map { $0.y + $0.h / 2 } ?? 72
-        ZStack(alignment: .topLeading) {
-            Color.clear.frame(width: 150, height: 100)
-            ForEach(ghost) { p in
-                Circle().strokeBorder(Color.tallyMuted.opacity(0.55), lineWidth: 1)
-                    .frame(width: p.w, height: p.h)
-                    .offset(x: p.x, y: p.y)
-            }
-            ZStack(alignment: .topLeading) {
+        let solid = ZStack(alignment: .topLeading) {
                 Color.clear.frame(width: 150, height: 100)
                 // Belt: a leather strap curving round the waist, with a stitch line.
                 let strap = Path { p in
@@ -770,9 +851,20 @@ struct BeltDrawing: View {
                         .frame(width: 5, height: 9)
                         .offset(x: 72.5, y: chainEnd - 8)
                 }
+        }
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 150, height: 100)
+            ForEach(ghost) { p in
+                Circle().strokeBorder(Color.tallyMuted.opacity(0.55), lineWidth: 1)
+                    .frame(width: p.w, height: p.h)
+                    .offset(x: p.x, y: p.y)
             }
-            .compositingGroup()
-            .shadow(color: LoadPalette.shadow(dark: dark), radius: dark ? 7 : 6, y: 6)
+            solid
+                .compositingGroup()
+                .shadow(color: LoadPalette.shadow(dark: dark), radius: dark ? 7 : 6, y: 6)
+            if differs(kg, lastKg) {
+                GhostOnTop(path: GhostOnTop.plates(GhostOnTop.marked(ghost, over: now), round: true)).mask { solid }
+            }
             ForEach(ghost) { p in
                 Circle().strokeBorder(Color.tallyAccent, lineWidth: 1.5)
                     .frame(width: p.w, height: p.h)
@@ -809,7 +901,8 @@ struct PlateFace: View {
 
 /// One small tick per rep, in rows of ten (a gap after five). Reps up to last time's count are
 /// quiet, reps beyond it are ink and the newest of those is the accent; last time's count that
-/// is not reached yet shows as outlined ghost ticks.
+/// is not reached yet shows as outlined ghost ticks. Last time's final rep carries the same small
+/// hollow ring the weight ruler uses for last time, so it reads at any count.
 struct RepTicksDrawing: View {
     let reps: Int
     let last: Int?
@@ -825,7 +918,8 @@ struct RepTicksDrawing: View {
         let tickW: CGFloat = 3.5, pitchX: CGFloat = 12, groupGap: CGFloat = 6
         let rowWidth = CGFloat(Self.perRow - 1) * pitchX + groupGap + tickW
         let x0 = (150 - rowWidth) / 2
-        let top = (100 - (CGFloat(rows - 1) * rowPitch + tickH)) / 2
+        // The block is centred with room for the ring under the bottom row.
+        let top = (100 - (CGFloat(rows - 1) * rowPitch + tickH)) / 2 - (last != nil ? 2 : 0)
         func origin(_ i: Int) -> CGPoint {
             let c = i % Self.perRow
             return CGPoint(x: x0 + CGFloat(c) * pitchX + (c >= 5 ? groupGap : 0),
@@ -846,6 +940,13 @@ struct RepTicksDrawing: View {
                 .frame(width: tickW, height: tickH)
                 .offset(x: o.x, y: o.y)
                 .transition(.opacity)
+            }
+            if let last, last > 0, last <= total {
+                let o = origin(last - 1)
+                let ring = max(3, min(5, rowPitch - tickH - 2))
+                Circle().strokeBorder(flash ? Color.tallyAccent : Color.tallyMuted, lineWidth: 1.2)
+                    .frame(width: ring, height: ring)
+                    .offset(x: o.x + tickW / 2 - ring / 2, y: o.y + tickH + 1.5)
             }
             if let last, last > 0 {
                 ForEach(0..<min(last, total), id: \.self) { i in
@@ -869,12 +970,13 @@ struct RepTicksDrawing: View {
 
 // MARK: Duration
 
-/// A ring that fills toward last time's best (outlined, with a notch where it ends) and keeps
-/// going past it. A full lap is a little more than the best, so the best sits about three
-/// quarters round; past that the lap stretches.
+/// A ring that fills toward last time (outlined, with a notch where it ends) and keeps going
+/// past it. A full lap is a little more than last time, so that sits about three quarters
+/// round; past that the lap stretches. The notch cuts through today's arc, so last time stays
+/// readable once today is longer.
 struct DurationRingDrawing: View {
     let seconds: Double
-    let best: Double?
+    let last: Double?
     let flash: Bool
 
     private let center = CGPoint(x: 75, y: 50)
@@ -895,12 +997,12 @@ struct DurationRingDrawing: View {
 
     var body: some View {
         let lap: Double = {
-            if let best, best > 0 { return max(best * 4 / 3, seconds * 1.06) }
+            if let last, last > 0 { return max(last * 4 / 3, seconds * 1.06) }
             return max(60, (seconds * 1.06 / 60).rounded(.up) * 60)
         }()
         let f = min(seconds / lap, 0.999)
-        let bf = best.map { min($0 / lap, 0.999) }
-        let beyond = best.map { seconds > $0 + 0.001 } ?? false
+        let bf = last.map { min($0 / lap, 0.999) }
+        let beyond = last.map { seconds > $0 + 0.001 } ?? false
         let minutes = Int(lap / 60)
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 150, height: 100)
@@ -929,13 +1031,22 @@ struct DurationRingDrawing: View {
                 arc(0, f).stroke(Color.tallyInk, style: StrokeStyle(lineWidth: width, lineCap: .round))
             }
             if let bf {
+                // A gap in today's arc at last time, then the notch itself.
+                if beyond {
+                    Path { p in
+                        p.move(to: point(bf, r: radius - width / 2 - 0.5))
+                        p.addLine(to: point(bf, r: radius + width / 2 + 0.5))
+                    }
+                    .stroke(Dial.wellTop, style: StrokeStyle(lineWidth: 5, lineCap: .butt))
+                }
                 Path { p in
                     p.move(to: point(bf, r: radius - width / 2 - 2))
                     p.addLine(to: point(bf, r: radius + width / 2 + 5))
                 }
                 .stroke(flash ? Color.tallyAccent : Color.tallyMuted, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                let lp = point(bf, r: radius + width / 2 + 15)
-                Text("best")
+                // The label sits inside the ring, where it cannot run out of the box or into the caption.
+                let lp = point(bf, r: radius - width / 2 - 14)
+                Text("last")
                     .font(.text(9, .semibold))
                     .foregroundStyle(flash ? Color.tallyAccent : Color.tallyMuted)
                     .fixedSize()
@@ -1012,9 +1123,12 @@ struct DistanceTrackDrawing: View {
             Capsule().fill(Color.tallyInk)
                 .frame(width: max(7, x(v) - x0), height: 7)
                 .offset(x: x0, y: y - 3.5)
-            // Last time's flag.
+            // Last time's flag; its pole cuts through today's fill once that has passed it.
             if let l {
                 let fx = x(l)
+                if beyond {
+                    Rectangle().fill(Dial.wellTop).frame(width: 4.5, height: 7).offset(x: fx - 2.25, y: y - 3.5)
+                }
                 Rectangle().fill(flagColor).frame(width: 1.5, height: 36).offset(x: fx - 0.75, y: y - 34)
                 Path { p in
                     p.move(to: CGPoint(x: fx + 0.75, y: y - 34))
