@@ -289,7 +289,7 @@ struct WorkoutView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         numeral(FieldRef(exID: ex.id, setID: s.id, kind: .weight),
                                 value: Fmt.number(unit.fromKg(kg ?? 0)), unit: type.weightLabel(unit),
-                                size: 124, inset: 0, expand: false)
+                                size: 124, inset: 0, expand: false, splitFraction: true)
                         lastLine(lastSet, type: type, unit: unit, currentKg: kg)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -382,24 +382,50 @@ struct WorkoutView: View {
     }
 
     /// The hero numeral with its unit on the baseline. Tap to type.
+    /// With `splitFraction`, the fractional part (".5") is drawn small above the unit, in a
+    /// column whose width is always reserved, so the integer keeps one size while the value
+    /// alternates between whole and half numbers (e.g. dragging the weight ruler).
     private func numeral(_ ref: FieldRef, value: String, unit: String, size: CGFloat = 112,
-                         inset: CGFloat = 24, expand: Bool = true) -> some View {
+                         inset: CGFloat = 24, expand: Bool = true, splitFraction: Bool = false) -> some View {
         let isActive = store.pad.focus == ref
         let typed = ref.kind == .seconds ? Int(store.pad.text).map { Fmt.clock(Double(($0 / 100) * 60 + $0 % 100)) } ?? "" : store.pad.text
         let shown = isActive ? (typed.isEmpty ? value : typed) : value
+        let fill = isActive && store.pad.text.isEmpty ? AnyShapeStyle(Color.tallyMuted) : AnyShapeStyle(Dial.heroFill)
+        let dot = splitFraction ? shown.firstIndex(of: ".") : nil
+        let whole = dot.map { String(shown[..<$0]) } ?? shown
+        let fraction = dot.map { String(shown[$0...]) } ?? ""
+        let fracSize = (size * 0.3).rounded()
         return Button { store.focusField(ref) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(shown)
+            HStack(alignment: splitFraction ? .lastTextBaseline : .firstTextBaseline, spacing: splitFraction ? 4 : 8) {
+                Text(splitFraction && whole.isEmpty ? "0" : whole)
                     .font(.display(size, .bold).monospacedDigit())
                     .tracking(-size * 0.05)
-                    .foregroundStyle(isActive && store.pad.text.isEmpty ? AnyShapeStyle(Color.tallyMuted) : AnyShapeStyle(Dial.heroFill))
+                    .foregroundStyle(fill)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .padding(.vertical, size > 100 ? -size * 0.12 : 0)
-                Text(unit)
-                    .font(.text(size > 60 ? 18 : 15, .semibold))
-                    .foregroundStyle(Color.tallyMuted)
+                if splitFraction {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ZStack(alignment: .leading) {
+                            Text(".5").hidden()
+                            Text(fraction)
+                        }
+                        .font(.display(fracSize, .bold).monospacedDigit())
+                        .tracking(-fracSize * 0.05)
+                        .foregroundStyle(fill)
+                        .lineLimit(1)
+                        .fixedSize()
+                        Text(unit)
+                            .font(.text(size > 60 ? 18 : 15, .semibold))
+                            .foregroundStyle(Color.tallyMuted)
+                    }
                     .layoutPriority(1)
+                } else {
+                    Text(unit)
+                        .font(.text(size > 60 ? 18 : 15, .semibold))
+                        .foregroundStyle(Color.tallyMuted)
+                        .layoutPriority(1)
+                }
                 if expand { Spacer(minLength: 0) }
             }
             .padding(.horizontal, inset)
