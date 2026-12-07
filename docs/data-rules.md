@@ -17,8 +17,10 @@ https://claude.ai/artifact/6BDq8xL9sZz9Jp43Q9rJn9
    `decodeIfPresent` (see the decoders in `Models.swift`). Remember that synthesised `Decodable`
    ignores property defaults. Never rename or remove an existing key or change its type. Enums
    need a fallback for raw values they don't know.
-3. **A format change means a `schemaVersion` bump.** It also needs a migration that reads the
-   old format, an old-file fixture in `TallyTests/Fixtures`, and a round-trip test on
+3. **Any change to what is written bumps `SaveFile.currentVersion`.** That includes a new key,
+   even an optional one: an older build drops keys it doesn't know when it saves, so a newer
+   version is what sends it read-only instead. Each bump needs a migration step in
+   `SaveFile.decode`, an old-file fixture in `TallyTests/Fixtures`, and a round-trip test on
    `SyntheticHistory` (2+ years).
 4. **Only `Store` writes the file.** It uses the coalesced save and flushes right after the
    moments that matter: a logged set, a finished workout, a delete. Views never write files.

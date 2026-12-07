@@ -53,6 +53,8 @@ final class Store {
 
     /// The whole save file (`tally.json`). Internal so tests can read and write it.
     struct Snapshot: Codable {
+        /// See `SaveFile.currentVersion`. Files from before versioning have none and read as 0.
+        var schemaVersion = SaveFile.currentVersion
         var finished: [Workout]
         var active: Workout?
         var settings: Settings
@@ -67,6 +69,7 @@ final class Store {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 0
             finished = try c.decodeIfPresent([Workout].self, forKey: .finished) ?? []
             active = try c.decodeIfPresent(Workout.self, forKey: .active)
             settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
@@ -75,11 +78,7 @@ final class Store {
         }
     }
 
-    private static var fileURL: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("tally.json")
-    }
+    private static var fileURL: URL { SaveFile.standard.url }
 
     init() {
         load()
@@ -123,48 +122,47 @@ final class Store {
             return
         }
         #endif
-        let url = Self.fileURL
-        if FileManager.default.fileExists(atPath: url.path) {
-            // Reading and decoding fail for different reasons. Only data that was read and is not
-            // valid is set aside; a file that cannot be read right now is a healthy file until
-            // proven otherwise, so it is left exactly where it is and nothing is written over it.
-            let data: Data
-            do {
-                data = try Data(contentsOf: url)
-            } catch {
-                Self.log.error("read failed: \(String(describing: error), privacy: .public)")
-                readFailed = true
-                saveDisabled = true
-                if storageProblem == nil { storageProblem = Self.readFailedMessage }
-                return
-            }
-            do {
-                let snap = try JSONDecoder().decode(Snapshot.self, from: data)
-                finished = snap.finished
-                active = snap.active
-                settings = snap.settings
-                templates = snap.templates
-                customExercises = snap.customExercises
-                changed = false
-            } catch {
-                // Keep the unreadable file under another name and start empty, so the next save
-                // cannot replace the only copy of the history.
-                Self.log.error("decode failed: \(String(describing: error), privacy: .public)")
-                let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
-                let backup = url.deletingLastPathComponent().appendingPathComponent("tally-unreadable-\(stamp).json")
-                do {
-                    try FileManager.default.moveItem(at: url, to: backup)
-                    storageProblem = "Your workout data could not be read, so the app has started empty. Nothing was deleted: the old file is kept as a backup."
-                } catch {
-                    // Could not set it aside either: never write over it in this run.
-                    saveDisabled = true
-                    storageProblem = "Your workout data could not be read. It has been left untouched, and changes made now will not be saved."
-                }
-            }
-        } else {
+        let file = SaveFile.standard
+        switch file.load() {
+        case .missing:
             #if DEBUG
             seed()
             #endif
+        case .loaded(let snap):
+            adopt(snap)
+            changed = false
+            // A daily copy of the file just read, kept for a week (#48). Off the main thread.
+            Self.writer.async {
+                do { try file.backUpIfNeeded() } catch {
+                    Self.log.error("backup failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+        case .newer(let snap, let version):
+            // Written by a newer build: writing it back would drop what this build doesn't know.
+            Self.log.error("save file version \(version) is newer than \(SaveFile.currentVersion)")
+            if let snap { adopt(snap) }
+            saveDisabled = true
+            changed = false
+            storageProblem = "Your workout data was saved by a newer version of the app. It is shown here, but nothing you change will be saved until you update the app."
+        case .unreadable(let error):
+            // The file is probably fine (file protection, memory): leave it alone; `retryLoad` tries again.
+            Self.log.error("load failed (read): \(String(describing: error), privacy: .public)")
+            readFailed = true
+            saveDisabled = true
+            changed = false
+            if storageProblem == nil { storageProblem = Self.readFailedMessage }
+        case .corrupt(let error, let movedTo):
+            // Keep the unreadable file under another name and start empty, so the next save
+            // cannot replace the only copy of the history.
+            Self.log.error("load failed (decode): \(String(describing: error), privacy: .public)")
+            if movedTo != nil {
+                storageProblem = "Your workout data could not be read, so the app has started empty. Nothing was deleted: the old file is kept as a backup."
+            } else {
+                // Could not set it aside either: never write over it in this run.
+                saveDisabled = true
+                changed = false
+                storageProblem = "Your workout data could not be read. It has been left untouched, and changes made now will not be saved."
+            }
         }
         #if DEBUG
         demoArguments(args)
@@ -183,6 +181,14 @@ final class Store {
         if let f = pad.focus { releaseSet(f.setID) }
         load()
         if !readFailed, storageProblem == Self.readFailedMessage { storageProblem = nil }
+    }
+
+    private func adopt(_ snap: Snapshot) {
+        finished = snap.finished
+        active = snap.active
+        settings = snap.settings
+        templates = snap.templates
+        customExercises = snap.customExercises
     }
 
     /// Marks the store changed. Changes within a short pause are written together, off the main
@@ -215,11 +221,10 @@ final class Store {
         needsSave = false
         // Copying the snapshot is cheap (copy-on-write arrays); the encode is the slow part.
         let snap = snapshot
-        let url = Self.fileURL
+        let file = SaveFile.standard
         let work = { [weak self] in
             do {
-                let data = try JSONEncoder().encode(snap)
-                try data.write(to: url, options: .atomic)
+                try file.write(snap)
             } catch {
                 Self.log.error("save failed: \(String(describing: error), privacy: .public)")
                 Task { @MainActor in self?.saveFailed() }
