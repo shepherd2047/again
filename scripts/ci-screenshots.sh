@@ -23,7 +23,8 @@ set -euo pipefail
 ALL_SHOTS="start-light live-light rest-light history-light progress-light
 start-dark live-dark rest-dark history-dark progress-dark
 number-pad add-exercise workout-detail settings
-live-dumbbell-dark live-dumbbell-light live-machine-dark live-cable-light live-cable-dark"
+live-dumbbell-dark live-dumbbell-light live-machine-dark live-machine-light live-cable-light live-cable-dark
+live-kettlebell-dark live-weighted-light live-assisted-dark live-reps-light live-duration-dark live-distance-light"
 
 state="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-sim"
 mkdir -p "$state"
@@ -53,6 +54,12 @@ shot_args() {
     live-dumbbell)  printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Incline dumbbell press" ;;
     live-machine)   printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Leg press" ;;
     live-cable)     printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Lat pulldown" ;;
+    live-kettlebell) printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Kettlebell swing" ;;
+    live-weighted)  printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Weighted dip" ;;
+    live-assisted)  printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Assisted pull-up" ;;
+    live-reps)      printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Pull-up" ;;
+    live-duration)  printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Plank" ;;
+    live-distance)  printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Running" ;;
     settings)       printf '%s\n' -tab workout -appearance "$mode" -settings ;;
     *) return 1 ;;
   esac
