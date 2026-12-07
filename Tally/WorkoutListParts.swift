@@ -5,31 +5,30 @@ import SwiftUI
 // take plain values, so a change to one set redraws that row and not the whole list.
 
 /// History facts per exercise name, computed once and reused on every redraw. The ruler changes
-/// `Store.active` many times a second, and `lastSets` / `sessions` sort the whole history.
+/// `Store.active` many times a second, and `lastSets` sorts the whole history.
 @MainActor
 final class LiveHistoryCache {
     struct Entry {
         var last: [SetEntry]
-        /// Best earlier set by `Lift.score` (nil without history: no records then).
-        var best: (score: Double, set: SetEntry)?
+        /// The exercise's records before this workout (nil without history: no records then).
+        var prior: RecordIndex.ExerciseRecords?
+        var type: LogType
+
+        /// Best earlier set by `Lift.score`, for the set card.
+        var best: (score: Double, set: SetEntry)? { prior?.best.map { ($0.value, $0.set) } }
     }
 
     private var entries: [String: Entry] = [:]
     private var key = ""
 
     func entry(_ name: String, store: Store) -> Entry {
-        let k = "\(store.finished.count)|\(store.settings.lastTime)|\(store.active?.name ?? "")"
+        // Keyed by the history version, not the count: editing a past workout keeps the count (#53).
+        let k = "\(store.historyVersion)|\(store.settings.lastTime)|\(store.active?.name ?? "")"
         if k != key { entries = [:]; key = k }
         let id = name.lowercased()
         if let e = entries[id] { return e }
-        let type = store.logType(name)
-        var best: (score: Double, set: SetEntry)?
-        for session in store.sessions(name) {
-            for s in session.sets {
-                if let v = Lift.score(s, type), v > (best?.score ?? -Double.infinity) { best = (v, s) }
-            }
-        }
-        let e = Entry(last: store.lastSets(for: name), best: best)
+        let e = Entry(last: store.lastSets(for: name), prior: store.records.records(store.exerciseKey(name)),
+                      type: store.logType(name))
         entries[id] = e
         return e
     }
@@ -51,20 +50,12 @@ final class LiveHistoryCache {
         return out
     }
 
-    /// Sets logged today that beat every earlier set (history first, then earlier sets today),
-    /// with the set each one beat.
-    static func records(_ ex: ExerciseEntry, best: (score: Double, set: SetEntry)?, type: LogType)
+    /// The set logged so far that holds this workout's record for the exercise (at most one),
+    /// with the set it beat. Same rule as the Summary and History (`RecordIndex.evaluate`).
+    static func records(_ ex: ExerciseEntry, prior: RecordIndex.ExerciseRecords?, type: LogType)
         -> (ids: Set<UUID>, beaten: [UUID: SetEntry]) {
-        guard var b = best else { return ([], [:]) }
-        var ids = Set<UUID>()
-        var beaten: [UUID: SetEntry] = [:]
-        for s in ex.sets where s.done {
-            guard let v = Lift.score(s, type), v > b.score + 0.0001 else { continue }
-            ids.insert(s.id)
-            beaten[s.id] = b.set
-            b = (v, s)
-        }
-        return (ids, beaten)
+        guard let e = RecordIndex.evaluate(ex.sets, type: type, prior: prior) else { return ([], [:]) }
+        return ([e.set.id], [e.set.id: e.previous.set])
     }
 }
 

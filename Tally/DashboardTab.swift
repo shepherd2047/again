@@ -385,11 +385,8 @@ extension Store {
     func recentRecords(limit: Int) -> [RecordRow] {
         var rows: [RecordRow] = []
         for w in historyNewestFirst {
-            guard let ids = stats.prSets[w.id] else { continue }
-            for e in w.exercises {
-                for s in e.sets where ids.contains(s.id) {
-                    rows.append(RecordRow(name: e.name, date: w.start, entry: s, type: logType(e.name)))
-                }
+            for e in records.events(w.id) {
+                rows.append(RecordRow(name: e.name, date: w.start, entry: e.set, type: logType(e.name)))
             }
             if rows.count >= limit { break }
         }
