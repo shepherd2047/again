@@ -403,6 +403,22 @@ struct WorkoutView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .accessibilityElement(children: .combine)
+            } else if type == .assistedBodyweight, currentKg != nil, l.weightKg != nil, diff < -0.001 {
+                // Less assistance is the better direction.
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.tallyAccent)
+                    Text("\(Fmt.number(-diff)) \(unit.rawValue)")
+                        .font(.text(14, .semibold).monospacedDigit())
+                        .foregroundStyle(Color.tallyInk)
+                    Text("less assist than last time")
+                        .font(.text(14, .medium))
+                        .foregroundStyle(Color.tallyMuted)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityElement(children: .combine)
             } else {
                 Text("Last time \(Lift.text(l, type, unit, compact: true).replacingOccurrences(of: "×", with: " × "))")
                     .font(.text(14, .medium).monospacedDigit())

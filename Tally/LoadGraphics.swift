@@ -878,8 +878,8 @@ struct DurationRingDrawing: View {
     let flash: Bool
 
     private let center = CGPoint(x: 75, y: 50)
-    private let radius: CGFloat = 38
-    private let width: CGFloat = 8
+    private let radius: CGFloat = 36
+    private let width: CGFloat = 6
 
     private func arc(_ from: Double, _ to: Double, r: CGFloat? = nil) -> Path {
         Path { p in
@@ -930,10 +930,17 @@ struct DurationRingDrawing: View {
             }
             if let bf {
                 Path { p in
-                    p.move(to: point(bf, r: radius - width / 2 - 3))
-                    p.addLine(to: point(bf, r: radius + width / 2 + 3))
+                    p.move(to: point(bf, r: radius - width / 2 - 2))
+                    p.addLine(to: point(bf, r: radius + width / 2 + 5))
                 }
-                .stroke(flash ? Color.tallyAccent : Color.tallyMuted, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                .stroke(flash ? Color.tallyAccent : Color.tallyMuted, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                let lp = point(bf, r: radius + width / 2 + 15)
+                Text("best")
+                    .font(.text(9, .semibold))
+                    .foregroundStyle(flash ? Color.tallyAccent : Color.tallyMuted)
+                    .fixedSize()
+                    .frame(width: 30, height: 12)
+                    .offset(x: lp.x - 15, y: lp.y - 6)
                 arc(0, bf).strokedPath(StrokeStyle(lineWidth: width, lineCap: .round))
                     .stroke(Color.tallyAccent, lineWidth: 1.5)
                     .opacity(flash ? 1 : 0)
@@ -979,7 +986,7 @@ struct DistanceTrackDrawing: View {
             let s = DistanceLoad.step(max(v * 1.2, 1))
             return max(1, (v * 1.2 / s).rounded(.up) * s)
         }()
-        let x0: CGFloat = 8, x1: CGFloat = 142, y: CGFloat = 70
+        let x0: CGFloat = 8, x1: CGFloat = 142, y: CGFloat = 62
         func x(_ d: Double) -> CGFloat { x0 + (x1 - x0) * CGFloat(min(max(d / scale, 0), 1)) }
         let step = DistanceLoad.step(scale)
         let beyond = l.map { v > $0 + 0.0001 } ?? false
