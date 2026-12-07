@@ -74,8 +74,8 @@ struct WorkoutView: View {
         }) {
             EndWorkoutSheet(workout: w,
                             onKeepGoing: { showEnd = false },
-                            onFinish: { afterEnd = .finish; showEnd = false },
-                            onDiscard: { afterEnd = .discard; showEnd = false })
+                            onFinish: { guard afterEnd == nil else { return }; afterEnd = .finish; showEnd = false },
+                            onDiscard: { guard afterEnd == nil else { return }; afterEnd = .discard; showEnd = false })
         }
         .confirmationDialog("Discard this workout?", isPresented: $showDiscard, titleVisibility: .visible) {
             Button("Discard workout", role: .destructive) { editing = nil; store.discard() }

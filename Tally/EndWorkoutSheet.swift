@@ -9,6 +9,9 @@ struct EndWorkoutSheet: View {
     let onFinish: () -> Void
     let onDiscard: () -> Void
     @State private var confirmDiscard = false
+    /// Set by the first choice (Keep going, Finish, End without saving, Discard). From then on the
+    /// sheet is on its way out: further taps are ignored, so a double tap can't fire a second action.
+    @State private var chosen = false
 
     private static let rowHeight: CGFloat = 44
 
@@ -56,7 +59,7 @@ struct EndWorkoutSheet: View {
             Spacer(minLength: 16)
 
             if logged > 0 {
-                Button { confirmDiscard = true } label: {
+                Button { if !chosen { confirmDiscard = true } } label: {
                     Text("Discard workout…")
                         .font(.text(14, .medium))
                         .foregroundStyle(Color.tallyMuted)
@@ -70,7 +73,7 @@ struct EndWorkoutSheet: View {
             }
 
             HStack(spacing: 10) {
-                Button(action: onKeepGoing) {
+                Button { choose(onKeepGoing) } label: {
                     Text("Keep going")
                         .font(.text(15, .semibold))
                         .foregroundStyle(Color.tallyInk)
@@ -80,23 +83,32 @@ struct EndWorkoutSheet: View {
                 }
                 .buttonStyle(PressStyle())
                 if logged > 0 {
-                    BigButton(title: "Finish and save", action: onFinish)
+                    BigButton(title: "Finish and save") { choose(onFinish) }
                 } else {
-                    BigButton(title: "End without saving", action: onDiscard)
+                    BigButton(title: "End without saving") { choose(onDiscard) }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
         }
+        .allowsHitTesting(!chosen)
+        .interactiveDismissDisabled(chosen)
         .presentationDetents([.height(detentHeight)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(30)
         .presentationBackground { DialBackground() }
         .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard workout", role: .destructive, action: onDiscard)
+            Button("Discard workout", role: .destructive) { choose(onDiscard) }
         } message: {
             Text("Everything logged in this workout will be lost.")
         }
+    }
+
+    /// Runs the first choice only.
+    private func choose(_ action: () -> Void) {
+        guard !chosen else { return }
+        chosen = true
+        action()
     }
 
     /// Title, rows (up to six before the list scrolls), footnote and the buttons.
