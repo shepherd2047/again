@@ -12,6 +12,8 @@ struct ExercisePicker: View {
     let addAllToWorkout: Bool?
 
     @State private var selected: [String]
+    /// False for the first moment after the sheet is asked for; see `body`.
+    @State private var showsContent = false
 
     init(preselected: [String] = [], addAllToWorkout: Bool? = nil, onAdd: @escaping ([String]) -> Void) {
         self.onAdd = onAdd
@@ -20,13 +22,28 @@ struct ExercisePicker: View {
     }
 
     var body: some View {
-        NavigationStack {
-            PickerScreen(bodyPart: nil, selected: $selected, close: { dismiss() }, addAll: addAll)
-                .navigationDestination(for: BodyPart.self) { bp in
-                    PickerScreen(bodyPart: bp, selected: $selected, close: { dismiss() }, addAll: addAll)
+        // The sheet goes up empty (just its background) and the list is built 50 ms later, once the
+        // slide has started. Building the list first froze the app for about 150 ms on an iPhone 15
+        // Pro Max before anything moved; an empty sheet starts in about 60 ms, and the system's slide
+        // keeps running while the list is built. Waiting only one run-loop turn is not enough: the
+        // list is then still built before the first frame of the slide.
+        ZStack {
+            if showsContent {
+                NavigationStack {
+                    PickerScreen(bodyPart: nil, selected: $selected, close: { dismiss() }, addAll: addAll)
+                        .navigationDestination(for: BodyPart.self) { bp in
+                            PickerScreen(bodyPart: bp, selected: $selected, close: { dismiss() }, addAll: addAll)
+                        }
                 }
+                .overlay(alignment: .bottom) { cta }
+            } else {
+                Color.clear
+            }
         }
-        .overlay(alignment: .bottom) { cta }
+        .task {
+            try? await Task.sleep(for: .milliseconds(50))
+            showsContent = true
+        }
         .animation(.spring(duration: 0.35, bounce: 0.2), value: selected.isEmpty)
         .sensoryFeedback(.impact(weight: .light), trigger: selected)
         .presentationDragIndicator(.visible)
