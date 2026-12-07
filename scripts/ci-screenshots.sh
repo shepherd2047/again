@@ -22,7 +22,8 @@ set -euo pipefail
 
 ALL_SHOTS="start-light live-light rest-light history-light progress-light
 start-dark live-dark rest-dark history-dark progress-dark
-number-pad add-exercise workout-detail settings"
+number-pad add-exercise workout-detail settings
+live-dumbbell-dark live-dumbbell-light live-machine-dark live-cable-light live-cable-dark"
 
 state="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-sim"
 mkdir -p "$state"
@@ -32,7 +33,7 @@ since() { perl -e 'printf "%.1f", $ARGV[1] - $ARGV[0]' "$1" "$(now)"; }
 over() { perl -e 'exit(!($ARGV[1] - $ARGV[0] >= $ARGV[2]))' "$1" "$(now)" "$2"; }
 sim() { xcrun simctl "$@"; }
 
-# Launch arguments for one screenshot name; fails on an unknown name.
+# Launch arguments for one screenshot name, one per line; fails on an unknown name.
 shot_args() {
   local name="$1" screen mode=light
   case "$name" in
@@ -41,15 +42,18 @@ shot_args() {
     *)       screen="$name" ;;
   esac
   case "$screen" in
-    start)          echo "-tab workout -appearance $mode" ;;
-    live)           echo "-tab workout -appearance $mode -demoLogged" ;;
-    rest)           echo "-tab workout -appearance $mode -demoRest" ;;
-    history)        echo "-tab history -appearance $mode" ;;
-    progress)       echo "-tab progress -appearance $mode" ;;
-    number-pad)     echo "-tab workout -appearance $mode -demoPad" ;;
-    add-exercise)   echo "-tab workout -appearance $mode -demoLogged -exercises" ;;
-    workout-detail) echo "-tab history -appearance $mode -detail" ;;
-    settings)       echo "-tab workout -appearance $mode -settings" ;;
+    start)          printf '%s\n' -tab workout -appearance "$mode" ;;
+    live)           printf '%s\n' -tab workout -appearance "$mode" -demoLogged ;;
+    rest)           printf '%s\n' -tab workout -appearance "$mode" -demoRest ;;
+    history)        printf '%s\n' -tab history -appearance "$mode" ;;
+    progress)       printf '%s\n' -tab progress -appearance "$mode" ;;
+    number-pad)     printf '%s\n' -tab workout -appearance "$mode" -demoPad ;;
+    add-exercise)   printf '%s\n' -tab workout -appearance "$mode" -demoLogged -exercises ;;
+    workout-detail) printf '%s\n' -tab history -appearance "$mode" -detail ;;
+    live-dumbbell)  printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Incline dumbbell press" ;;
+    live-machine)   printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Leg press" ;;
+    live-cable)     printf '%s\n' -tab workout -appearance "$mode" -demoLogged -demoExercise "Lat pulldown" ;;
+    settings)       printf '%s\n' -tab workout -appearance "$mode" -settings ;;
     *) return 1 ;;
   esac
 }
@@ -165,10 +169,10 @@ settle() {
   mv "$state/cur.png" "$dest"
 }
 shot() {
-  local name="$1" t launched
+  local name="$1" t launched arg args=()
+  while IFS= read -r arg; do args+=("$arg"); done < <(shot_args "$name")
   t="$(now)"
-  # shellcheck disable=SC2046
-  sim launch --terminate-running-process "$udid" "$bundle_id" -demoData $(shot_args "$name") >/dev/null
+  sim launch --terminate-running-process "$udid" "$bundle_id" -demoData "${args[@]}" >/dev/null
   launched="$(since "$t")"
   settle "$out/$name.png"
   echo "saved $name.png in $(since "$t")s (launch ${launched}s; $settled)"

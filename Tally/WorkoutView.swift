@@ -24,6 +24,7 @@ struct WorkoutView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let ex {
                         chips(ex)
+                        if store.rest.isActive { newBestLine(ex) }
                         if !ex.note.isEmpty {
                             Text(ex.note)
                                 .font(.text(14))
@@ -204,6 +205,7 @@ struct WorkoutView: View {
         let current = heroIndex(ex)
         let unit = store.settings.unit
         let type = store.logType(ex.name)
+        let prs = records(ex).ids
         return ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(Array(ex.sets.enumerated()), id: \.element.id) { i, s in
@@ -212,33 +214,41 @@ struct WorkoutView: View {
                             store.padDone()
                             withAnimation(.easeInOut(duration: 0.2)) { store.unlog(ex.id, s.id) }
                         } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(Color.tallyTick)
+                            HStack(spacing: 7) {
+                                if prs.contains(s.id) {
+                                    Text("PR")
+                                        .font(.text(12, .bold))
+                                        .tracking(0.5)
+                                        .foregroundStyle(Color.tallyAccent)
+                                } else {
+                                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(Color.tallyTick)
+                                }
                                 Text(Lift.text(s, type, unit, compact: true).replacingOccurrences(of: "×", with: " × "))
-                                    .font(.text(14, .semibold).monospacedDigit())
+                                    .font(.text(15, .semibold).monospacedDigit())
                                     .foregroundStyle(Color.tallyInk)
                             }
-                            .padding(.horizontal, 14)
-                            .frame(height: 36)
+                            .padding(.leading, 12)
+                            .padding(.trailing, 14)
+                            .frame(height: 38)
                             .raised(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Set \(i + 1), \(Lift.text(s, type, unit))")
+                        .accessibilityLabel("Set \(i + 1), \(Lift.text(s, type, unit))\(prs.contains(s.id) ? ", record" : "")")
                         .accessibilityHint("Un-logs this set so you can edit it")
                     } else if i == current && !store.rest.isActive {
                         Text("Set \(i + 1)")
-                            .font(.text(14, .semibold))
+                            .font(.text(15, .semibold))
                             .foregroundStyle(Color.tallyInk)
                             .padding(.horizontal, 16)
-                            .frame(height: 36)
+                            .frame(height: 38)
                             .overlay(Capsule().strokeBorder(Color.tallyAccent, lineWidth: 1.5))
                     } else {
                         Text("Set \(i + 1)")
-                            .font(.text(14, .medium))
+                            .font(.text(15, .medium))
                             .foregroundStyle(Color.tallyMuted)
                             .padding(.horizontal, 16)
-                            .frame(height: 36)
+                            .frame(height: 38)
                             .well(Capsule())
                     }
                 }
@@ -246,7 +256,7 @@ struct WorkoutView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color.tallyMuted)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 38, height: 38)
                         .raised(Circle())
                 }
                 .buttonStyle(PressStyle())
@@ -274,17 +284,35 @@ struct WorkoutView: View {
         VStack(alignment: .leading, spacing: 0) {
             if fields.contains(.weight) {
                 let kg = s.weightKg ?? sug.weightKg
-                numeral(FieldRef(exID: ex.id, setID: s.id, kind: .weight),
-                        value: Fmt.number(unit.fromKg(kg ?? 0)), unit: type.weightLabel(unit))
+                let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        numeral(FieldRef(exID: ex.id, setID: s.id, kind: .weight),
+                                value: Fmt.number(unit.fromKg(kg ?? 0)), unit: type.weightLabel(unit),
+                                size: 124, inset: 0, expand: false)
+                        lastLine(lastSet, type: type, unit: unit, currentKg: kg)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let load {
+                        LoadGraphic(kind: load, totalKg: kg ?? 0,
+                                    lastKg: lastSet?.done == true ? lastSet?.weightKg : nil, unit: unit)
+                            .id(key)
+                    }
+                }
+                .padding(.leading, 24)
+                .padding(.trailing, 12)
                 WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.done == true ? lastSet?.weightKg : nil, unit: unit) { v in
                     store.updateSet(ex.id, s.id) { $0.weightKg = v }
                 }
                 .id(key)
                 .padding(.horizontal, 16)
-                .padding(.top, 4)
+                .padding(.top, 20)
             } else if fields == [.reps] {
                 numeral(FieldRef(exID: ex.id, setID: s.id, kind: .reps),
                         value: (s.reps ?? sug.reps).map(String.init) ?? "0", unit: "reps")
+                lastLine(lastSet, type: type, unit: unit, currentKg: nil)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 10)
             } else {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(fields, id: \.self) { k in
@@ -292,43 +320,92 @@ struct WorkoutView: View {
                     }
                 }
                 .padding(.horizontal, 24)
+                lastLine(lastSet, type: type, unit: unit, currentKg: nil)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 14)
             }
             if fields.contains(.reps) {
-                SectionLabel(text: "Reps")
-                    .padding(.horizontal, 24)
-                    .padding(.top, 22)
+                HStack(spacing: 0) {
+                    SectionLabel(text: "Reps")
+                    noteAndRPE(ex, setID: s.id)
+                }
+                .frame(height: 36)
+                .padding(.leading, 24)
+                .padding(.trailing, 24)
+                .padding(.top, 14)
                 RepsPicker(value: s.reps ?? sug.reps ?? 8) { r in
                     store.updateSet(ex.id, s.id) { $0.reps = r }
                 }
                 .id(key)
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
+            } else {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    noteAndRPE(ex, setID: s.id)
+                }
+                .frame(height: 36)
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
             }
         }
     }
 
-    /// The 112 pt hero numeral with its unit on the baseline. Tap to type.
-    private func numeral(_ ref: FieldRef, value: String, unit: String, size: CGFloat = 112) -> some View {
+    /// Under the hero: "↑ 2.5 kg more than last time" when the weight beats last time,
+    /// otherwise "Last time 92.5 × 8". Nothing when there is no last time.
+    @ViewBuilder
+    private func lastLine(_ last: SetEntry?, type: LogType, unit: WeightUnit, currentKg: Double?) -> some View {
+        if let l = last, l.done {
+            let diff = (currentKg.map(unit.fromKg) ?? 0) - (l.weightKg.map(unit.fromKg) ?? 0)
+            if type == .weightReps || type == .weightedBodyweight, currentKg != nil, l.weightKg != nil, diff > 0.001 {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.tallyAccent)
+                    Text("\(Fmt.number(diff)) \(unit.rawValue)")
+                        .font(.text(14, .semibold).monospacedDigit())
+                        .foregroundStyle(Color.tallyInk)
+                    Text("more than last time")
+                        .font(.text(14, .medium))
+                        .foregroundStyle(Color.tallyMuted)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityElement(children: .combine)
+            } else {
+                Text("Last time \(Lift.text(l, type, unit, compact: true).replacingOccurrences(of: "×", with: " × "))")
+                    .font(.text(14, .medium).monospacedDigit())
+                    .foregroundStyle(Color.tallyMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+        }
+    }
+
+    /// The hero numeral with its unit on the baseline. Tap to type.
+    private func numeral(_ ref: FieldRef, value: String, unit: String, size: CGFloat = 112,
+                         inset: CGFloat = 24, expand: Bool = true) -> some View {
         let isActive = store.pad.focus == ref
         let typed = ref.kind == .seconds ? Int(store.pad.text).map { Fmt.clock(Double(($0 / 100) * 60 + $0 % 100)) } ?? "" : store.pad.text
         let shown = isActive ? (typed.isEmpty ? value : typed) : value
         return Button { store.focusField(ref) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(shown)
-                    .font(.display(size).monospacedDigit())
-                    .tracking(-size * 0.04)
+                    .font(.display(size, .bold).monospacedDigit())
+                    .tracking(-size * 0.05)
                     .foregroundStyle(isActive && store.pad.text.isEmpty ? AnyShapeStyle(Color.tallyMuted) : AnyShapeStyle(Dial.heroFill))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
+                    .padding(.vertical, size > 100 ? -size * 0.12 : 0)
                 Text(unit)
-                    .font(.text(size > 60 ? 22 : 15, .semibold))
+                    .font(.text(size > 60 ? 18 : 15, .semibold))
                     .foregroundStyle(Color.tallyMuted)
-                Spacer(minLength: 0)
+                    .layoutPriority(1)
+                if expand { Spacer(minLength: 0) }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, inset)
             .overlay(alignment: .bottomLeading) {
                 Capsule().fill(Color.tallyAccent).frame(width: 44, height: 3)
-                    .padding(.leading, 24)
+                    .padding(.leading, inset)
                     .opacity(isActive ? 1 : 0)
             }
             .contentShape(Rectangle())
@@ -407,6 +484,59 @@ struct WorkoutView: View {
         return w.exercises[i + 1]
     }
 
+    // MARK: Records
+
+    /// Sets logged in this workout that beat every earlier set of the exercise (history first,
+    /// then earlier sets today), with the set each one beat. No records without any history.
+    private func records(_ ex: ExerciseEntry) -> (ids: Set<UUID>, beaten: [UUID: SetEntry]) {
+        let type = store.logType(ex.name)
+        var best: (score: Double, set: SetEntry)?
+        for session in store.sessions(ex.name) {
+            for s in session.sets {
+                if let v = Lift.score(s, type), v > (best?.score ?? -Double.infinity) { best = (v, s) }
+            }
+        }
+        guard var b = best else { return ([], [:]) }
+        var ids = Set<UUID>()
+        var beaten: [UUID: SetEntry] = [:]
+        for s in ex.sets where s.done {
+            guard let v = Lift.score(s, type), v > b.score + 0.0001 else { continue }
+            ids.insert(s.id)
+            beaten[s.id] = b.set
+            b = (v, s)
+        }
+        return (ids, beaten)
+    }
+
+    /// During rest after a record: "↑ New best  95 × 8 beats 92.5 × 8". No banner.
+    @ViewBuilder
+    private func newBestLine(_ ex: ExerciseEntry) -> some View {
+        let rec = records(ex)
+        if let anchor = store.rest.anchor, rec.ids.contains(anchor),
+           let set = ex.sets.first(where: { $0.id == anchor }), let old = rec.beaten[anchor] {
+            let type = store.logType(ex.name)
+            let unit = store.settings.unit
+            let now = Lift.text(set, type, unit, compact: true).replacingOccurrences(of: "×", with: " × ")
+            let before = Lift.text(old, type, unit, compact: true).replacingOccurrences(of: "×", with: " × ")
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.tallyAccent)
+                Text("New best")
+                    .font(.text(15, .semibold))
+                    .foregroundStyle(Color.tallyInk)
+                Text("\(now) beats \(before)")
+                    .font(.text(15, .medium).monospacedDigit())
+                    .foregroundStyle(Color.tallyMuted)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
     // MARK: Bottom block
 
     @ViewBuilder
@@ -416,14 +546,18 @@ struct WorkoutView: View {
                 if store.rest.isActive {
                     restBottom(ex, in: w)
                 } else if let idx = heroIndex(ex) {
-                    infoRow(ex, index: idx)
                     BigButton(title: "Log set \(idx + 1)") {
                         if store.logCurrentSet(ex.id) {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         }
                     }
                 } else {
-                    infoRow(ex, index: nil)
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        noteAndRPE(ex, setID: nil)
+                    }
+                    .frame(height: 36)
+                    .padding(.horizontal, 8)
                     if let next = nextExercise(after: ex, in: w) {
                         BigButton(title: "Next: \(next.name)") { select(next.id) }
                     } else {
@@ -436,30 +570,17 @@ struct WorkoutView: View {
         }
     }
 
-    private func infoRow(_ ex: ExerciseEntry, index: Int?) -> some View {
-        let unit = store.settings.unit
-        let type = store.logType(ex.name)
-        let last = store.lastSets(for: ex.name)
-        let lastSet = index.flatMap { $0 < last.count ? last[$0] : nil }
-        let currentID = index.map { ex.sets[$0].id }
+    /// "Note" and "RPE" text buttons; they sit on the right of the REPS label row.
+    private func noteAndRPE(_ ex: ExerciseEntry, setID currentID: UUID?) -> some View {
         let currentRPE = currentID.flatMap { store.set(ex.id, $0)?.rpe }
-        return HStack(spacing: 18) {
-            if let l = lastSet, l.done {
-                HStack(spacing: 6) {
-                    Circle().strokeBorder(Color.tallyMuted, lineWidth: 1.5).frame(width: 9, height: 9)
-                    Text("Last time \(Lift.text(l, type, unit, compact: true).replacingOccurrences(of: "×", with: " × "))")
-                        .monospacedDigit()
-                }
-                .font(.text(14))
-                .foregroundStyle(Color.tallyMuted)
-                .lineLimit(1)
-            }
-            Spacer(minLength: 0)
+        return HStack(spacing: 16) {
             Button(ex.note.isEmpty ? "Note" : "Edit note") {
                 draft = ex.note
                 showNote = true
             }
             .buttonStyle(.plain)
+            .frame(height: 44)
+            .contentShape(Rectangle())
             Menu {
                 ForEach(Self.rpeValues, id: \.self) { v in
                     Button {
@@ -477,14 +598,16 @@ struct WorkoutView: View {
                 }
             } label: {
                 Text(currentRPE.map { "RPE \(Fmt.number($0))" } ?? "RPE")
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(currentID == nil)
             .opacity(currentID == nil ? 0.4 : 1)
         }
-        .font(.text(14, .semibold))
+        .font(.text(14, .medium))
         .foregroundStyle(Color.tallyMuted)
-        .frame(height: 36)
-        .padding(.horizontal, 8)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     @ViewBuilder
@@ -500,55 +623,80 @@ struct WorkoutView: View {
                 if s.distanceM == nil { s.distanceM = sug.distanceM }
                 let type = store.logType(ex.name)
                 let hasValue = s.reps != nil || s.seconds != nil || s.distanceM != nil
-                if hasValue { return "Up next  Set \(i + 1) · \(Lift.text(s, type, unit))" }
-                return "Up next  Set \(i + 1)"
+                let value = Lift.text(s, type, unit, compact: true).replacingOccurrences(of: "×", with: " × ")
+                if hasValue { return "Set \(i + 1) · \(value)" }
+                return "Set \(i + 1)"
             }
-            if let next = nextExercise(after: ex, in: w) { return "Up next  \(next.name)" }
-            return "Last set of the workout logged"
+            if let next = nextExercise(after: ex, in: w) { return next.name }
+            return ""
         }()
         let anchor = store.rest.anchor
         let anchorEx = w.exercises.first { e in e.sets.contains { $0.id == anchor } }
         let anchorIndex = anchorEx?.sets.firstIndex { $0.id == anchor }
 
         HStack {
-            Text(upNext)
-                .font(.text(14))
-                .foregroundStyle(Color.tallyMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            Group {
+                if upNext.isEmpty {
+                    Text("Last set of the workout logged").foregroundStyle(Color.tallyMuted)
+                } else {
+                    Text("Up next  ").foregroundStyle(Color.tallyMuted)
+                        + Text(upNext).font(.text(14, .semibold).monospacedDigit()).foregroundStyle(Color.tallyInk)
+                }
+            }
+            .font(.text(14))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Spacer(minLength: 8)
             if let anchorEx, let anchorIndex, let anchor {
                 Button("Edit set \(anchorIndex + 1)") {
                     store.focusField(FieldRef(exID: anchorEx.id, setID: anchor,
                                               kind: store.logType(anchorEx.name).fields[0]))
                 }
-                .font(.text(14, .semibold))
-                .foregroundStyle(Color.tallyInk)
+                .font(.text(14, .medium))
+                .foregroundStyle(Color.tallyMuted)
                 .buttonStyle(.plain)
             }
         }
-        .frame(height: 36)
+        .frame(height: 44)
         .padding(.horizontal, 8)
         BigButton(title: "Skip rest", fill: .ink) { store.rest.skip() }
     }
 
     #if DEBUG
-    /// Launch arguments for screenshots. -demoLogged logs two squat sets,
+    /// Launch arguments for screenshots. -demoLogged logs two sets of the first exercise (Squat),
     /// -demoRest also starts the rest timer, -demoPad opens the pad on set 3.
+    /// -demoExercise "<library name>" (with any of those) does the same on that exercise instead,
+    /// adding it to the workout if needed, e.g. "Incline dumbbell press", "Leg press", "Lat pulldown".
     private func demoSetup() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-exercises") { pickerPreselected = ["Leg press", "Lunge"]; showAddExercise = true }
-        guard ["-demoLogged", "-demoRest", "-demoPad"].contains(where: args.contains),
-              let squat = store.active?.exercises.first, squat.sets.count >= 3 else { return }
-        store.selectedExerciseID = squat.id
+        guard ["-demoLogged", "-demoRest", "-demoPad"].contains(where: args.contains) else { return }
+        var target = store.active?.exercises.first
+        if let i = args.firstIndex(of: "-demoExercise"), i + 1 < args.count {
+            let name = args[i + 1]
+            if let e = store.active?.exercises.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                target = e
+            } else if store.active != nil {
+                store.addExercises([name])
+                target = store.active?.exercises.last
+            }
+        }
+        guard let ex = target, ex.sets.count >= 3 else { return }
+        store.selectedExerciseID = ex.id
         store.rest.askedPermission = true
-        for s in squat.sets.prefix(2) where !s.done { store.toggleDone(squat.id, s.id) }
-        store.updateSet(squat.id, squat.sets[1].id) { $0.rpe = 8 }
+        // Sets 2 and 3 a little heavier than last time (the next multiple of 5 kg), so the screenshots
+        // show a record, the "more than last time" line and the load drawing over last time's ghost.
+        if let lastTop = store.lastSets(for: ex.name).compactMap(\.weightKg).max(), lastTop > 0 {
+            let heavier = (lastTop / 5).rounded(.down) * 5 + 5
+            for s in ex.sets[1...2] where !s.done { store.updateSet(ex.id, s.id) { $0.weightKg = heavier } }
+        }
+        for s in ex.sets.prefix(2) where !s.done { store.toggleDone(ex.id, s.id) }
+        store.updateSet(ex.id, ex.sets[1].id) { $0.rpe = 8 }
         if args.contains("-demoRest") {
-            store.rest.start(seconds: store.settings.restSeconds, anchor: squat.sets[1].id)
+            store.rest.start(seconds: store.settings.restSeconds, anchor: ex.sets[1].id)
         }
         if args.contains("-demoPad") {
-            store.focusField(FieldRef(exID: squat.id, setID: squat.sets[2].id, kind: .weight))
+            store.focusField(FieldRef(exID: ex.id, setID: ex.sets[2].id, kind: .weight))
             store.padKey("1"); store.padKey("0"); store.padKey("5")
         }
     }
@@ -665,8 +813,8 @@ struct RepsPicker: View {
                     ForEach(1...60, id: \.self) { n in
                         let d = abs(n - sel)
                         Text("\(n)")
-                            .font(.display(d == 0 ? 26 : 19, d == 0 ? .semibold : .medium).monospacedDigit())
-                            .foregroundStyle(Color.tallyInk.opacity(d == 0 ? 1 : Self.fade[min(d - 1, 3)]))
+                            .font(.display(d == 0 ? 27 : 19, d == 0 ? .bold : .medium).monospacedDigit())
+                            .foregroundStyle(d == 0 ? Color.tallyOnKnob : Color.tallyInk.opacity(Self.fade[min(d - 1, 3)]))
                             .frame(width: 36, height: 64)
                             .contentShape(Rectangle())
                             .onTapGesture { withAnimation(.snappy) { pos = n } }
@@ -711,51 +859,57 @@ struct RestPanel: View {
     var body: some View {
         let rest = store.rest
         VStack(alignment: .leading, spacing: 0) {
-            Text("REST")
-                .font(.text(12, .semibold))
-                .tracking(1)
-                .foregroundStyle(Color.tallyAccent)
-                .padding(.horizontal, 24)
             TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
                 let remaining = rest.remaining(at: ctx.date)
                 let lit = Int((Double(tickCount) * (rest.total > 0 ? remaining / rest.total : 0)).rounded(.up))
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 26) {
+                    HStack(alignment: .lastTextBaseline, spacing: 8) {
                         Text(Fmt.clock(remaining))
-                            .font(.display(128).monospacedDigit())
-                            .tracking(-5)
+                            .font(.display(148, .bold).monospacedDigit())
+                            .tracking(-148 * 0.05)
                             .foregroundStyle(Dial.heroFill)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
-                        Text("of \(Fmt.clock(rest.total))")
-                            .font(.text(17, .semibold))
-                            .foregroundStyle(Color.tallyMuted)
+                            .padding(.vertical, -148 * 0.12)
+                        Spacer(minLength: 0)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text("REST")
+                                .font(.text(12, .bold))
+                                .tracking(1)
+                                .foregroundStyle(Color.tallyAccent)
+                            Text("of \(Fmt.clock(rest.total))")
+                                .font(.text(14, .medium).monospacedDigit())
+                                .foregroundStyle(Color.tallyMuted)
+                        }
+                        .fixedSize()
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.leading, 18)
+                    .padding(.trailing, 24)
                     HStack(spacing: 0) {
                         ForEach(0..<tickCount, id: \.self) { i in
-                            let on = i >= tickCount - lit
+                            let on = i < lit
                             Capsule()
                                 .fill(on ? Color.tallyAccent : Color.tallyTickMinor)
-                                .frame(width: 2, height: on ? 28 : 12)
+                                .frame(width: 2.5, height: on ? 28 : 12)
                                 .frame(maxWidth: .infinity)
                         }
                     }
+                    .frame(height: 28)
                     .padding(.horizontal, 16)
-                    .frame(height: 72)
+                    .padding(.vertical, 18)
                     .well(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .padding(.horizontal, 16)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Rest, \(Fmt.clock(remaining)) left")
+                .accessibilityLabel("Rest, \(Fmt.clock(remaining)) left of \(Fmt.clock(rest.total))")
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 capsule("−15 s") { rest.adjust(by: -15) }.accessibilityLabel("Minus 15 seconds")
                 capsule(rest.isPaused ? "Resume" : "Pause") { rest.togglePause() }
                 capsule("+15 s") { rest.adjust(by: 15) }.accessibilityLabel("Plus 15 seconds")
             }
             .padding(.horizontal, 16)
-            .padding(.top, 18)
+            .padding(.top, 16)
         }
     }
 
@@ -765,7 +919,7 @@ struct RestPanel: View {
                 .font(.text(16, .semibold).monospacedDigit())
                 .foregroundStyle(Color.tallyInk)
                 .frame(maxWidth: .infinity)
-                .frame(height: 48)
+                .frame(height: 50)
                 .raised(Capsule())
         }
         .buttonStyle(PressStyle())
