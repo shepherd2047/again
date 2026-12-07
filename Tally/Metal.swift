@@ -111,7 +111,7 @@ private extension MetalRecipe {
                 top: Color(hex: 0xFAF8F5), bottom: Color(hex: 0xE4E0D9),
                 sheen: MetalSheen(color: .lit(0.95), center: UnitPoint(x: 0.22, y: -0.08),
                                   radii: CGSize(width: 1.2, height: 0.7), stop: 0.58),
-                brushOpacity: 0.05,
+                brushOpacity: 0.03,
                 inner: [MetalShadow(color: .lit(1), y: 1), MetalShadow(color: .warmEdge(0.16), y: -1)],
                 outerRing: .warmEdge(0.08),
                 outer: [MetalShadow(color: .warm(0.18), radius: 0.5, y: 1),
@@ -134,7 +134,7 @@ private extension MetalRecipe {
                 top: Color(hex: 0xCCC6BC), bottom: Color(hex: 0xDCD7CE),
                 sheen: MetalSheen(color: .lit(0.25), center: UnitPoint(x: 0.5, y: 1.15),
                                   radii: CGSize(width: 0.9, height: 0.7), stop: 0.7),
-                brush: .vertical, brushOpacity: 0.06,
+                brush: .vertical, brushOpacity: 0.04,
                 inner: [MetalShadow(color: .warm(0.38), x: 2, y: 2),
                         MetalShadow(color: .warm(0.3), radius: 5, y: 7),
                         MetalShadow(color: .warm(0.16), radius: 4, x: 5),
@@ -151,7 +151,7 @@ private extension MetalRecipe {
         case (.pressed, false):
             MetalRecipe(
                 top: Color(hex: 0xDAD6CF), bottom: Color(hex: 0xE9E6E0),
-                brushOpacity: 0.04,
+                brushOpacity: 0.03,
                 inner: [MetalShadow(color: .warm(0.28), radius: 2.5, y: 2),
                         MetalShadow(color: .warm(0.2), radius: 0.5, y: 1)],
                 lips: [MetalShadow(color: .lit(1), y: 1)])
@@ -171,7 +171,7 @@ private extension MetalRecipe {
                 top: Color(hex: 0xFFFFFF), bottom: Color(hex: 0xF3F2EE),
                 sheen: MetalSheen(color: .lit(1), center: UnitPoint(x: 0.3, y: 0),
                                   radii: CGSize(width: 1.4, height: 0.9), stop: 0.6),
-                brushOpacity: 0.04,
+                brushOpacity: 0.03,
                 inner: [MetalShadow(color: .lit(1), y: 1), MetalShadow(color: .warmEdge(0.16), y: -1)],
                 outerRing: .warmEdge(0.08),
                 outer: [MetalShadow(color: .warm(0.2), radius: 0.5, y: 1),
