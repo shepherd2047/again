@@ -164,7 +164,13 @@ struct WorkoutView: View {
                             exerciseCard(e, current: isSel, next: e.id == next)
                         }
                         .buttonStyle(PressStyle())
+                        // Hold a card to peek at it without leaving the current exercise.
                         .contextMenu {
+                            if !isSel {
+                                Button { select(e.id) } label: {
+                                    Label("Switch to this", systemImage: "arrow.right.circle")
+                                }
+                            }
                             Button { withAnimation { store.moveUp(e.id) } } label: {
                                 Label("Move left", systemImage: "arrow.left")
                             }
@@ -172,11 +178,15 @@ struct WorkoutView: View {
                             Button(role: .destructive) { withAnimation { store.removeExercise(e.id) } } label: {
                                 Label("Remove exercise", systemImage: "trash")
                             }
+                        } preview: {
+                            ExercisePeek(exercise: e, store: store,
+                                         role: isSel ? "Current" : (e.id == next ? "Next" : nil))
                         }
                         .id(e.id)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(exerciseA11y(e, current: isSel, next: e.id == next))
                         .accessibilityAddTraits(isSel ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityHint(isSel ? "Touch and hold to see all its sets." : "Switches to this exercise. Touch and hold to look without switching.")
                     }
                     Button { store.padDone(); showAddExercise = true } label: {
                         Image(systemName: "plus")
