@@ -353,6 +353,10 @@ struct UndoItem: Equatable {
     let exercise: ExerciseEntry
     /// Where it was, when the whole exercise went.
     let index: Int?
+    /// The set that went, and where it was, when only one set went. Undo puts back just that set,
+    /// so sets logged in the meantime stay (docs/data-rules.md, rule 9).
+    var removedSet: SetEntry? = nil
+    var setIndex: Int? = nil
 }
 
 /// "Removed Squat · Undo", for five seconds above the bar.
@@ -400,6 +404,18 @@ extension Store {
         } else {
             active!.exercises.insert(e, at: min(index ?? active!.exercises.count, active!.exercises.count))
         }
+    }
+
+    /// Puts back one removed set (undo) at `index` in its exercise, leaving every other set as it
+    /// is now. If the exercise itself is gone, it comes back as it was when the set was removed.
+    func restoreSet(_ set: SetEntry, at index: Int, in snapshot: ExerciseEntry) {
+        guard active != nil else { return }
+        guard let i = active!.exercises.firstIndex(where: { $0.id == snapshot.id }) else {
+            restoreExercise(snapshot, at: nil)
+            return
+        }
+        guard !active!.exercises[i].sets.contains(where: { $0.id == set.id }) else { return }
+        active!.exercises[i].sets.insert(set, at: min(max(0, index), active!.exercises[i].sets.count))
     }
 
     /// Moves the exercise one place later.
