@@ -179,5 +179,3 @@ struct PrimaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
-
-let ciAnnotationSelfTest: Int = "deliberate compile error, reverted in the next commit"
