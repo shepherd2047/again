@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// Workout tab when nothing is in progress: the week, the templates (each with its own play
-/// button, a tap opens a preview), Empty workout last, and an "Up next" dock above the tab bar.
+/// Workout tab when nothing is in progress: the week, a one-tap "Start empty workout", the
+/// templates (each with its own play button, a tap opens a preview), and an "Up next" dock
+/// above the tab bar.
 struct StartView: View {
     @Environment(Store.self) private var store
     @State private var editing: TemplateDraft?
     @State private var previewing: PreviewItem?
     /// Set by the preview's Edit/Save; the editor opens once the preview has gone.
     @State private var editAfterPreview: TemplateDraft?
-    @State private var pickingEmpty = false
     @State private var showSettings = false
 
     struct PreviewItem: Identifiable {
@@ -34,6 +34,10 @@ struct StartView: View {
                     weekSummary
                         .padding(.horizontal, 24)
                         .padding(.top, 12)
+
+                    startEmptyButton(primary: upNext == nil)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 20)
 
                     templatesHeader
                         .padding(.horizontal, 24)
@@ -81,13 +85,6 @@ struct StartView: View {
                 previewing = nil
             }
         }
-        .sheet(isPresented: $pickingEmpty) {
-            // Empty workout: pick first, then start with what was picked. Cancel starts nothing.
-            ExercisePicker(addAllToWorkout: false) { names in
-                guard !names.isEmpty else { return }
-                store.begin(name: Workout.defaultName(), items: names.map { ($0, 3) })
-            }
-        }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         #if DEBUG
         .task {
@@ -97,7 +94,6 @@ struct StartView: View {
             if args.contains("-demoPreview"), let u = store.upNext() {
                 previewing = PreviewItem(template: u.template, isSaved: u.isSaved)
             }
-            if args.contains("-demoEmptyPicker") { pickingEmpty = true }
         }
         #endif
     }
@@ -207,34 +203,35 @@ struct StartView: View {
         }
     }
 
-    /// Templates (minus the one in the dock), then Empty workout as the last row.
+    /// Templates, minus the one in the dock. Nothing when the dock holds the only one.
+    @ViewBuilder
     private func templatesCard(hiding hidden: UUID?) -> some View {
         let last = store.lastDoneByName
         let shown = store.templates.filter { $0.id != hidden }
-        return card {
-            if store.templates.isEmpty {
-                Button { editing = TemplateDraft(nil) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
-                        Text("New template: save a routine you repeat").font(.text(15))
-                        Spacer()
+        if store.templates.isEmpty || !shown.isEmpty {
+            card {
+                if store.templates.isEmpty {
+                    Button { editing = TemplateDraft(nil) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
+                            Text("New template: save a routine you repeat").font(.text(15))
+                            Spacer()
+                        }
+                        .foregroundStyle(Color.tallyMuted)
+                        .padding(.horizontal, 20)
+                        .frame(height: 64)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundStyle(Color.tallyMuted)
-                    .padding(.horizontal, 20)
-                    .frame(height: 64)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-                Hairline()
+                ForEach(shown) { t in
+                    templateRow(t, lastDone: last[t.name.lowercased()])
+                        .contextMenu {
+                            Button(role: .destructive) { delete(t) } label: { Label("Delete", systemImage: "trash") }
+                        }
+                    if t.id != shown.last?.id { Hairline() }
+                }
             }
-            ForEach(shown) { t in
-                templateRow(t, lastDone: last[t.name.lowercased()])
-                    .contextMenu {
-                        Button(role: .destructive) { delete(t) } label: { Label("Delete", systemImage: "trash") }
-                    }
-                Hairline()
-            }
-            emptyWorkoutRow
         }
     }
 
@@ -284,22 +281,27 @@ struct StartView: View {
         .padding(.trailing, 10)
     }
 
-    private var emptyWorkoutRow: some View {
-        Button { pickingEmpty = true } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                Text("Empty workout").font(.text(15))
-                Spacer(minLength: 8)
-                Text("add exercises as you go").font(.text(13)).lineLimit(1)
+    // MARK: Start empty
+
+    /// One tap starts a workout with no exercises; the live screen opens on "Add your first
+    /// exercise". Raised (secondary) while the Up next dock carries the cream Start, cream
+    /// (primary) when there is no dock, so the screen never shows two primary buttons.
+    private func startEmptyButton(primary: Bool) -> some View {
+        Button { store.begin(name: Workout.defaultName(), items: []) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .bold))
+                Text("Start empty workout").font(.display(19, .bold))
             }
-            .foregroundStyle(Color.tallyMuted)
-            .padding(.leading, 20)
-            .padding(.trailing, 16)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .contentShape(Rectangle())
+            .foregroundStyle(primary ? Dial.ctaLabel : Color.tallyInk)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background {
+                if primary { CTAFill() } else { MetalView(surface: .raised, shape: Capsule()) }
+            }
+            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Pick exercises, then the workout starts.")
+        .buttonStyle(PressStyle())
+        .accessibilityHint("Starts now. Add exercises as you go.")
     }
 
     // MARK: Up next dock
