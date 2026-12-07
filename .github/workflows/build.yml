@@ -95,7 +95,6 @@ jobs:
     env:
       # The oldest iOS on the runner image boots in about half the time of the newest.
       SIM_OS: "26.2"
-      SHOT_DEBUG: 1
     steps:
       - uses: actions/checkout@v4
 
@@ -135,29 +134,3 @@ jobs:
           name: screenshots
           path: ci-screenshots
           if-no-files-found: warn
-
-  # TEMPORARY experiment: one job, serial, simulator restored from a cache.
-  exp-cache:
-    name: exp-cache-262
-    runs-on: macos-latest
-    timeout-minutes: 30
-    env:
-      SIM_OS: "26.2"
-      SIM_SET: /Users/runner/ci-simset
-      SHOT_DEBUG: 1
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-      - uses: actions/cache/restore@v4
-        with:
-          path: /Users/runner/ci-simset
-          key: simset-exp2-262
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build -project Tally.xcodeproj -scheme Tally -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | scripts/ci-build-filter.sh
-      - name: Take screenshots
-        run: scripts/ci-screenshots.sh shoot build/Build/Products/Debug-iphonesimulator ci-screenshots $SHOTS

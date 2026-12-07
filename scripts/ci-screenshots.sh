@@ -6,9 +6,10 @@
 #       List every screenshot name.
 #   scripts/ci-screenshots.sh boot [name...]
 #       Check the names, then start booting the simulator and return at once,
-#       so the boot overlaps the compile.
+#       so the boot can overlap something else (in CI: the Compile job).
 #   scripts/ci-screenshots.sh shoot <products-dir> <output-dir> [name...]
-#       Wait for the simulator, install the app and save <name>.png for each name.
+#       Wait for the simulator (booting it if "boot" was not run), install the
+#       app and save <name>.png for each name.
 #
 # No names, or "all", means the full set. Any screen also takes a -light or
 # -dark suffix (number-pad-dark, settings-dark, ...).
@@ -17,9 +18,6 @@
 #   SIM_OS      iOS version of the simulator, e.g. 26.2 (default, and the
 #               fallback when that version is not installed: newest)
 #   SIM_DEVICE  exact device name, e.g. "iPhone 17" (default: newest plain or Pro iPhone)
-#   SIM_SET     directory of a private simulator device set (created if missing),
-#               so a booted device can be cached between runs
-#   SHOT_DEBUG  1 prints every readiness poll
 set -euo pipefail
 
 ALL_SHOTS="start-light live-light rest-light history-light progress-light
@@ -31,9 +29,8 @@ mkdir -p "$state"
 
 now() { perl -MTime::HiRes=time -e 'printf "%.1f", time'; }
 since() { perl -e 'printf "%.1f", $ARGV[1] - $ARGV[0]' "$1" "$(now)"; }
-sim() {
-  if [ -n "${SIM_SET:-}" ]; then xcrun simctl --set "$SIM_SET" "$@"; else xcrun simctl "$@"; fi
-}
+over() { perl -e 'exit(!($ARGV[1] - $ARGV[0] >= $ARGV[2]))' "$1" "$(now)" "$2"; }
+sim() { xcrun simctl "$@"; }
 
 # Launch arguments for one screenshot name; fails on an unknown name.
 shot_args() {
@@ -102,26 +99,10 @@ print(best[1], best[2], best[3], best[4].replace(" ", "_"))
 '
 }
 
-# Chooses the device (creating it in SIM_SET if needed) and records its UDID.
+# Chooses the device and records its UDID.
 choose_device() {
   local udid type runtime name
   read -r udid type runtime name < <(pick_device)
-  if [ -n "${SIM_SET:-}" ]; then
-    mkdir -p "$SIM_SET"
-    udid="$(sim list devices -j | python3 -c '
-import json, sys
-for devs in json.load(sys.stdin)["devices"].values():
-    for x in devs:
-        if x["name"] == "ci-phone" and x.get("isAvailable", True):
-            print(x["udid"]); sys.exit()
-')"
-    if [ -n "$udid" ]; then
-      echo "Reusing ci-phone from $SIM_SET"
-    else
-      udid="$(sim create ci-phone "$type" "$runtime")"
-      echo "Created ci-phone in $SIM_SET"
-    fi
-  fi
   echo "Using ${name//_/ } on ${runtime##*.} ($udid)"
   echo "$udid" > "$state/udid"
 }
@@ -159,7 +140,7 @@ MIN_BYTES=300000
 SETTLE_MAX=4
 BLANK_MAX=90
 settle() {
-  local dest="$1" start same=0 frames=0 size
+  local dest="$1" start frames=0 size
   start="$(now)"
   rm -f "$state/prev.png"
   while :; do
@@ -178,14 +159,11 @@ settle() {
       echo "::error::$(basename "$dest"): the app showed nothing within ${BLANK_MAX}s"
       failed=1; break
     fi
-    [ "${SHOT_DEBUG:-0}" = 1 ] && echo "    poll +$(since "$start")s size=$size"
     mv "$state/cur.png" "$state/prev.png"
     sleep 0.2
   done
   mv "$state/cur.png" "$dest"
 }
-over() { perl -e 'exit(!($ARGV[1] - $ARGV[0] >= $ARGV[2]))' "$1" "$(now)" "$2"; }
-
 shot() {
   local name="$1" t launched
   t="$(now)"
@@ -233,10 +211,6 @@ case "$mode" in
     done
     echo "[time] waited $(since "$t")s more for the simulator"
     boot_summary
-    if [ "${SHOT_DEBUG:-0}" = 1 ]; then
-      uptime
-      top -l 2 -n 12 -o cpu -stats pid,command,cpu,time | tail -14 || true
-    fi
 
     t="$(now)"
     sim status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 || true
@@ -249,13 +223,12 @@ case "$mode" in
     for name in $shots; do shot "$name"; done
     echo "[time] screenshots step total $(since "$t0")s"
 
-    sim shutdown "$udid" || true
     ls -la "$out"
     exit "$failed"
     ;;
 
   *)
-    sed -n '2,22p' "$0"
+    sed -n '2,20p' "$0"
     exit 2
     ;;
 esac
