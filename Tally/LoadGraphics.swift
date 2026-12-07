@@ -301,6 +301,7 @@ enum DumbbellLoad {
     static let kgPlates: [PlateSpec] = [
         PlateSpec(weight: 5, width: 9, height: 70, finish: .white),
         PlateSpec(weight: 2.5, width: 7, height: 56, finish: .steel),
+        PlateSpec(weight: 2, width: 6.5, height: 50, finish: .steel),
         PlateSpec(weight: 1.25, width: 6, height: 44, finish: .steel),
         PlateSpec(weight: 0.5, width: 4, height: 34, finish: .steel),
     ]
@@ -473,12 +474,13 @@ struct StackDrawing: View {
                     Path { p in
                         p.move(to: CGPoint(x: 75, y: headY + 1))
                         p.addLine(to: CGPoint(x: 75, y: 11))
-                        p.move(to: CGPoint(x: 67, y: 13))
-                        p.addLine(to: CGPoint(x: 4, y: 58))
+                        p.move(to: CGPoint(x: 75, y: 1.5))
+                        p.addLine(to: CGPoint(x: 10, y: 1.5))
                     }
                     .stroke(Color.tallyMuted, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                     Circle().fill(LoadPalette.steel).frame(width: 20, height: 20).offset(x: 65, y: 1)
                     Circle().fill(LoadPalette.c(0x3A3633)).frame(width: 6, height: 6).offset(x: 72, y: 8)
+                    SteelPart(width: 6, height: 6, radius: 3).offset(x: 5, y: -1.5)
                 }
                 // Selector rod down to the pin plate.
                 if pin > 0 {
