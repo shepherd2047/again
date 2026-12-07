@@ -292,7 +292,7 @@ extension Store {
         if let a = value("-appearance").flatMap(Appearance.init(rawValue:)) { settings.appearance = a }
         if let n = value("-name") { settings.name = n }
         if let g = value("-goal").flatMap(Int.init), (1...7).contains(g) { settings.weeklyGoal = g }
-        let wantsLive = ["-demoLogged", "-demoRest", "-demoPad"].contains { args.contains($0) }
+        let wantsLive = ["-demoLogged", "-demoRest", "-demoPad", "-demoAllDone", "-demoEndSheet", "-demoEditSet"].contains { args.contains($0) }
         if wantsLive, active == nil {
             var w = Workout(name: "Leg day", start: .now.addingTimeInterval(-14 * 60))
             w.exercises = ["Squat", "Romanian deadlift", "Calf raise"].map {

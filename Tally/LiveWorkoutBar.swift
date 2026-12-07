@@ -89,7 +89,10 @@ struct LiveWorkoutBar: View {
 
     /// What you go back to: "Squat · set 3 of 4", or, once the exercise is done, the one the
     /// workout screen calls up next. After rest runs out it reads "Next: Squat, set 3 of 4".
+    /// Once every set is logged: "All sets logged · tap to finish".
     private func detail(_ w: Workout, restOver: Bool) -> String? {
+        // Every planned set is logged: the workout screen's primary is Finish workout.
+        if w.allSetsLogged { return "All sets logged · tap to finish" }
         guard let ex = store.currentExercise(in: w) else { return nil }
         if let i = ex.sets.firstIndex(where: { !$0.done }) {
             let set = "set \(i + 1) of \(ex.sets.count)"

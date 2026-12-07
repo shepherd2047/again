@@ -254,6 +254,7 @@ final class Store {
                 if s.seconds == nil { s.seconds = sug.seconds }
                 if s.distanceM == nil { s.distanceM = sug.distanceM }
                 s.done = true
+                s.loggedAt = .now
                 nowDone = true
             }
         }

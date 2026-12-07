@@ -10,6 +10,8 @@ struct SetEntry: Codable, Identifiable, Equatable {
     var distanceM: Double?
     var rpe: Double?
     var done: Bool = false
+    /// When the set was logged in the live workout (shown while editing it). Nil for older data.
+    var loggedAt: Date?
 }
 
 struct ExerciseEntry: Codable, Identifiable, Equatable {
