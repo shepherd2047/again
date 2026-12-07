@@ -190,7 +190,9 @@ struct WorkoutEditSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Workout
-    @State private var text: [UUID: [FieldKind: String]] = [:]
+    @State private var text: WorkoutEdit.Texts = [:]
+    /// The text each field opened with: only fields that differ from it are saved.
+    @State private var original: WorkoutEdit.Texts = [:]
 
     init(workout: Workout) {
         _draft = State(initialValue: workout)
@@ -277,16 +279,8 @@ struct WorkoutEditSheet: View {
         .dialBackground()
         .presentationBackground { DialBackground() }
         .onAppear {
-            for e in draft.exercises {
-                for s in e.sets {
-                    text[s.id] = [
-                        .weight: s.weightKg.map { Fmt.number(unit.fromKg($0)) } ?? "",
-                        .reps: s.reps.map(String.init) ?? "",
-                        .seconds: s.seconds.map { Fmt.clock(Double($0)) } ?? "",
-                        .distance: s.distanceM.map { Fmt.number(unit.fromMetres($0)) } ?? "",
-                    ]
-                }
-            }
+            original = WorkoutEdit.texts(for: draft, unit: unit)
+            text = original
         }
     }
 
@@ -340,38 +334,8 @@ struct WorkoutEditSheet: View {
             .frame(maxWidth: .infinity)
     }
 
-    /// "1:30" or "90" -> 90 seconds.
-    private func parseSeconds(_ t: String) -> Int? {
-        let parts = t.split(separator: ":").map { Int($0.trimmingCharacters(in: .whitespaces)) }
-        if parts.count == 2, let m = parts[0], let s = parts[1] { return m * 60 + s }
-        if parts.count == 1, let s = parts[0] { return s }
-        return nil
-    }
-
     private func save(_ unit: WeightUnit) {
-        var w = draft
-        w.name = w.name.trimmingCharacters(in: .whitespaces)
-        for i in w.exercises.indices {
-            let type = store.logType(w.exercises[i].name)
-            for j in w.exercises[i].sets.indices {
-                let id = w.exercises[i].sets[j].id
-                guard let t = text[id] else { continue }
-                func num(_ k: FieldKind) -> Double? { t[k].flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) } }
-                if type.fields.contains(.weight) { w.exercises[i].sets[j].weightKg = num(.weight).map(unit.toKg) }
-                if type.fields.contains(.reps) { w.exercises[i].sets[j].reps = t[.reps].flatMap { Int($0) } }
-                if type.fields.contains(.seconds) { w.exercises[i].sets[j].seconds = t[.seconds].flatMap(parseSeconds) }
-                if type.fields.contains(.distance) { w.exercises[i].sets[j].distanceM = num(.distance).map(unit.toMetres) }
-            }
-            // A set with nothing in its last field (reps or time) is dropped.
-            w.exercises[i].sets.removeAll { s in
-                switch type.fields.last! {
-                case .reps: (s.reps ?? 0) == 0
-                case .seconds: (s.seconds ?? 0) == 0
-                default: false
-                }
-            }
-        }
-        w.exercises.removeAll { $0.sets.isEmpty }
+        let w = WorkoutEdit.apply(draft, edited: text, original: original, unit: unit) { store.logType($0) }
         store.updateFinished(w)
         dismiss()
     }
