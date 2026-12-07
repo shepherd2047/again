@@ -17,11 +17,12 @@ enum AppTab: String { case workout, dashboard, history, progress }
 
 @Observable @MainActor
 final class Store {
-    var finished: [Workout] = [] { didSet { statsCache = nil; setNeedsSave() } }
+    var finished: [Workout] = [] { didSet { statsCache = nil; recordCache = nil; finishedVersion &+= 1; setNeedsSave() } }
     var active: Workout? { didSet { setNeedsSave() } }
     var settings = Settings() { didSet { setNeedsSave() } }
     var templates: [Template] = [] { didSet { setNeedsSave() } }
-    var customExercises: [ExerciseInfo] = [] { didSet { setNeedsSave() } }
+    // Log types come from custom exercises, so the derived history does too.
+    var customExercises: [ExerciseInfo] = [] { didSet { statsCache = nil; recordCache = nil; customVersion &+= 1; setNeedsSave() } }
     /// Set when the save file could not be read or written; shown once as an alert.
     var storageProblem: String?
     /// The workout just finished, shown in the summary sheet.
@@ -50,6 +51,13 @@ final class Store {
     private static let writer = DispatchQueue(label: "tally.store.writer", qos: .utility)
     private static let log = Logger(subsystem: "app.tally", category: "store")
     @ObservationIgnored var statsCache: HistoryStats?
+    /// Bumped with every change to `finished`, so caches keyed by `historyVersion` notice an edit as well as an add.
+    @ObservationIgnored private var finishedVersion = 0
+    @ObservationIgnored private var customVersion = 0
+    @ObservationIgnored var recordCache: RecordIndex?
+    /// Changes whenever anything derived from history may change (a finished workout added, edited
+    /// or removed, or a custom exercise changed). Key caches by this, never by `finished.count`.
+    var historyVersion: Int { finishedVersion &* 31 &+ customVersion }
 
     /// The whole save file (`tally.json`). Internal so tests can read and write it.
     struct Snapshot: Codable {

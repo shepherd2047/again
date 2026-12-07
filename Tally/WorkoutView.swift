@@ -459,7 +459,7 @@ struct WorkoutView: View {
         let h = history.entry(ex.name, store: store)
         // The PR tag hides while a set is being fixed (vermilion stays off while editing).
         let prs: Set<UUID> = editing == nil && ex.sets.contains(where: \.done)
-            ? LiveHistoryCache.records(ex, best: h.best, type: type).ids : []
+            ? LiveHistoryCache.records(ex, prior: h.prior, type: type).ids : []
         let exID = ex.id
         ExerciseHeaderRow(m: ExerciseHeaderModel(name: ex.name, note: ex.note, done: ex.sets.filter(\.done).count,
                                                  total: ex.sets.count, current: current, next: next && !current,
@@ -817,7 +817,7 @@ struct WorkoutView: View {
            let ex = w.exercises.first(where: { e in e.sets.contains { $0.id == anchor } }),
            let set = ex.sets.first(where: { $0.id == anchor }) {
             let type = store.logType(ex.name)
-            let rec = LiveHistoryCache.records(ex, best: history.entry(ex.name, store: store).best, type: type)
+            let rec = LiveHistoryCache.records(ex, prior: history.entry(ex.name, store: store).prior, type: type)
             if rec.ids.contains(anchor), let old = rec.beaten[anchor] {
                 newBest = true
                 label = "New best · \(liftText(set, type, unit))"
@@ -833,7 +833,7 @@ struct WorkoutView: View {
         let unit = store.settings.unit
         let volume = w.exercises.reduce(0.0) { $0 + Lift.volume($1.sets, store.logType($1.name)) }
         let recordCount = w.exercises.reduce(0) { n, e in
-            n + LiveHistoryCache.records(e, best: history.entry(e.name, store: store).best, type: store.logType(e.name)).ids.count
+            n + LiveHistoryCache.records(e, prior: history.entry(e.name, store: store).prior, type: store.logType(e.name)).ids.count
         }
         return TimelineView(.periodic(from: w.start, by: 30)) { ctx in
             let base = [Fmt.duration(ctx.date.timeIntervalSince(w.start)),
