@@ -60,6 +60,11 @@ shot "number-pad"      -tab workout  -appearance light -demoPad
 shot "add-exercise"    -tab workout  -appearance light -demoLogged -exercises
 shot "workout-detail"  -tab history  -appearance light -detail
 shot "settings"        -tab workout  -appearance light -settings
+shot "live-dumbbell-dark"  -tab workout -appearance dark  -demoLogged -demoExercise "Incline dumbbell press"
+shot "live-dumbbell-light" -tab workout -appearance light -demoLogged -demoExercise "Incline dumbbell press"
+shot "live-machine-dark"   -tab workout -appearance dark  -demoLogged -demoExercise "Leg press"
+shot "live-cable-light"    -tab workout -appearance light -demoLogged -demoExercise "Lat pulldown"
+shot "live-cable-dark"     -tab workout -appearance dark  -demoLogged -demoExercise "Lat pulldown"
 
 xcrun simctl shutdown "$udid" || true
 ls -la "$out"
