@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreText
 
 // "Dial Warm" style (see design/dial-style.md, section W1): the screen is an instrument. Values sit in recessed
 // wells, things you press are raised, one accent colour for live things only.
@@ -76,18 +77,60 @@ enum Dial {
 
 // MARK: Fonts
 
-extension Font {
-    private static let hasDisplay = UIFont.familyNames.contains("Funnel Display")
-    private static let hasText = UIFont.familyNames.contains("Funnel Sans")
+/// Funnel Display and Funnel Sans (SIL OFL 1.1, from github.com/google/fonts; licences in Tally/Fonts).
+/// Both are variable fonts with one `wght` axis (300 to 800, default Light), registered for the
+/// process on first use. The weight is set on the axis directly, because `.weight()` on a custom
+/// font does not reliably move a variable font off its default instance.
+enum Funnel {
+    /// PostScript names of the registered fonts, or nil when the file is missing (falls back to SF Pro).
+    static let display: String? = register("FunnelDisplay-Variable")
+    static let text: String? = register("FunnelSans-Variable")
 
+    private static func register(_ file: String) -> String? {
+        guard let url = Bundle.main.url(forResource: file, withExtension: "ttf")
+                ?? Bundle.main.url(forResource: file, withExtension: "ttf", subdirectory: "Fonts"),
+              let provider = CGDataProvider(url: url as CFURL),
+              let cgFont = CGFont(provider),
+              let cfName = cgFont.postScriptName else { return nil }
+        let name = cfName as String
+        // Fails harmlessly if the font is already registered.
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        return UIFont(name: name, size: 12) == nil ? nil : name
+    }
+
+    private static func axisValue(_ w: Font.Weight) -> CGFloat {
+        switch w {
+        case .ultraLight, .thin, .light: 300
+        case .medium: 500
+        case .semibold: 600
+        case .bold: 700
+        case .heavy, .black: 800
+        default: 400
+        }
+    }
+
+    static func font(_ postScriptName: String, size: CGFloat, weight: Font.Weight) -> Font {
+        let wghtAxis = 0x7767_6874  // 'wght'
+        let attributes: [CFString: Any] = [
+            kCTFontNameAttribute: postScriptName,
+            kCTFontVariationAttribute: [NSNumber(value: wghtAxis): NSNumber(value: Double(axisValue(weight)))],
+        ]
+        let descriptor = CTFontDescriptorCreateWithAttributes(attributes as CFDictionary)
+        return Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))
+    }
+}
+
+extension Font {
     /// Titles, big numerals, CTA labels. Funnel Display if bundled, else SF Pro.
     static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        hasDisplay ? .custom("Funnel Display", size: size).weight(weight) : .system(size: size, weight: weight)
+        if let name = Funnel.display { return Funnel.font(name, size: size, weight: weight) }
+        return .system(size: size, weight: weight)
     }
 
     /// Everything else. Funnel Sans if bundled, else SF Pro.
     static func text(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
-        hasText ? .custom("Funnel Sans", size: size).weight(weight) : .system(size: size, weight: weight)
+        if let name = Funnel.text { return Funnel.font(name, size: size, weight: weight) }
+        return .system(size: size, weight: weight)
     }
 
     /// Tabular figures for numbers.
