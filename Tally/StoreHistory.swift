@@ -302,6 +302,7 @@ extension Store {
             active = w
             tab = .workout
         }
+        demoSummary(args)
     }
     #endif
 }
