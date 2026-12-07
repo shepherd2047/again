@@ -30,6 +30,14 @@ struct RootView: View {
                 tab(.progress) { ProgressTab() }
             }
             .frame(maxHeight: .infinity)
+            // A live workout keeps running on every other tab; this bar shows it and leads back.
+            if showsWorkoutBar {
+                LiveWorkoutBar()
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
             if store.pad.focus == nil {
                 TallyTabBar(selection: $store.tab, liveWorkout: store.active != nil)
                     .transition(.move(edge: .bottom))
@@ -37,9 +45,19 @@ struct RootView: View {
         }
         .dialBackground()
         .animation(.snappy(duration: 0.25), value: store.pad.focus != nil)
+        .animation(.snappy(duration: 0.25), value: showsWorkoutBar)
+        .onChange(of: store.tab) { _, tab in
+            // Back on the workout, the rest panel speaks for itself.
+            if tab == .workout { store.rest.acknowledgeFinish() }
+        }
         .sheet(item: $store.summary) { SummarySheet(workout: $0) }
         .onAppear { applyAppearance() }
         .onChange(of: store.settings.appearance) { applyAppearance() }
+    }
+
+    /// Any tab but Workout, while a workout is live (and the number pad is closed).
+    private var showsWorkoutBar: Bool {
+        store.active != nil && store.tab != .workout && store.pad.focus == nil
     }
 
     /// Every tab stays alive so each keeps its scroll position and pushed screens.
