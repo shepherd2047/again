@@ -462,7 +462,8 @@ struct WorkoutView: View {
     /// The hero numeral with its unit on the baseline. Tap to type.
     /// With `splitFraction`, the fractional part (".5") is drawn small above the unit, in a
     /// column whose width is always reserved, so the integer keeps one size while the value
-    /// alternates between whole and half numbers (e.g. dragging the weight ruler).
+    /// alternates between whole and half numbers (e.g. dragging the weight ruler). The integer
+    /// is right-aligned in a box at least three digits wide, so crossing 100 doesn't move anything.
     private func numeral(_ ref: FieldRef, value: String, unit: String, size: CGFloat = 112,
                          inset: CGFloat = 24, expand: Bool = true, splitFraction: Bool = false) -> some View {
         let isActive = store.pad.focus == ref
@@ -472,10 +473,14 @@ struct WorkoutView: View {
         let dot = splitFraction ? shown.firstIndex(of: ".") : nil
         let whole = dot.map { String(shown[..<$0]) } ?? shown
         let fraction = dot.map { String(shown[$0...]) } ?? ""
+        let digits = splitFraction && whole.isEmpty ? "0" : whole
+        let pad = splitFraction ? String(repeating: "0", count: max(0, 3 - digits.count)) : ""
         let fracSize = (size * 0.3).rounded()
         return Button { store.focusField(ref) } label: {
             HStack(alignment: splitFraction ? .lastTextBaseline : .firstTextBaseline, spacing: splitFraction ? 4 : 8) {
-                Text(splitFraction && whole.isEmpty ? "0" : whole)
+                // Pad to three digits with invisible zeros: one string, so 97 and 100 get the same
+                // width and the same minimumScaleFactor shrink, and nothing moves crossing 100.
+                Text("\(Text(pad).foregroundStyle(.clear))\(digits)")
                     .font(.display(size, .bold).monospacedDigit())
                     .tracking(-size * 0.05)
                     .foregroundStyle(fill)
