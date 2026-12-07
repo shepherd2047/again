@@ -258,7 +258,7 @@ struct MonthCalendar: View {
         let circle = ZStack {
             if trained != nil {
                 Color.clear.frame(width: 36, height: 36).knob(Circle())
-                n.foregroundStyle(Color.tallyInk)
+                n.foregroundStyle(Color.tallyOnKnob)
             } else {
                 n.foregroundStyle(day > .now ? Color.tallyMuted.opacity(0.45) : Color.tallyMuted)
             }

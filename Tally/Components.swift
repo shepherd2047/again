@@ -7,7 +7,7 @@ struct ScreenTitle: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.display(40))
+            .font(.display(40, .bold))
             .tracking(-1.2)
             .foregroundStyle(Color.tallyInk)
             .lineLimit(2)
@@ -72,7 +72,7 @@ struct BigButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.display(19))
+                .font(.display(20, .bold))
                 .foregroundStyle(fill == .accent ? Dial.ctaLabel : Color.tallyInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -151,7 +151,7 @@ struct CapsuleSegments<T: Hashable>: View {
                         .font(.text(14, on ? .semibold : .medium).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(on ? Color.tallyInk : Color.tallyMuted)
+                        .foregroundStyle(on ? Color.tallyOnKnob : Color.tallyMuted)
                         .frame(maxWidth: .infinity)
                         .frame(height: height)
                         .background { if on { Color.clear.knob(Capsule()) } }
