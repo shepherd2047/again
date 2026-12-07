@@ -159,7 +159,7 @@ struct TemplateEditor: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color.tallyInk)
+                .foregroundStyle(Color.tallyOnKnob)
                 .frame(width: 34, height: 34)
                 .knob(Circle())
                 .contentShape(Circle())

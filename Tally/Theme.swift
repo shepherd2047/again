@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// "Dial" style (see dial-style.md): the screen is an instrument. Values sit in recessed
+// "Dial Warm" style (see design/dial-style.md, section W1): the screen is an instrument. Values sit in recessed
 // wells, things you press are raised, one accent colour for live things only.
 // All colours, fonts and surfaces live here so the style can change in one place.
 
@@ -23,46 +23,48 @@ extension Color {
     }
 
     /// Flat base colour (the bottom of the background gradient); used behind pinned bars.
-    static let tallyBackground = dynamic(0xECEAE4, 0x0B0C0E)
-    static let tallyInk = dynamic(0x141517, 0xF4F3EF)
+    static let tallyBackground = dynamic(0xEEE8DD, 0x0E0D0C)
+    static let tallyInk = dynamic(0x1A1715, 0xF7F3EC)
     /// Text on an ink fill.
-    static let tallyOnInk = dynamic(0xF6F5F1, 0x12140A)
+    static let tallyOnInk = dynamic(0xFBF7F0, 0x151312)
+    /// Text on a knob: the knob is cream in dark mode, so its text is dark in both modes.
+    static let tallyOnKnob = dynamic(0x1A1715, 0x151312)
     /// Secondary text ("sub").
-    static let tallyMuted = dynamic(0x63656B, 0x9A9CA3)
+    static let tallyMuted = dynamic(0x6B655E, 0xA59F96)
     /// Row separators: ink at 8 %.
-    static let tallyHairline = dynamic(UIColor(hex: 0x141517, alpha: 0.08), UIColor(hex: 0xF4F3EF, alpha: 0.08))
+    static let tallyHairline = dynamic(UIColor(hex: 0x1A1715, alpha: 0.08), UIColor(hex: 0xF7F3EC, alpha: 0.08))
     /// Minor and major ruler ticks.
-    static let tallyTickMinor = dynamic(UIColor(hex: 0x141517, alpha: 0.30), UIColor(hex: 0xF4F3EF, alpha: 0.30))
-    static let tallyTickMajor = dynamic(UIColor(hex: 0x141517, alpha: 0.70), UIColor(hex: 0xF4F3EF, alpha: 0.70))
+    static let tallyTickMinor = dynamic(UIColor(hex: 0x1A1715, alpha: 0.30), UIColor(hex: 0xF7F3EC, alpha: 0.30))
+    static let tallyTickMajor = dynamic(UIColor(hex: 0x1A1715, alpha: 0.72), UIColor(hex: 0xF7F3EC, alpha: 0.72))
     /// Raised surface (top of its gradient).
-    static let tallyCard = dynamic(0xFFFFFF, 0x24272C)
+    static let tallyCard = dynamic(0xFFFFFF, 0x2B2825)
     /// Recessed surface (flat stand-in for the well gradient).
-    static let tallyField = dynamic(0xE3E0D9, 0x0B0C0E)
-    static let tallyPad = dynamic(0xE3E0D9, 0x0B0C0E)
-    static let tallyKey = dynamic(0xFFFFFF, 0x24272C)
-    /// Lime in dark, orange-red in light. Live things only.
-    static let tallyAccent = dynamic(0xE0470B, 0xD6F34A)
-    /// Text on the accent (dark-mode CTA label).
-    static let tallyOnAccent = dynamic(0xF6F5F1, 0x12140A)
+    static let tallyField = dynamic(0xE4DCD0, 0x0E0D0C)
+    static let tallyPad = dynamic(0xE4DCD0, 0x0E0D0C)
+    static let tallyKey = dynamic(0xFFFFFF, 0x2B2825)
+    /// Flat vermilion. Live things only; never the primary button.
+    static let tallyAccent = dynamic(0xE63B1C, 0xFF4B2B)
+    /// Text on the accent.
+    static let tallyOnAccent = dynamic(0xFFFFFF, 0x151312)
     /// Checkmarks use the secondary colour; no green.
     static let tallyTick = tallyMuted
 }
 
 enum Dial {
-    static let wellTop = Color.dynamic(0xDDDAD3, 0x060607)
-    static let wellBottom = Color.dynamic(0xE9E7E1, 0x101114)
-    static let raisedTop = Color.dynamic(0xFFFFFF, 0x24272C)
-    static let raisedBottom = Color.dynamic(0xF8F7F4, 0x191B1F)
-    static let knobTop = Color.dynamic(0xFFFFFF, 0x3B3F46)
-    static let knobBottom = Color.dynamic(0xF3F2EE, 0x23262B)
-    static let ctaTop = Color.dynamic(0x34373C, 0xE6FA78)
-    static let ctaBottom = Color.dynamic(0x111214, 0xCBE83C)
-    static let ctaLabel = Color.dynamic(0xF6F5F1, 0x12140A)
-    static let heroTop = Color.dynamic(0x3A3C41, 0xFFFFFF)
-    static let heroBottom = Color.dynamic(0x0E0F11, 0xA9AAA6)
-    static let bgTop = Color.dynamic(0xFFFFFF, 0x22252B)
-    static let bgMid = Color.dynamic(0xF4F2ED, 0x111215)
-    static let bgBottom = Color.dynamic(0xECEAE4, 0x0B0C0E)
+    static let wellTop = Color.dynamic(0xDED6C9, 0x080707)
+    static let wellBottom = Color.dynamic(0xEAE3D8, 0x141211)
+    static let raisedTop = Color.dynamic(0xFFFFFF, 0x2B2825)
+    static let raisedBottom = Color.dynamic(0xF8F7F4, 0x1D1B19)
+    static let knobTop = Color.dynamic(0xFFFFFF, 0xFFFCF6)
+    static let knobBottom = Color.dynamic(0xF3F2EE, 0xDED6CA)
+    static let ctaTop = Color.dynamic(0x3A3531, 0xFFFDF8)
+    static let ctaBottom = Color.dynamic(0x151210, 0xE4DCCF)
+    static let ctaLabel = Color.dynamic(0xFBF7F0, 0x151312)
+    static let heroTop = Color.dynamic(0x3D3833, 0xFFFFFF)
+    static let heroBottom = Color.dynamic(0x14110F, 0xCFC7BB)
+    static let bgTop = Color.dynamic(0xFFFFFF, 0x2B2723)
+    static let bgMid = Color.dynamic(0xF6F1E8, 0x151312)
+    static let bgBottom = Color.dynamic(0xEEE8DD, 0x0E0D0C)
     static let highlight = Color.dynamic(UIColor(white: 1, alpha: 1), UIColor(white: 1, alpha: 0.09))
     static let shadow = Color.dynamic(UIColor(hex: 0x3A2A10, alpha: 0.08), UIColor(white: 0, alpha: 0.5))
     static let wellEdge = Color.dynamic(UIColor(white: 1, alpha: 0.9), UIColor(white: 1, alpha: 0.07))
@@ -155,7 +157,7 @@ extension View {
     func card() -> some View { raised(RoundedRectangle(cornerRadius: 24, style: .continuous)) }
 }
 
-/// The primary call to action fill: lime in dark (with glow), ink in light.
+/// The primary call to action fill: cream in dark, ink in light. Neutral shadow, no glow.
 struct CTAFill: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
@@ -163,8 +165,7 @@ struct CTAFill: View {
             .fill(LinearGradient(colors: [Dial.ctaTop, Dial.ctaBottom], startPoint: .top, endPoint: .bottom))
             .overlay(Capsule().strokeBorder(Color.white.opacity(scheme == .dark ? 0.6 : 0.22), lineWidth: 1)
                 .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center)))
-            .shadow(color: scheme == .dark ? Color.tallyAccent.opacity(0.2) : Dial.shadow,
-                    radius: scheme == .dark ? 16 : 8, y: scheme == .dark ? 12 : 6)
+            .shadow(color: Dial.shadow, radius: 8, y: 6)
     }
 }
 

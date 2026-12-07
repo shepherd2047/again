@@ -315,7 +315,7 @@ struct WorkoutView: View {
         return Button { store.focusField(ref) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(shown)
-                    .font(.display(size).monospacedDigit())
+                    .font(.display(size, .bold).monospacedDigit())
                     .tracking(-size * 0.04)
                     .foregroundStyle(isActive && store.pad.text.isEmpty ? AnyShapeStyle(Color.tallyMuted) : AnyShapeStyle(Dial.heroFill))
                     .lineLimit(1)
@@ -665,8 +665,8 @@ struct RepsPicker: View {
                     ForEach(1...60, id: \.self) { n in
                         let d = abs(n - sel)
                         Text("\(n)")
-                            .font(.display(d == 0 ? 26 : 19, d == 0 ? .semibold : .medium).monospacedDigit())
-                            .foregroundStyle(Color.tallyInk.opacity(d == 0 ? 1 : Self.fade[min(d - 1, 3)]))
+                            .font(.display(d == 0 ? 27 : 19, d == 0 ? .bold : .medium).monospacedDigit())
+                            .foregroundStyle(d == 0 ? Color.tallyOnKnob : Color.tallyInk.opacity(Self.fade[min(d - 1, 3)]))
                             .frame(width: 36, height: 64)
                             .contentShape(Rectangle())
                             .onTapGesture { withAnimation(.snappy) { pos = n } }
@@ -722,7 +722,7 @@ struct RestPanel: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(Fmt.clock(remaining))
-                            .font(.display(128).monospacedDigit())
+                            .font(.display(128, .bold).monospacedDigit())
                             .tracking(-5)
                             .foregroundStyle(Dial.heroFill)
                             .lineLimit(1)

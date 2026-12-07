@@ -603,7 +603,7 @@ private struct WellSwitch<T: Hashable>: View {
                 } label: {
                     Text(title)
                         .font(.text(fontSize, on ? .semibold : .medium))
-                        .foregroundStyle(on ? Color.tallyInk : Color.tallyMuted)
+                        .foregroundStyle(on ? Color.tallyOnKnob : Color.tallyMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .padding(.horizontal, horizontalPadding)

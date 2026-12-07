@@ -39,7 +39,7 @@ struct NumberPad: View {
                                 .minimumScaleFactor(0.7)
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity, minHeight: 36)
-                                .foregroundStyle(selected ? Color.tallyInk : Color.tallyMuted)
+                                .foregroundStyle(selected ? Color.tallyOnKnob : Color.tallyMuted)
                                 .background { if selected { Color.clear.knob(Capsule()) } }
                                 .contentShape(Capsule())
                         }
@@ -132,7 +132,7 @@ struct NumberPad: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(large || highlighted ? Color.tallyInk : Color.tallyMuted)
+            .foregroundStyle(highlighted ? Color.tallyOnKnob : large ? Color.tallyInk : Color.tallyMuted)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
                 if highlighted { Color.clear.knob(shape) } else { Color.clear.raised(shape) }
