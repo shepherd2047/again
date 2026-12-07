@@ -151,7 +151,7 @@ settle() {
       if [ -f "$state/prev.png" ] && cmp -s "$state/cur.png" "$state/prev.png"; then
         settled="still after $(since "$start")s, $frames frames"; break
       fi
-      if over "$start" "$SETTLE_MAX"; then
+      if [ -f "$state/prev.png" ] && over "$start" "$SETTLE_MAX"; then
         settled="still moving after $(since "$start")s, kept frame $frames"; break
       fi
     elif over "$start" "$BLANK_MAX"; then
