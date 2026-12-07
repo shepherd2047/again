@@ -29,6 +29,9 @@ struct DashboardTab: View {
                         .padding(.top, 30)
                 }
             }
+            // Full width even when only the short empty state is showing, so the title
+            // keeps its 24 pt margin instead of drifting to the centre.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 28)
         }
         .scrollIndicators(.hidden)
@@ -286,7 +289,9 @@ extension Store {
                 if n > 0 { tally[info(e.name)?.bodyPart ?? .other, default: 0] += n }
             }
         }
-        return tally.map { ($0.key, $0.value) }.sorted { $0.sets > $1.sets }
+        // Ties break by name so equal rows don't swap places between launches.
+        return tally.map { ($0.key, $0.value) }
+            .sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.part.rawValue < $1.part.rawValue }
     }
 
     /// The newest record-setting sets, newest first.
