@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 /// Progress tab: pick an exercise, see its best numbers, a trend chart and recent sessions,
-/// then workouts per week.
+/// under an overview of recent training (see `ProgressOverview`).
 struct ProgressTab: View {
     @Environment(Store.self) private var store
     @State private var chosen: String?
@@ -13,6 +13,7 @@ struct ProgressTab: View {
     var body: some View {
         let names = store.trainedExercises
         let name = chosen.flatMap { c in names.first { $0 == c } } ?? names.first
+        ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenTitle(text: "Progress")
@@ -20,11 +21,20 @@ struct ProgressTab: View {
                     .padding(.horizontal, 24)
 
                 if let name {
+                    ProgressOverview { picked in
+                        withAnimation(.snappy(duration: 0.3)) {
+                            chosen = picked
+                            scroll.scrollTo("byExercise", anchor: .top)
+                        }
+                    }
+                    .padding(.top, 18)
+                    SectionLabel(text: "By exercise")
+                        .padding(.horizontal, 24)
+                        .padding(.top, 36)
+                        .id("byExercise")
                     picker(names, selected: name)
-                        .padding(.top, 14)
+                        .padding(.top, 4)
                     exercise(name)
-                    weekly
-                        .padding(.top, 30)
                 } else {
                     emptyState.padding(.horizontal, 24)
                 }
@@ -32,6 +42,7 @@ struct ProgressTab: View {
             .padding(.bottom, 28)
         }
         .scrollIndicators(.hidden)
+        }
         .dialBackground()
         #if DEBUG
         .task {
@@ -223,46 +234,6 @@ struct ProgressTab: View {
                 }
             }
             return .init(id: s.workoutID, date: s.date, value: v)
-        }
-    }
-
-    // MARK: Workouts per week
-
-    private var weekly: some View {
-        let counts = store.weeklyCounts(12)
-        let top = max(counts.max() ?? 1, 1)
-        return VStack(alignment: .leading, spacing: 0) {
-            SectionLabel(text: "Workouts per week", trailing: "This week · \(counts.last ?? 0)")
-                .padding(.horizontal, 24)
-                .padding(.bottom, 10)
-            VStack(spacing: 8) {
-                HStack(alignment: .bottom, spacing: 6) {
-                    ForEach(Array(counts.enumerated()), id: \.offset) { i, c in
-                        let current = i == counts.count - 1
-                        Capsule()
-                            .fill(current && c > 0 ? Color.tallyAccent
-                                  : c == 0 ? Color.tallyTickMinor : Color.tallyInk)
-                            .shadow(color: current && c > 0 ? Color.tallyAccent.opacity(0.5) : .clear, radius: 6)
-                            .frame(width: 6, height: c == 0 ? 6 : max(10, CGFloat(c) / CGFloat(top) * 64))
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .frame(height: 64, alignment: .bottom)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Workouts per week, last 12 weeks: \(counts.map(String.init).joined(separator: ", "))")
-                HStack {
-                    Text("12 weeks ago")
-                    Spacer()
-                    Text("Now")
-                }
-                .font(.text(12))
-                .foregroundStyle(Color.tallyMuted)
-                .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-            .well(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .padding(.horizontal, 16)
         }
     }
 
