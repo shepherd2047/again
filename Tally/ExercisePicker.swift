@@ -12,7 +12,7 @@ struct ExercisePicker: View {
     let addAllToWorkout: Bool?
 
     @State private var selected: [String]
-    /// False for the first moment after the sheet is asked for; see `body`.
+    /// False until the sheet has finished sliding up; see `body`.
     @State private var showsContent = false
 
     init(preselected: [String] = [], addAllToWorkout: Bool? = nil, onAdd: @escaping ([String]) -> Void) {
@@ -22,11 +22,11 @@ struct ExercisePicker: View {
     }
 
     var body: some View {
-        // The sheet goes up empty (just its background) and the list is built 50 ms later, once the
-        // slide has started. Building the list first froze the app for about 150 ms on an iPhone 15
-        // Pro Max before anything moved; an empty sheet starts in about 60 ms, and the system's slide
-        // keeps running while the list is built. Waiting only one run-loop turn is not enough: the
-        // list is then still built before the first frame of the slide.
+        // The sheet slides up empty (just its background) and the list is built once the slide has
+        // finished. Building the list takes about 90 ms on an iPhone 15 Pro Max. Done before the
+        // slide, the app froze for 136-194 ms after the tap; done during the slide (50 ms in), the
+        // open still looked laggy on the phone. Done after the slide, it looked as smooth as an
+        // empty sheet. The system's slide takes about 0.4 s.
         ZStack {
             if showsContent {
                 NavigationStack {
@@ -41,7 +41,7 @@ struct ExercisePicker: View {
             }
         }
         .task {
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await Task.sleep(for: .milliseconds(450))
             showsContent = true
         }
         .animation(.spring(duration: 0.35, bounce: 0.2), value: selected.isEmpty)
