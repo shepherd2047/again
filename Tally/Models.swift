@@ -265,6 +265,17 @@ enum Lift {
         return r == 1 ? w : w * (1 + Double(r) / 30)
     }
 
+    /// True when the set has its last field: reps for loaded, assisted and reps-only work, time for
+    /// timed and distance work. The live screen won't log a set without it, and the edit sheet
+    /// drops one whose last field is cleared (docs/data-rules.md, rule 10).
+    static func isLoggable(_ s: SetEntry, _ type: LogType) -> Bool {
+        switch type.fields.last {
+        case .reps?: (s.reps ?? 0) > 0
+        case .seconds?: (s.seconds ?? 0) > 0
+        default: true
+        }
+    }
+
     static func volume(_ sets: [SetEntry]) -> Double {
         sets.reduce(0) { t, s in
             guard s.done, let w = s.weightKg, let r = s.reps else { return t }
