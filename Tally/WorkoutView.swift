@@ -369,7 +369,7 @@ struct WorkoutView: View {
                         numeral(FieldRef(exID: ex.id, setID: s.id, kind: .weight),
                                 value: Fmt.number(unit.fromKg(kg ?? 0)), unit: type.weightLabel(unit),
                                 size: 124, inset: 0, expand: false, splitFraction: true)
-                        lastLine(lastSet, type: type, unit: unit, currentKg: kg)
+                        lastLine(lastSet, type: type, unit: unit, now: SetEntry(weightKg: kg))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let load {
@@ -391,7 +391,7 @@ struct WorkoutView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         numeral(FieldRef(exID: ex.id, setID: s.id, kind: .reps),
                                 value: reps.map(String.init) ?? "0", unit: "reps", inset: 0, expand: false)
-                        lastLine(lastSet, type: type, unit: unit, currentKg: nil)
+                        lastLine(lastSet, type: type, unit: unit, now: SetEntry(reps: reps))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let load {
@@ -403,15 +403,16 @@ struct WorkoutView: View {
                 .padding(.trailing, 12)
             } else {
                 // Duration: the ring sits beside the time. Distance: the track sits under the two
-                // fields, beside the last-time line.
+                // fields, beside the last-time line. Both compare with the same set of last time,
+                // like every other type, so the drawing and the line under it agree.
+                let seconds = s.seconds ?? sug.seconds
+                let metres = s.distanceM ?? sug.distanceM
                 let graphic: LoadGraphic? = load.map { kind in
                     if fields.contains(.distance) {
-                        return LoadGraphic(kind: kind, value: s.distanceM ?? sug.distanceM ?? 0,
-                                           last: lastDone?.distanceM, unit: unit)
+                        return LoadGraphic(kind: kind, value: metres ?? 0, last: lastDone?.distanceM, unit: unit)
                     }
-                    let best = last.filter(\.done).compactMap(\.seconds).max()
-                    return LoadGraphic(kind: kind, value: Double(s.seconds ?? sug.seconds ?? 0),
-                                       last: best.map { Double($0) }, unit: unit)
+                    return LoadGraphic(kind: kind, value: Double(seconds ?? 0),
+                                       last: lastDone?.seconds.map { Double($0) }, unit: unit)
                 }
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(fields, id: \.self) { k in
@@ -424,7 +425,7 @@ struct WorkoutView: View {
                 .padding(.leading, 24)
                 .padding(.trailing, graphic != nil && fields.count == 1 ? 12 : 24)
                 HStack(alignment: .bottom, spacing: 8) {
-                    lastLine(lastSet, type: type, unit: unit, currentKg: nil)
+                    lastLine(lastSet, type: type, unit: unit, now: SetEntry(seconds: seconds, distanceM: metres))
                     Spacer(minLength: 0)
                     if let graphic, fields.count > 1 {
                         graphic.id(key)
@@ -460,37 +461,21 @@ struct WorkoutView: View {
         }
     }
 
-    /// Under the hero: "↑ 2.5 kg more than last time" when the weight beats last time,
-    /// otherwise "Last time 92.5 × 8". Nothing when there is no last time.
+    /// Under the hero: "↑ 2.5 kg more than last time" when today's value beats last time
+    /// ("↓ 5 kg less assist", "↑ 2 reps more", "↑ 15 s longer", "↑ 0.2 km further"), otherwise
+    /// "Last time 92.5 × 8". Nothing when there is no last time. `now` holds the values shown.
     @ViewBuilder
-    private func lastLine(_ last: SetEntry?, type: LogType, unit: WeightUnit, currentKg: Double?) -> some View {
+    private func lastLine(_ last: SetEntry?, type: LogType, unit: WeightUnit, now: SetEntry) -> some View {
         if let l = last, l.done {
-            let diff = (currentKg.map(unit.fromKg) ?? 0) - (l.weightKg.map(unit.fromKg) ?? 0)
-            if type == .weightReps || type == .weightedBodyweight, currentKg != nil, l.weightKg != nil, diff > 0.001 {
+            if let g = gain(over: l, now: now, type: type, unit: unit) {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.up")
+                    Image(systemName: g.down ? "arrow.down" : "arrow.up")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color.tallyAccent)
-                    Text("\(Fmt.number(diff)) \(unit.rawValue)")
+                    Text(g.amount)
                         .font(.text(14, .semibold).monospacedDigit())
                         .foregroundStyle(Color.tallyInk)
-                    Text("more than last time")
-                        .font(.text(14, .medium))
-                        .foregroundStyle(Color.tallyMuted)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .accessibilityElement(children: .combine)
-            } else if type == .assistedBodyweight, currentKg != nil, l.weightKg != nil, diff < -0.001 {
-                // Less assistance is the better direction.
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color.tallyAccent)
-                    Text("\(Fmt.number(-diff)) \(unit.rawValue)")
-                        .font(.text(14, .semibold).monospacedDigit())
-                        .foregroundStyle(Color.tallyInk)
-                    Text("less assist than last time")
+                    Text(g.tail)
                         .font(.text(14, .medium))
                         .foregroundStyle(Color.tallyMuted)
                 }
@@ -504,6 +489,34 @@ struct WorkoutView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
+        }
+    }
+
+    /// How far today's value is past last time's in the better direction, or nil when it is not.
+    private func gain(over l: SetEntry, now: SetEntry, type: LogType, unit: WeightUnit)
+        -> (down: Bool, amount: String, tail: String)? {
+        switch type {
+        case .weightReps, .weightedBodyweight, .assistedBodyweight:
+            guard let a = now.weightKg, let b = l.weightKg else { return nil }
+            let diff = unit.fromKg(a) - unit.fromKg(b)
+            if type == .assistedBodyweight {
+                // Less assistance is the better direction.
+                guard diff < -0.001 else { return nil }
+                return (true, "\(Fmt.number(-diff)) \(unit.rawValue)", "less assist than last time")
+            }
+            guard diff > 0.001 else { return nil }
+            return (false, "\(Fmt.number(diff)) \(unit.rawValue)", "more than last time")
+        case .reps:
+            guard let a = now.reps, let b = l.reps, a > b else { return nil }
+            return (false, "\(a - b) \(a - b == 1 ? "rep" : "reps")", "more than last time")
+        case .duration:
+            guard let a = now.seconds, let b = l.seconds, a > b else { return nil }
+            return (false, a - b < 60 ? "\(a - b) s" : Fmt.clock(Double(a - b)), "longer than last time")
+        case .distanceDuration:
+            guard let a = now.distanceM, let b = l.distanceM else { return nil }
+            let diff = ((unit.fromMetres(a) - unit.fromMetres(b)) * 100).rounded() / 100
+            guard diff > 0.001 else { return nil }
+            return (false, "\(Fmt.number(diff)) \(unit.distanceLabel)", "further than last time")
         }
     }
 
@@ -825,6 +838,7 @@ struct WorkoutView: View {
     /// -demoExercise "<library name>" (with any of those) does the same on that exercise instead,
     /// adding it to the workout if needed, e.g. "Incline dumbbell press", "Leg press", "Lat pulldown".
     /// An exercise without history first gets three earlier sessions (Store.seedDemoHistory).
+    /// -demoUnit lb (read in Store.demoArguments) shows everything in pounds.
     private func demoSetup() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-exercises") { pickerPreselected = ["Leg press", "Lunge"]; showAddExercise = true }
@@ -857,13 +871,18 @@ struct WorkoutView: View {
         let better: (inout SetEntry) -> Void
         switch store.logType(ex.name) {
         case .weightReps, .weightedBodyweight:
-            let lastTop = last.compactMap(\.weightKg).max() ?? 0
+            // In the shown unit: 5 kg or 10 lb steps (the next bell: 4 kg, or 10 lb).
+            let unit = store.settings.unit
+            let step: Double = unit == .kg ? 5 : 10
+            let lastTop = unit.fromKg(last.compactMap(\.weightKg).max() ?? 0)
             let bell = store.info(ex.name)?.equipment == .kettlebell
-            let heavier = bell ? lastTop + 4 : (lastTop / 5).rounded(.down) * 5 + 5
-            better = { if lastTop > 0 { $0.weightKg = heavier } }
+            let heavier = bell ? lastTop + (unit == .kg ? 4 : 10) : ((lastTop + 0.01) / step).rounded(.down) * step + step
+            better = { if lastTop > 0 { $0.weightKg = unit.toKg(heavier) } }
         case .assistedBodyweight:
-            let lastLow = last.compactMap(\.weightKg).min() ?? 0
-            better = { if lastLow > 5 { $0.weightKg = (lastLow / 5).rounded(.up) * 5 - 5 } }
+            let unit = store.settings.unit
+            let step: Double = unit == .kg ? 5 : 10
+            let lastLow = unit.fromKg(last.compactMap(\.weightKg).min() ?? 0)
+            better = { if lastLow > step { $0.weightKg = unit.toKg(((lastLow - 0.01) / step).rounded(.up) * step - step) } }
         case .reps:
             let top = last.compactMap(\.reps).max()
             better = { if let top { $0.reps = top + 2 } }

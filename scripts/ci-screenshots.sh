@@ -12,7 +12,8 @@
 #       app and save <name>.png for each name.
 #
 # No names, or "all", means the full set. Any screen also takes a -light or
-# -dark suffix (number-pad-dark, settings-dark, ...).
+# -dark suffix (number-pad-dark, settings-dark, ...), and -lb before it for
+# pounds (live-lb-dark, live-machine-lb-light, ...).
 #
 # Environment (all optional):
 #   SIM_OS      iOS version of the simulator, e.g. 26.2 (default, and the
@@ -24,7 +25,8 @@ ALL_SHOTS="start-light live-light rest-light history-light progress-light
 start-dark live-dark rest-dark history-dark progress-dark
 number-pad add-exercise workout-detail settings
 live-dumbbell-dark live-dumbbell-light live-machine-dark live-machine-light live-cable-light live-cable-dark
-live-kettlebell-dark live-weighted-light live-assisted-dark live-reps-light live-duration-dark live-distance-light"
+live-kettlebell-dark live-weighted-light live-assisted-dark live-reps-light live-duration-dark live-distance-light
+live-lb-dark"
 
 state="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-sim"
 mkdir -p "$state"
@@ -41,6 +43,10 @@ shot_args() {
     *-light) screen="${name%-light}" ;;
     *-dark)  screen="${name%-dark}"; mode=dark ;;
     *)       screen="$name" ;;
+  esac
+  case "$screen" in
+    *-lb) shot_args "${screen%-lb}-$mode" || return 1; printf '%s
+' -demoUnit lb; return 0 ;;
   esac
   case "$screen" in
     start)          printf '%s\n' -tab workout -appearance "$mode" ;;
@@ -73,7 +79,7 @@ resolve_shots() {
     shot_args "$n" >/dev/null || bad="$bad $n"
   done
   if [ -n "$bad" ]; then
-    echo "::error::Unknown screenshot name(s):$bad. Valid names: $(echo $ALL_SHOTS) (any screen also takes -light or -dark)." >&2
+    echo "::error::Unknown screenshot name(s):$bad. Valid names: $(echo $ALL_SHOTS) (any screen also takes -lb, then -light or -dark)." >&2
     exit 1
   fi
   echo $list
