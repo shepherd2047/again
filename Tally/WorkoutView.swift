@@ -1103,8 +1103,9 @@ struct RestPanel: View {
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            // Metal parts in the label sink 1 pt into a shallow well (Metal.swift).
+            .offset(y: configuration.isPressed ? 1 : 0)
+            .environment(\.metalPressed, configuration.isPressed)
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
