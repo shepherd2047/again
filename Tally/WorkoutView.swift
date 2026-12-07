@@ -23,6 +23,15 @@ struct WorkoutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let ex {
+                        Text(ex.name)
+                            .font(.display(44, .bold))
+                            .tracking(-44 * 0.035)
+                            .foregroundStyle(Color.tallyInk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 4)
+                            .accessibilityAddTraits(.isHeader)
                         chips(ex)
                         if store.rest.isActive { newBestLine(ex) }
                         if !ex.note.isEmpty {
