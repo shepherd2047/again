@@ -48,7 +48,8 @@ final class Store {
     /// Bumped with every change to `finished`, so stats built in the background are only kept if still current.
     @ObservationIgnored private var finishedVersion = 0
 
-    private struct Snapshot: Codable {
+    /// The whole save file (`tally.json`). Internal so tests can read and write it.
+    struct Snapshot: Codable {
         var finished: [Workout]
         var active: Workout?
         var settings: Settings

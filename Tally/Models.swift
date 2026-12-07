@@ -49,6 +49,74 @@ struct Workout: Codable, Identifiable, Equatable {
     }
 }
 
+// MARK: Tolerant decoding (docs/data-rules.md, rule 2)
+//
+// Swift's synthesised Decodable ignores property defaults: every non-optional key is required,
+// so one missing key anywhere fails the whole save file. These decoders give every field that
+// has a sensible default that default when its key is missing. Keys that identify or carry user
+// data (a workout's start, an exercise's name) stay required: a file without them is not ours.
+
+extension KeyedDecodingContainer {
+    /// The value, or nil when the key is missing, null, or holds something this build can't read.
+    func lenient<T: Decodable>(_ type: T.Type, _ key: Key) -> T? {
+        (try? decodeIfPresent(type, forKey: key)) ?? nil
+    }
+}
+
+extension SetEntry {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg)
+        reps = try c.decodeIfPresent(Int.self, forKey: .reps)
+        seconds = try c.decodeIfPresent(Int.self, forKey: .seconds)
+        distanceM = try c.decodeIfPresent(Double.self, forKey: .distanceM)
+        rpe = try c.decodeIfPresent(Double.self, forKey: .rpe)
+        done = try c.decodeIfPresent(Bool.self, forKey: .done) ?? false
+        loggedAt = try c.decodeIfPresent(Date.self, forKey: .loggedAt)
+    }
+}
+
+extension ExerciseEntry {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decode(String.self, forKey: .name)
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        sets = try c.decodeIfPresent([SetEntry].self, forKey: .sets) ?? []
+    }
+}
+
+extension Workout {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        start = try c.decode(Date.self, forKey: .start)
+        end = try c.decodeIfPresent(Date.self, forKey: .end)
+        exercises = try c.decodeIfPresent([ExerciseEntry].self, forKey: .exercises) ?? []
+        sample = try c.decodeIfPresent(Bool.self, forKey: .sample)
+    }
+}
+
+extension TemplateItem {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        exerciseName = try c.decode(String.self, forKey: .exerciseName)
+        sets = try c.decodeIfPresent(Int.self, forKey: .sets) ?? 3
+    }
+}
+
+extension Template {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        items = try c.decodeIfPresent([TemplateItem].self, forKey: .items) ?? []
+    }
+}
+
 enum WeightUnit: String, Codable, CaseIterable {
     case kg, lb
 
@@ -86,15 +154,16 @@ struct Settings: Codable, Equatable {
 
     init() {}
 
-    // Tolerates files written before a field existed.
+    // Tolerates files written before a field existed, and values this build does not know
+    // (a setting is never worth losing the history over).
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        unit = try c.decodeIfPresent(WeightUnit.self, forKey: .unit) ?? .kg
-        restSeconds = try c.decodeIfPresent(Int.self, forKey: .restSeconds) ?? 90
-        lastTime = try c.decodeIfPresent(LastTimeMode.self, forKey: .lastTime) ?? .any
-        appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? .system
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        weeklyGoal = try c.decodeIfPresent(Int.self, forKey: .weeklyGoal) ?? 3
+        unit = c.lenient(WeightUnit.self, .unit) ?? .kg
+        restSeconds = c.lenient(Int.self, .restSeconds) ?? 90
+        lastTime = c.lenient(LastTimeMode.self, .lastTime) ?? .any
+        appearance = c.lenient(Appearance.self, .appearance) ?? .system
+        name = c.lenient(String.self, .name) ?? ""
+        weeklyGoal = c.lenient(Int.self, .weeklyGoal) ?? 3
     }
 }
 
