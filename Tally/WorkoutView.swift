@@ -19,7 +19,7 @@ struct WorkoutView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 4)
             tabs(w, selected: ex?.id)
-                .padding(.top, 6)
+                .padding(.top, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let ex {
@@ -47,7 +47,7 @@ struct WorkoutView: View {
                         emptyState.padding(.horizontal, 24)
                     }
                 }
-                .padding(.top, 14)
+                .padding(.top, 2)
                 .padding(.bottom, 16)
                 .animation(.easeInOut(duration: 0.25), value: store.rest.isActive)
             }
@@ -149,24 +149,21 @@ struct WorkoutView: View {
         .frame(height: 44)
     }
 
+    /// The exercise rail: every exercise as a card with its name and set progress, so the
+    /// others stay visible (and one tap away) next to the big numeral. The current one is the
+    /// cream knob; the one to go to next (the next exercise, wrapping round, with sets left,
+    /// which makes supersets and circuits A → B → A easy) says "Next".
     private func tabs(_ w: Workout, selected: UUID?) -> some View {
-        ScrollViewReader { proxy in
+        let next = upNext(after: selected, in: w)
+        return ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                HStack(spacing: 22) {
+                HStack(spacing: 10) {
                     ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, e in
                         let isSel = e.id == selected
                         Button { select(e.id) } label: {
-                            HStack(spacing: 7) {
-                                if isSel { Circle().fill(Color.tallyAccent).frame(width: 6, height: 6) }
-                                Text(e.name)
-                                    .font(.text(15, isSel ? .semibold : .medium))
-                                    .foregroundStyle(isSel ? Color.tallyInk : Color.tallyMuted)
-                                    .lineLimit(1)
-                            }
-                            .frame(height: 40)
-                            .contentShape(Rectangle())
+                            exerciseCard(e, current: isSel, next: e.id == next)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle())
                         .contextMenu {
                             Button { withAnimation { store.moveUp(e.id) } } label: {
                                 Label("Move left", systemImage: "arrow.left")
@@ -177,26 +174,106 @@ struct WorkoutView: View {
                             }
                         }
                         .id(e.id)
-                        .accessibilityAddTraits(isSel ? .isSelected : [])
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(exerciseA11y(e, current: isSel, next: e.id == next))
+                        .accessibilityAddTraits(isSel ? [.isButton, .isSelected] : .isButton)
                     }
                     Button { store.padDone(); showAddExercise = true } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(Color.tallyMuted)
-                            .frame(width: 40, height: 40)
-                            .contentShape(Rectangle())
+                            .frame(width: 44, height: 58)
+                            .raised(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .accessibilityLabel("Add exercise")
                 }
                 .padding(.horizontal, 24)
+                .padding(.top, 6)
+                .padding(.bottom, 14)
             }
             .scrollIndicators(.hidden)
+            .scrollClipDisabled()
             .onChange(of: selected) { _, id in
                 guard let id else { return }
                 withAnimation { proxy.scrollTo(id, anchor: .center) }
             }
         }
+    }
+
+    /// One card of the rail: name on top, set pips and "done/planned" below.
+    private func exerciseCard(_ e: ExerciseEntry, current: Bool, next: Bool) -> some View {
+        let done = e.sets.filter(\.done).count
+        let total = e.sets.count
+        let finished = total > 0 && done == total
+        let ink = current ? Color.tallyOnKnob : Color.tallyInk
+        let sub = current ? Color.tallyOnKnob.opacity(0.6) : Color.tallyMuted
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                if current { Circle().fill(Color.tallyAccent).frame(width: 6, height: 6) }
+                Text(e.name)
+                    .font(.text(15, .semibold))
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            HStack(spacing: 6) {
+                if finished {
+                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
+                    Text("Done").font(.text(12, .semibold))
+                } else {
+                    if total > 0 && total <= 8 {
+                        HStack(spacing: 3) {
+                            ForEach(0..<total, id: \.self) { k in
+                                Capsule()
+                                    .fill(k < done ? ink : sub.opacity(0.35))
+                                    .frame(width: 8, height: 4)
+                            }
+                        }
+                    }
+                    Text("\(done)/\(total)")
+                        .font(.text(12, .semibold).monospacedDigit())
+                    if next {
+                        Text("Next")
+                            .font(.text(12, .bold))
+                            .foregroundStyle(ink)
+                    }
+                }
+            }
+            .foregroundStyle(sub)
+        }
+        .padding(.horizontal, 14)
+        .frame(minWidth: 92, maxWidth: 200, minHeight: 58, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: 200, alignment: .leading)
+        .background {
+            if current { Color.clear.knob(shape) } else { Color.clear.raised(shape) }
+        }
+        .contentShape(shape)
+    }
+
+    private func exerciseA11y(_ e: ExerciseEntry, current: Bool, next: Bool) -> String {
+        let done = e.sets.filter(\.done).count
+        var parts = [e.name, "\(done) of \(e.sets.count) sets done"]
+        if current { parts.append("current") } else if next { parts.append("up next") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// The exercise to do after `id`, without any superset data in the model:
+    /// among the other exercises that are under way and have sets left, the one furthest behind
+    /// (fewest sets logged; ties go to the next in order, wrapping round). That gives A → B → A
+    /// for a superset and A → B → C → A for a circuit. With none under way, the next exercise in
+    /// order with sets left (straight sets).
+    private func upNext(after id: UUID?, in w: Workout) -> UUID? {
+        guard let id, let i = w.exercises.firstIndex(where: { $0.id == id }), w.exercises.count > 1 else { return nil }
+        let n = w.exercises.count
+        let others = (1..<n).map { w.exercises[(i + $0) % n] }.filter { $0.sets.contains { !$0.done } }
+        let started = others.filter { $0.sets.contains(where: \.done) }
+        if let behind = started.min(by: { $0.sets.filter(\.done).count < $1.sets.filter(\.done).count }) {
+            return behind.id
+        }
+        return others.first?.id
     }
 
     // MARK: Set chips
@@ -267,6 +344,7 @@ struct WorkoutView: View {
             .animation(.easeInOut(duration: 0.2), value: ex.sets.map(\.done))
         }
         .scrollIndicators(.hidden)
+        .scrollClipDisabled()
     }
 
     // MARK: Hero
@@ -505,9 +583,9 @@ struct WorkoutView: View {
         .padding(.top, 20)
     }
 
+    /// The exercise the rail marks "Next" (wraps round, skips finished ones).
     private func nextExercise(after ex: ExerciseEntry, in w: Workout) -> ExerciseEntry? {
-        guard let i = w.exercises.firstIndex(where: { $0.id == ex.id }), i + 1 < w.exercises.count else { return nil }
-        return w.exercises[i + 1]
+        upNext(after: ex.id, in: w).flatMap { id in w.exercises.first { $0.id == id } }
     }
 
     // MARK: Records
@@ -697,6 +775,12 @@ struct WorkoutView: View {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-exercises") { pickerPreselected = ["Leg press", "Lunge"]; showAddExercise = true }
         guard ["-demoLogged", "-demoRest", "-demoPad"].contains(where: args.contains) else { return }
+        // -demoAdd "A,B": add more exercises to the live workout (rail overflow, long names).
+        if let i = args.firstIndex(of: "-demoAdd"), i + 1 < args.count, store.active != nil {
+            let names = args[i + 1].split(separator: ",").map { String($0) }
+            let have = Set(store.active?.exercises.map(\.name) ?? [])
+            store.addExercises(names.filter { !have.contains($0) })
+        }
         var target = store.active?.exercises.first
         if let i = args.firstIndex(of: "-demoExercise"), i + 1 < args.count {
             let name = args[i + 1]
