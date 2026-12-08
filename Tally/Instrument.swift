@@ -39,6 +39,7 @@ extension View {
         background {
             Image("RulerBezel")
                 .resizable(capInsets: EdgeInsets(top: 0, leading: 32, bottom: 0, trailing: 32), resizingMode: .stretch)
+                .colorMultiply(Color(white: 0.84))
                 .allowsHitTesting(false)
         }
     }
