@@ -99,7 +99,7 @@ struct HistoryView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .listGroup()
             .padding(.horizontal, 16)
         }
     }

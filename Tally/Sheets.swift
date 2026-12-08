@@ -137,7 +137,7 @@ struct SummarySheet: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .raised(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .listGroup()
             .padding(.horizontal, 16)
         }
     }
@@ -235,7 +235,7 @@ struct SummarySheet: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .raised(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .listGroup()
             .padding(.horizontal, 16)
         }
     }

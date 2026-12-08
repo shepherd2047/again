@@ -96,7 +96,7 @@ struct TemplatePreview: View {
                     .frame(maxWidth: .infinity, minHeight: 56)
             }
         }
-        .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .listGroup()
     }
 
     private func lastLine(_ name: String) -> String {

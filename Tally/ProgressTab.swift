@@ -203,7 +203,7 @@ struct ProgressTab: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .listGroup()
     }
 
     private func points(_ sessions: [ExerciseSession], weighted: Bool, type: LogType, unit: WeightUnit) -> [TrendChart.Point] {

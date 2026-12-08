@@ -361,7 +361,7 @@ struct StartView: View {
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0) { content() }
-            .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .listGroup()
     }
 
     private func delete(_ t: Template) {

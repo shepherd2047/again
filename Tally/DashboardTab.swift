@@ -132,7 +132,7 @@ struct DashboardTab: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
-            .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .listGroup()
             .padding(.horizontal, 16)
         }
     }
@@ -307,7 +307,7 @@ struct DashboardTab: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .listGroup()
                 .padding(.horizontal, 16)
             }
         }

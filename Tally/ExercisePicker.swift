@@ -478,7 +478,7 @@ private struct PickerScreen: View {
                 row(item)
             }
         }
-        .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .listGroup()
         .padding(.horizontal, 16)
     }
 

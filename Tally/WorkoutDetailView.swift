@@ -108,7 +108,7 @@ struct WorkoutDetailView: View {
                     setRow(i + 1, s, type: store.logType(e.name), isPR: prs.contains(s.id), unit: unit)
                 }
             }
-            .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .listGroup()
             .padding(.horizontal, 16)
             .padding(.top, 10)
         }
@@ -255,7 +255,7 @@ struct WorkoutEditSheet: View {
                                 }
                             }
                             .padding(.top, 4)
-                            .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .listGroup()
                             .padding(.horizontal, 16)
                         }
                     }

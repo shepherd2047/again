@@ -120,7 +120,7 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 10)
             VStack(spacing: 0) { content() }
-                .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .listGroup()
                 .padding(.horizontal, 16)
             if let note {
                 Text(note)

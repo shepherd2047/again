@@ -191,6 +191,10 @@ extension View {
         }
     }
 
+    /// A group of rows. No card: the rows sit on the ground, separated by hairlines, and line up with
+    /// the section title above them. Cards are for the one thing in focus, not for every list.
+    func listGroup() -> some View { padding(.horizontal, -12) }
+
     /// Legacy name kept for older call sites: a raised card with 24 pt corners.
     func card() -> some View { raised(RoundedRectangle(cornerRadius: 24, style: .continuous)) }
 }

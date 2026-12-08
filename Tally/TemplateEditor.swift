@@ -83,7 +83,7 @@ struct TemplateEditor: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .listGroup()
                     .padding(.horizontal, 16)
                 }
                 .padding(.bottom, 24)
