@@ -73,13 +73,13 @@ struct BigButton: View {
         Button(action: action) {
             Text(title)
                 .font(.display(20, .bold))
-                .foregroundStyle(fill == .accent ? Color.white : Color.tallyInk)
+                .foregroundStyle(Color.white.opacity(fill == .accent ? 1 : 0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
                 .frame(height: 62)
-                .glass(Capsule(), tint: fill == .accent ? Color.tallyAccent : nil)
+                .pill(red: fill == .accent)
                 .contentShape(Capsule())
         }
         .buttonStyle(RowPressStyle())

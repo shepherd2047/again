@@ -32,7 +32,7 @@ struct WorkoutView: View {
     @State private var scrollRequest: ScrollRequest?
     private static let rpeValues: [Double] = Array(stride(from: 10.0, through: 6.0, by: -0.5))
     /// The weight numeral in the card (~48 pt, design audit A11; was 88 pt full screen).
-    private static let heroSize: CGFloat = 48
+    private static let heroSize: CGFloat = 58
     /// After a log the next set settles in the upper third of the list.
     private static let logAnchor = UnitPoint(x: 0.5, y: 0.3)
 
@@ -568,7 +568,6 @@ struct WorkoutView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                CapLabel(text: fieldLabel(primary, type: type, unit: unit))
             }
             .frame(height: 24)
             HStack(alignment: .center, spacing: 12) {
@@ -616,14 +615,29 @@ struct WorkoutView: View {
             .frame(height: 32)
             .padding(.top, 4)
             if fields.contains(.reps) {
-                RepsPicker(value: s.reps ?? sug.reps ?? 8, height: 52) { r in
+                RepsPicker(value: s.reps ?? sug.reps ?? 8, height: 64) { r in
                     store.updateSet(ex.id, s.id) { $0.reps = r }
                 }
                 .id(key)
             }
         }
         .padding(16)
+        .background {
+            if let plates = photoPlates(ex, kg: kg, type: type, unit: unit) {
+                GeometryReader { g in
+                    PhotoBarbell(plates: plates, size: 204).position(x: g.size.width - 112, y: 80)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous).inset(by: 2.5))
+                .id(key)
+            }
+        }
         .heroPlate()
+    }
+
+    /// One side's plates when this is a barbell lift: drawn from photographs behind the card's content.
+    private func photoPlates(_ ex: ExerciseEntry, kg: Double?, type: LogType, unit: WeightUnit) -> [PlateSpec]? {
+        guard LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type) == .barbell else { return nil }
+        return BarbellLoad.perSide(kg ?? 0, unit) ?? []
     }
 
     /// The small load drawing over "25 + 20 / side" at the right of the numeral.
@@ -631,7 +645,7 @@ struct WorkoutView: View {
     private func loadBlock(_ ex: ExerciseEntry, _ s: SetEntry, _ sug: SetEntry, type: LogType,
                            unit: WeightUnit, lastSet: SetEntry?, best: Int?) -> some View {
         let fields = type.fields
-        if let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type) {
+        if let load = LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type), load != .barbell {
             let (value, last): (Double, Double?) = {
                 if fields.contains(.weight) { return (s.weightKg ?? sug.weightKg ?? 0, lastSet?.weightKg) }
                 if fields.contains(.distance) { return (s.distanceM ?? sug.distanceM ?? 0, lastSet?.distanceM) }
@@ -735,7 +749,7 @@ struct WorkoutView: View {
         let isActive = store.pad.focus == ref
         let typed = ref.kind == .seconds ? Int(store.pad.text).map { Fmt.clock(Double(($0 / 100) * 60 + $0 % 100)) } ?? "" : store.pad.text
         let shown = isActive ? (typed.isEmpty ? value : typed) : value
-        let fill = isActive && store.pad.text.isEmpty ? AnyShapeStyle(Color.tallyMuted) : AnyShapeStyle(Dial.heroFill)
+        let fill = isActive && store.pad.text.isEmpty ? AnyShapeStyle(Color.tallyMuted) : AnyShapeStyle(Color.tallyInk)
         let dot = splitFraction ? shown.firstIndex(of: ".") : nil
         let whole = dot.map { String(shown[..<$0]) } ?? shown
         let fraction = dot.map { String(shown[$0...]) } ?? ""
@@ -743,7 +757,7 @@ struct WorkoutView: View {
         let pad = splitFraction ? String(repeating: "0", count: max(0, 3 - digits.count)) : ""
         let fracSize = (size * 0.3).rounded()
         return Button { store.focusField(ref) } label: {
-            HStack(alignment: splitFraction ? .lastTextBaseline : .firstTextBaseline, spacing: splitFraction ? 4 : 8) {
+            HStack(alignment: splitFraction ? .lastTextBaseline : .firstTextBaseline, spacing: 8) {
                 // Pad to three digits with invisible zeros: one string, so 97 and 100 get the same
                 // width and the same minimumScaleFactor shrink, and nothing moves crossing 100.
                 Text("\(Text(pad).foregroundStyle(.clear))\(digits)")
@@ -766,8 +780,9 @@ struct WorkoutView: View {
                         .fixedSize()
                         if showUnit {
                             Text(unit)
-                                .font(.text(size > 60 ? 18 : 15, .semibold))
-                                .foregroundStyle(Color.tallyMuted)
+                                .font(.display((size * 0.5).rounded(), .bold))
+                                .foregroundStyle(fill)
+                                .padding(.top, -size * 0.16)
                         }
                     }
                     .layoutPriority(1)
@@ -1082,7 +1097,7 @@ struct WeightRuler: View {
                                      .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
         .overlay { needle.allowsHitTesting(false) }
-        .bezel(Capsule())
+        .bezel()
         .onAppear { pos = index(valueKg) }
         .onChange(of: pos) { _, p in
             guard let p, p != index(valueKg) else { return }
@@ -1106,15 +1121,15 @@ struct WeightRuler: View {
         let major = i % 2 == 0
         return ZStack {
             Capsule()
-                .fill(major ? Color.tallyTickMajor : Color.tallyTickMinor)
-                .frame(width: major ? 1.5 : 1, height: (major ? 20 : 11) * k)
-                .offset(y: (major ? 12 : 16.5) * k)
+                .fill(i % 4 == 0 ? Color.white.opacity(0.95) : Color.white.opacity(major ? 0.6 : 0.4))
+                .frame(width: i % 4 == 0 ? 1.5 : 1, height: (i % 4 == 0 ? 16 : major ? 11 : 8) * k)
+                .offset(y: (i % 4 == 0 ? 14 : major ? 16.5 : 18) * k)
             if i % 4 == 0 {
                 Text(Fmt.number(Double(i) * step))
-                    .font(.text(11, .semibold).monospacedDigit())
-                    .foregroundStyle(Color.tallyMuted)
+                    .font(.text(12, .medium).monospacedDigit())
+                    .foregroundStyle(Color.white.opacity(0.6))
                     .fixedSize()
-                    .offset(y: -17 * k)
+                    .offset(y: -13 * k)
             }
             if last {
                 Circle().strokeBorder(Color.tallyMuted, lineWidth: 1.5)
@@ -1126,7 +1141,7 @@ struct WeightRuler: View {
 
     private var needle: some View {
         ZStack {
-            Capsule().fill(Color.tallyAccent).frame(width: 2, height: 62 * k)
+            Capsule().fill(Color.tallyAccent).frame(width: 2, height: 68 * k)
         }
     }
 }
@@ -1149,7 +1164,7 @@ struct RepsPicker: View {
     var height: CGFloat = 64
     let onChange: (Int) -> Void
     @State private var pos: Int?
-    private static let fade: [Double] = [0.85, 0.7, 0.5, 0.3]
+    private static let fade: [Double] = [0.9, 0.9, 0.75, 0.5]
     /// Centre-to-centre distance of the round keys.
     private static let pitch: CGFloat = 66
 
@@ -1163,7 +1178,7 @@ struct RepsPicker: View {
                         Text("\(n)")
                             .font(.display(d == 0 ? 24 : 20, d == 0 ? .bold : .medium).monospacedDigit())
                             .foregroundStyle(d == 0 ? Color.tallyOnKnob : Color.tallyInk.opacity(Self.fade[min(d - 1, 3)]))
-                            .frame(width: height - 8, height: height - 8)
+                            .frame(width: height - 4, height: height - 4)
                             .background { RepKey(selected: d == 0) }
                             .frame(width: Self.pitch, height: height)
                             .contentShape(Rectangle())
@@ -1200,30 +1215,15 @@ struct RepsPicker: View {
         }
     }
 }
-/// One round reps key: matte, or the raised cream key with a metal rim when chosen.
+/// One round reps key, from photographs: a matte dark key, or the cream key in its chrome rim when chosen.
 private struct RepKey: View {
     let selected: Bool
 
     var body: some View {
         if selected {
-            Circle()
-                .fill(LinearGradient(colors: [Dial.knobTop, Dial.knobBottom], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
-                .overlay {
-                    Circle().strokeBorder(
-                        LinearGradient(stops: [.init(color: .white, location: 0),
-                                               .init(color: Color(UIColor(hex: 0x8E8A84)), location: 0.55),
-                                               .init(color: Color(UIColor(hex: 0xE8E4DD)), location: 1)],
-                                       startPoint: .top, endPoint: .bottom), lineWidth: 2.5)
-                }
+            Image("KeyCream").resizable().shadow(color: .black.opacity(0.5), radius: 5, y: 4)
         } else {
-            Circle()
-                .fill(LinearGradient(colors: [Color.tallyInk.opacity(0.13), Color.tallyInk.opacity(0.05)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    Circle().strokeBorder(LinearGradient(colors: [Color.tallyInk.opacity(0.22), Color.tallyInk.opacity(0.02)],
-                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                }
+            Image("KeyDark").resizable()
         }
     }
 }
