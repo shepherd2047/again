@@ -82,6 +82,7 @@ struct ExerciseHeaderModel: Equatable {
     var note: String
     var done: Int
     var total: Int
+    var symbol: String
     var current: Bool
     var next: Bool
     var first: Bool
@@ -97,13 +98,10 @@ struct ExerciseHeaderRow: View, Equatable {
     static func == (a: Self, b: Self) -> Bool { a.m == b.m }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 12) {
+            EquipmentTile(symbol: m.symbol)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if m.current {
-                        Circle().fill(Color.tallyAccent).frame(width: 8, height: 8)
-                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                    }
                     Text(m.name)
                         .font(.display(20, .bold))
                         .tracking(-0.4)
@@ -179,27 +177,18 @@ struct SetRow: View, Equatable {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 12) {
-                Text("\(m.index + 1)")
-                    .font(.text(15, .semibold).monospacedDigit())
-                    .foregroundStyle(m.upNext ? Color.tallyAccent : Color.tallyMuted)
-                    .frame(width: 22, alignment: .leading)
+            HStack(spacing: 14) {
+                SetDisc(number: m.index + 1,
+                        state: m.pr ? .record : m.done ? .done : m.upNext ? .current : .planned)
+                    .frame(width: 40)
                 Text(m.text)
                     .font(.text(17, m.done ? .semibold : .medium).monospacedDigit())
                     .foregroundStyle(m.done || m.upNext ? Color.tallyInk : Color.tallyMuted)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                if m.pr {
-                    Text("PR").font(.text(12, .bold)).foregroundStyle(Color.tallyAccent)
-                }
-                status
             }
-            .padding(.horizontal, 14)
+            .padding(.leading, 4)
             .frame(minHeight: 44)
-            .background {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(m.done ? Color.tallyHairline : Color.clear)
-            }
             .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
@@ -207,21 +196,6 @@ struct SetRow: View, Equatable {
         .accessibilityLabel(m.a11y)
         .accessibilityHint(m.done ? "Edit this set" : "Make this the current set")
         .accessibilityAddTraits(.isButton)
-    }
-
-    @ViewBuilder
-    private var status: some View {
-        if m.done {
-            Image(systemName: "checkmark")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color.tallyMuted)
-                .frame(width: 20)
-        } else {
-            Circle()
-                .strokeBorder(m.upNext ? Color.tallyAccent : Color.tallyTickMinor, lineWidth: m.upNext ? 2 : 1.5)
-                .frame(width: 18, height: 18)
-                .frame(width: 20)
-        }
     }
 }
 
@@ -237,7 +211,7 @@ struct AddSetRow: View {
                 Spacer()
             }
             .foregroundStyle(Color.tallyMuted)
-            .padding(.horizontal, 14)
+            .padding(.leading, 62)
             .frame(height: 40)
             .contentShape(Rectangle())
         }

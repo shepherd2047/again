@@ -362,7 +362,8 @@ struct WorkoutView: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(w.name)
-                        .font(.display(17))
+                        .font(.display(26, .bold))
+                        .tracking(-0.6)
                         .foregroundStyle(Color.tallyInk)
                         .lineLimit(1)
                     TimelineView(.periodic(from: w.start, by: 1)) { ctx in
@@ -394,7 +395,7 @@ struct WorkoutView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Color.tallyInk)
                     .frame(width: 40, height: 40)
-                    .raised(Circle())
+                    .glass(Circle())
                     .frame(width: 48, height: 48)
                     .contentShape(Circle())
             }
@@ -462,7 +463,8 @@ struct WorkoutView: View {
             ? LiveHistoryCache.records(ex, best: h.best, type: type).ids : []
         let exID = ex.id
         ExerciseHeaderRow(m: ExerciseHeaderModel(name: ex.name, note: ex.note, done: ex.sets.filter(\.done).count,
-                                                 total: ex.sets.count, current: current, next: next && !current,
+                                                 total: ex.sets.count, symbol: EquipmentTile.symbol(store.info(ex.name)?.equipment),
+                                                 current: current, next: next && !current,
                                                  first: i == 0, last: i == count - 1, canReorder: count > 1)) { a in
             exerciseAction(a, exID)
         }
@@ -480,7 +482,7 @@ struct WorkoutView: View {
                     .plainRow(vertical: 6)
             } else {
                 let v = shown(ex, j, last: h.last)
-                let text = liftText(v, type, unit)
+                let text = Lift.text(v, type, unit)
                 let pr = prs.contains(s.id)
                 SetRow(m: SetRowModel(index: j, text: text, done: s.done, pr: pr, upNext: s.id == ringID,
                                       a11y: "\(ex.name), set \(j + 1), \(Lift.text(v, type, unit)), \(s.done ? "done" : "to do")\(pr ? ", record" : "")")) {
@@ -566,7 +568,7 @@ struct WorkoutView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 if edit != nil { KnobTag(text: "EDITING") }
-                CapLabel(text: "Set \(index + 1) of \(ex.sets.count)", color: edit == nil ? .tallyAccent : .tallyMuted)
+                CapLabel(text: "Set \(index + 1)")
                 if let t = edit?.original.loggedAt {
                     Text("logged \(t.formatted(date: .omitted, time: .shortened))")
                         .font(.text(12))
@@ -628,8 +630,8 @@ struct WorkoutView: View {
                 .id(key)
             }
         }
-        .padding(14)
-        .raised(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(16)
+        .heroPlate()
     }
 
     /// The small load drawing over "25 + 20 / side" at the right of the numeral.
@@ -645,7 +647,7 @@ struct WorkoutView: View {
                 return (Double(s.reps ?? sug.reps ?? 0), lastSet?.reps.map { Double($0) })
             }()
             VStack(alignment: .trailing, spacing: 2) {
-                CompactLoad(kind: load, value: value, last: last, unit: unit, scale: 0.42)
+                CompactLoad(kind: load, value: value, last: last, unit: unit, scale: 0.72)
                 if let caption = CompactLoad.caption(load, value: value, unit: unit) {
                     Text(caption)
                         .font(.text(12).monospacedDigit())
@@ -1088,7 +1090,7 @@ struct WeightRuler: View {
                                      .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
         .overlay { needle.allowsHitTesting(false) }
-        .well(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .bezel(Capsule())
         .onAppear { pos = index(valueKg) }
         .onChange(of: pos) { _, p in
             guard let p, p != index(valueKg) else { return }
@@ -1156,7 +1158,9 @@ struct RepsPicker: View {
     var height: CGFloat = 64
     let onChange: (Int) -> Void
     @State private var pos: Int?
-    private static let fade: [Double] = [0.8, 0.55, 0.32, 0.14]
+    private static let fade: [Double] = [0.85, 0.7, 0.5, 0.3]
+    /// Centre-to-centre distance of the round keys.
+    private static let pitch: CGFloat = 66
 
     var body: some View {
         let sel = pos ?? value
@@ -1166,9 +1170,11 @@ struct RepsPicker: View {
                     ForEach(1...60, id: \.self) { n in
                         let d = abs(n - sel)
                         Text("\(n)")
-                            .font(.display(d == 0 ? 27 : 19, d == 0 ? .bold : .medium).monospacedDigit())
+                            .font(.display(d == 0 ? 24 : 20, d == 0 ? .bold : .medium).monospacedDigit())
                             .foregroundStyle(d == 0 ? Color.tallyOnKnob : Color.tallyInk.opacity(Self.fade[min(d - 1, 3)]))
-                            .frame(width: 36, height: height)
+                            .frame(width: height - 8, height: height - 8)
+                            .background { RepKey(selected: d == 0) }
+                            .frame(width: Self.pitch, height: height)
                             .contentShape(Rectangle())
                             .onTapGesture { withAnimation(.snappy) { pos = n } }
                             .id(n)
@@ -1176,15 +1182,15 @@ struct RepsPicker: View {
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, max(0, g.size.width / 2 - 18), for: .scrollContent)
+            .contentMargins(.horizontal, max(0, g.size.width / 2 - Self.pitch / 2), for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $pos, anchor: .center)
             .scrollIndicators(.hidden)
         }
         .frame(height: height)
-        .background { Color.clear.frame(width: height - 12, height: height - 12).knob(Circle()) }
-        .clipShape(Capsule())
-        .well(Capsule())
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
+                                     .init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
         .onAppear { pos = max(1, min(60, value)) }
         .onChange(of: pos) { _, p in
             guard let p, p != value else { return }
@@ -1203,6 +1209,25 @@ struct RepsPicker: View {
         }
     }
 }
+/// One round reps key: matte, or the raised cream key with a metal rim when chosen.
+private struct RepKey: View {
+    let selected: Bool
+
+    var body: some View {
+        if selected {
+            Circle()
+                .fill(LinearGradient(colors: [Dial.knobTop, Dial.knobBottom], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
+                .overlay {
+                    Circle().strokeBorder(LinearGradient(colors: [.white, Color(UIColor(hex: 0x8E8A84))],
+                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+                }
+        } else {
+            Circle().fill(Color.tallyInk.opacity(0.08))
+        }
+    }
+}
+
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

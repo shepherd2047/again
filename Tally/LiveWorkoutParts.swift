@@ -62,7 +62,7 @@ struct SideButtonLabel: View {
         }
         .foregroundStyle(Color.tallyInk)
         .frame(width: 86, height: 62)
-        .raised(Capsule())
+        .glass(Capsule())
         .contentShape(Capsule())
     }
 }
@@ -74,7 +74,7 @@ struct SideButton: View {
 
     var body: some View {
         Button(action: action) { SideButtonLabel(title: title, symbol: symbol) }
-            .buttonStyle(PressStyle())
+            .buttonStyle(RowPressStyle())
     }
 }
 
@@ -85,6 +85,7 @@ struct NextTag: View {
             .font(.text(10, .bold))
             .tracking(0.8)
             .foregroundStyle(Color.tallyInk)
+            .fixedSize()
             .padding(.horizontal, 8)
             .frame(height: 20)
             .overlay(Capsule().strokeBorder(Color.tallyTickMinor, lineWidth: 1))

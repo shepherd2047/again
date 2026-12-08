@@ -73,18 +73,16 @@ struct BigButton: View {
         Button(action: action) {
             Text(title)
                 .font(.display(20, .bold))
-                .foregroundStyle(fill == .accent ? Dial.ctaLabel : Color.tallyInk)
+                .foregroundStyle(fill == .accent ? Color.white : Color.tallyInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
                 .frame(height: 62)
-                .background {
-                    if fill == .accent { CTAFill() } else { Color.clear.raised(Capsule()) }
-                }
+                .glass(Capsule(), tint: fill == .accent ? Color.tallyAccent : nil)
                 .contentShape(Capsule())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(RowPressStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
     }

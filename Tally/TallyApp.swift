@@ -112,11 +112,10 @@ struct TallyTabBar: View {
                                 }
                             }
                         Text(title).font(.text(11, on ? .semibold : .medium))
-                        Circle().fill(Color.tallyAccent).frame(width: 4, height: 4).opacity(on ? 1 : 0)
                     }
-                    .foregroundStyle(on ? Color.tallyInk : Color.tallyMuted.opacity(0.8))
+                    .foregroundStyle(on ? Color.tallyAccent : Color.tallyMuted)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 56)
+                    .frame(height: 60)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -125,7 +124,8 @@ struct TallyTabBar: View {
             }
         }
         .padding(.horizontal, 8)
-        .background(Dial.bgBottom.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Hairline() }
+        .glass(Capsule())
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
     }
 }
