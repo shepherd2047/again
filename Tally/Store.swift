@@ -51,7 +51,8 @@ final class Store {
     private static let log = Logger(subsystem: "app.tally", category: "store")
     @ObservationIgnored var statsCache: HistoryStats?
 
-    private struct Snapshot: Codable {
+    /// The whole save file (`tally.json`). Internal so tests can read and write it.
+    struct Snapshot: Codable {
         var finished: [Workout]
         var active: Workout?
         var settings: Settings
