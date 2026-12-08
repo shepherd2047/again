@@ -19,6 +19,41 @@ If approved, this replaces the surface rules in `design/dial-style.md` (raised /
 
 Exercise block = an exercise with its sets attached; the attachment is what tells it from a library exercise.
 
+## Every concept (definition → one form)
+
+The metal style is **replaced**, not simplified: no raised/well/knob/pressed metal. Three flat surfaces, four colour jobs, drawn glyphs. Tactility stays only in the current-set instrument (ruler, reps groove, plates drawing).
+
+| Concept | What it is | Its one form |
+|---|---|---|
+| Workout | One training session on one day, live or done | Date stamp + filled pip grid card; live = vermilion clock stamp |
+| Template | A saved, undated plan you start to make a workout | Hollow pip grid + play disc |
+| Exercise | A library movement with body part and equipment | Equipment tile: filled with sets in a workout, hollow in the library |
+| Set | One go at an exercise: weight for reps, planned or done | Numbered disc + value; hollow / ink / vermilion ring |
+| Rep | One lift, start to finish | Number right of the ×; entered on the reps groove (cream knob) |
+| Weight and unit | How heavy, in kg or lb from Settings | Number left of the ×, unit small grey after it, always; plates drawing on the current set only |
+| Warm-up set | Lighter set before working sets, not counted | Small grey "W" disc, grey value, above working sets (**needs a new field**) |
+| Working set | A set that counts for volume, est. max, records | Normal numbered disc, numbering from 1 |
+| Superset (not in app) | Two exercises alternated | Reserved: shared card with a grey bracket, no new glyph |
+| PR | Done set that beat every earlier set by est. max | Amber ▲ disc; amber pip; "▲ 3"; amber day bar |
+| Last time | Previous result for this exercise, as a hint | Grey "last 105 kg × 5"; grey ring on the ruler |
+| Change vs last time | Difference from last time | Ink "↑ 5 kg" + grey words; never amber/vermilion |
+| Est. max | Estimated one-rep max from weight × reps | Grey "est. 123" at the row's right; big only on Progress |
+| RPE | Felt effort 1–10 | Grey "@ 8.5" after the value |
+| Volume | Sum of weight × reps over working sets | Grey meta text, never a stat box |
+| Rest period | Pause after a set, counted down | Vermilion bar that empties + countdown, inline under its set |
+| Interval (timed work) | Work measured in time (plank, a timer round) | Vermilion ring that fills; ink when done (round timer **would be new**) |
+| Duration | How long a workout took | Grey "57 min"; live = clock in the stamp |
+| Calendar day | A date and how much was done | Day bar (length = sets); grey dot if none; amber with record; today vermilion |
+| Week goal | Workouts aimed for per week | Row of goal slots, filled as you train |
+| Streak | Weeks in a row the goal was met | Run of small filled squares + count |
+| Note | Your words on an exercise | Grey text under the name, led by a quotation mark; edited in a groove |
+| Body part | Muscle group, for browsing | Grey label; as a filter, a groove choice |
+| Charts | One exercise over time, or counts over weeks | Line (pips, peaks for records) or bars (day bars), on the ground, no grid |
+| Tabs | The four places in the app | Line icon + label; active ink + vermilion dot; live dot on Workout |
+| Live workout bar | The running workout seen from other tabs | The live workout card pinned above the tab bar |
+| Screens/sheets/menus | Open = push, choose/create = sheet, actions = menu | Round back button; grab handle + Cancel; system menu |
+| Undo | Take back a removal | Secondary capsule toast with ink "Undo", 5 s |
+
 ## Visual grammar
 
 | Object | Glyph | Container | Type | States |

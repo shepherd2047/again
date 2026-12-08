@@ -39,6 +39,20 @@ td b{font-weight:600}
 .scroll{overflow-x:auto}
 ul.tight{margin:6px 0 14px;padding-left:20px;max-width:72ch}ul.tight li{margin:4px 0}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 36px}
+.dict{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:20px}
+.dent{display:grid;grid-template-rows:auto auto 1fr;background:var(--panel);border-radius:18px;padding:16px 18px;gap:6px}
+.dent h4{margin:0;font:700 18px 'Funnel Display',sans-serif}
+.dent .def{font-size:15px;margin:0}
+.dent .form{font-size:14px;color:var(--sub);margin:0}
+.dent .demo{color:#F7F3EC;background:#161412;border-radius:14px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-height:64px;margin-top:6px}
+.dgrp{font:600 13px 'Funnel Sans',sans-serif;color:var(--sub);margin:28px 0 0;grid-column:1/-1}
+.ring{width:44px;height:44px;border-radius:22px;background:conic-gradient(var(--a-acc) 0 62%,var(--a-step) 62% 100%);display:grid;place-items:center;flex:none}
+.ring span{width:36px;height:36px;border-radius:18px;background:#161412;display:grid;place-items:center;font:700 11.5px 'Funnel Display',sans-serif;color:var(--a-acc)}
+.restbar{flex:1;min-width:120px}
+.restbar .tr{height:4px;border-radius:2px;background:var(--a-step);margin-top:7px}.restbar .tr i{display:block;height:4px;border-radius:2px;background:var(--a-acc)}
+.slots{display:flex;gap:5px}.slots i{width:22px;height:8px;border-radius:4px;box-shadow:inset 0 0 0 1.3px var(--a-faint)}.slots i.f{background:var(--a-ink);box-shadow:none}
+.wks{display:flex;gap:3px}.wks i{width:9px;height:9px;border-radius:2.5px;background:var(--a-ink)}.wks i.o{background:var(--a-step)}
+.qn{display:flex;gap:8px;align-items:flex-start;color:var(--a-sub);font-size:14px}.qn b{font:700 20px/0.9 'Funnel Display',sans-serif;color:var(--a-faint)}
 .ixgrid{display:grid;gap:22px 36px;grid-template-columns:minmax(0,1fr)}.ixgrid #ixDemo{max-width:400px}
 @media(min-width:1100px){.ixgrid{grid-template-columns:380px minmax(0,1fr)}}
 .note{background:var(--panel);border-radius:14px;padding:14px 18px;margin:14px 0;max-width:76ch}
@@ -201,7 +215,7 @@ summary{cursor:pointer;font-weight:600;font-size:17px;min-height:30px}
  <div class="wrap">
   <h1>Again: one form per object</h1>
   <p class="lede">Today the app draws a workout five ways, an exercise eight ways and a set nine ways, and it uses the same raised card for a plan, a past session, a set and a button. This proposal gives each of six objects one shape that means the same thing on every screen, five kinds of control with one look each, and a flat surface recipe that costs one layer instead of about ten.</p>
-  <nav class="nav scroll" aria-label="Sections"><a href="#alphabet">The six forms</a><a href="#inventory">Inventory</a><a href="#model">Object model</a><a href="#grammar">Visual grammar</a><a href="#interaction">Interaction</a><a href="#screens">Screens redrawn</a><a href="#perf">Render budget</a><a href="#open">Open questions</a></nav>
+  <nav class="nav scroll" aria-label="Sections"><a href="#alphabet">The six forms</a><a href="#inventory">Inventory</a><a href="#model">Object model</a><a href="#dictionary">Every concept</a><a href="#grammar">Visual grammar</a><a href="#interaction">Interaction</a><a href="#screens">Screens redrawn</a><a href="#perf">Render budget</a><a href="#open">Open questions</a></nav>
  </div>
 </header>
 
@@ -243,6 +257,15 @@ summary{cursor:pointer;font-weight:600;font-size:17px;min-height:30px}
   </tbody></table></div>
   <p><b>Exercise block</b> is the one compound: an exercise as it sits inside a workout or template, carrying its sets. It is not a seventh noun; it is the exercise form with sets attached, and that attachment is how you tell it from a library exercise.</p>
   <p>Nesting: <b>Template</b> → starts → <b>Workout</b> → holds <b>Exercise blocks</b> → each holds <b>Sets</b> → a set may be a <b>Record</b>. <b>Days</b> index workouts in time.</p>
+ </div>
+</section>
+
+<section class="band" id="dictionary">
+ <div class="wrap">
+  <h2>Every concept, one sentence and one form</h2>
+  <p>Everything the inventory found that the app shows or counts. Each gets one plain definition and one look, and that look is used on every screen where the concept appears. The six nouns above are the backbone; the rest are measures, time, and the frame around them. Where today's data has no field for a concept, the card says so.</p>
+  <p class="note"><b>Metal is replaced, not simplified.</b> The brushed-metal surfaces (raised, well, knob, pressed, CTA) go entirely. What remains is three flat surfaces (ground, card, groove), four colour jobs, and drawn glyphs. The only shadows left are under the primary button and a selected knob. The tactile part of the old look survives where it earns its keep: the weight ruler, the reps picker and the plates drawing on the current set.</p>
+  <div class="dict app" id="dict" style="color:inherit"></div>
  </div>
 </section>
 
@@ -377,6 +400,44 @@ const tabs=on=>`<div class="tabs">${[['Workout','t-work'],['Dashboard','t-dash']
 const phone=(body,{tab,bar,sheet}={})=>`<div class="phw"><div class="ph app"><div class="sb"><span>9:41</span><span>●●● ▮</span></div>${sheet?`<div class="sheet"><div class="grab"></div>${body}</div>`:`<div class="body">${body}</div>`}${bar?`<div class="bar" style="${tab?'':'bottom:30px'}">${bar}</div>`:''}${tab?tabs(tab):''}</div></div>`;
 const week=(days,today)=>`<div class="week">${days.map((h,i)=>`<div class="${i===today?'today':''}"><i class="${h?'':'z'}" style="height:${h}px;${h<0?'background:var(--a-rec);height:'+(-h)+'px':''}"></i>${'MTWTFSS'[i]}</div>`).join('')}</div>`;
 
+
+/* ---------- dictionary ---------- */
+const D=[
+ ['Things you do'],
+ ['Workout','One training session on one day, live while you train and done afterwards.','Date stamp left, filled pip grid right, one card. Live: the stamp becomes a vermilion clock.',wcard('7','Mon','Leg day','57 min · 11,215 kg',['ddr','ddd','ddd'],1)],
+ ['Template','A saved plan of exercises and planned sets, with no date, that you start to make a workout.','Hollow pip grid and a play disc, never a date.',tcard('Upper A','4 exercises · ~55 min',['nnn','nnn','nnn','nnn'])],
+ ['Exercise','A movement from the library, such as "CT leg press", with a body part and the equipment it uses.','Equipment tile. Filled with its sets below it inside a workout; hollow with no sets in the library.',`${tile('machine')}<span class="t-ex">CT leg press</span><span class="sp"></span>${tile('machine',true)}<span class="t-meta">library</span>`],
+ ['Set','One go at an exercise: a weight lifted for a number of reps, planned or done.','Numbered disc, then the value. Hollow planned, ink done, vermilion ring current.',`${mk('plan',3)}${mk('done',2)}${mk('cur',3)}${val(145,6,'lb')}`],
+ ['Rep','One lift of the weight, start to finish; a set is counted in reps.','The number right of the ×, same numeral style as the weight. Entered on the reps groove, where the chosen count sits in the cream knob.',`${val(145,6,'lb')}<div class="groove" style="display:flex;gap:14px;align-items:center;padding:4px 12px;border-radius:22px;font:600 16px 'Funnel Display',sans-serif;color:var(--a-sub)"><span>5</span><span class="bp" style="flex:none;width:36px;height:36px;font-size:18px">6</span><span>7</span></div>`],
+ ['Weight and unit','How heavy the set was, in the unit chosen in Settings (kg or lb).','The number left of the ×, with the unit small and grey right after it, every time. The plates drawing shows it as load only on the current set.',`${val(105,5)}${val(230,5,'lb')}<span class="t-meta">25 + 20 / side</span>`],
+ ['Warm-up set','A lighter set done before the working sets, not counted for records or volume.','Small grey disc with "W", grey value, always above the working sets. <i>Needs a new field on the set; today there is none.</i>',`${mk('warm')}<span class="num" style="color:var(--a-sub)">60<i>kg</i><span class="x">×</span>8</span>`],
+ ['Working set','A set that counts: for volume, for est. max and for records.','The normal numbered disc. Numbering starts at 1 after the warm-ups.',`${mk('done',1)}${val(105,5)}`],
+ ['Superset (if added)','Two exercises done back to back, alternating sets.','Not in the app today. If added: the two exercise cards share one card, joined by a thin grey bracket on the left; no new glyph.',`<span class="t-meta">reserved</span>`],
+ ['Records and comparisons'],
+ ['PR (record)','A done set that beat every earlier set of the same exercise, by estimated max.','Amber peak ▲ in place of the set\'s disc; amber pip in grids; "▲ 3" on a workout; amber day bar.',`${mk('pr')}${val(110,5)}${pips(['ddr'])}${cnt(3)}`],
+ ['Last time','What you did on this exercise the previous time, shown as a hint while you log.','Grey text starting with "last", the value in the standard form. On the ruler: a small grey ring under last time\'s weight.',`<span class="t-meta">last <b style="color:var(--a-ink);font-weight:600">105 kg × 5</b></span>`],
+ ['Change vs last time','How much more or less this set is than last time.','Signed ink number with a thin arrow, grey words. Never amber (that is a record) or vermilion (that is now).',`<span class="t-meta"><b style="color:var(--a-ink)">↑ 5 kg</b> vs last time</span>`],
+ ['Est. max','The weight you could lift once, estimated from a set\'s weight and reps.','Grey "est. 123" at the right of a set row; as a big number only on Progress.',`${mk('done',1)}${val(105,5)}<span class="sp"></span><span class="t-meta">est. 123</span>`],
+ ['RPE','How hard a set felt, 1 to 10, entered by you.','Grey "@ 8.5" after the set value.',`${mk('done',3)}${val(105,5)}<span class="t-meta">@ 8.5</span>`],
+ ['Volume','Total weight moved: weight × reps added over the working sets.','Plain grey meta text, "11,215 kg"; never a stat box.',`<span class="t-meta">57 min · 11,215 kg · 12 sets</span>`],
+ ['Time'],
+ ['Rest period','The pause after a set, counted down until the next one.','A vermilion bar that empties, with the countdown, inline under the set that started it.',`<span style="font:700 28px/1 'Funnel Display',sans-serif;color:var(--a-acc)">1:24</span><div class="restbar"><span class="t-meta">rest of 1:30</span><div class="tr"><i style="width:70%"></i></div></div>`],
+ ['Interval (timed work)','A stretch of work measured in time instead of reps, such as a 60 s plank or one round of an interval timer.','A vermilion ring that fills while it runs; ink when done. Rest empties a bar, work fills a ring. <i>Today only timed sets exist; a round timer would be new.</i>',`<span class="ring"><span>0:37</span></span>${mk('done',1)}<span class="num">60<i>s</i></span>`],
+ ['Duration','How long a workout took, start to finish.','Grey meta "57 min"; live, the elapsed clock in the workout\'s stamp.',`${stamp('14:05','live','live')}<span class="t-meta">57 min</span>`],
+ ['Calendar day','A date, and how much you trained on it.','Day bar: length = sets that day; grey dot if none; amber with a record; today\'s date in vermilion.',`<div style="flex:1">${week([30,4,0,28,-34,0,0],0)}</div>`],
+ ['Week goal','How many workouts you aim for each week, set in Settings.','A row of goal slots: one capsule per planned workout, filled as you train. Same hollow-to-filled rule as sets.',`<span class="slots"><i class="f"></i><i></i><i></i></span><span class="t-meta"><b style="color:var(--a-ink)">1 of 3</b> this week</span>`],
+ ['Streak','How many weeks in a row you met the week goal.','A run of small filled squares, one per week, with the count. Not a flame, not a colour.',`<span class="wks">${'<i></i>'.repeat(7)}<i class="o"></i></span><span class="t-meta"><b style="color:var(--a-ink)">7 weeks</b> in a row</span>`],
+ ['Words and data'],
+ ['Note','Your own words on an exercise in a workout, such as "Belt on the top set".','Grey text under the exercise name, led by a quotation mark; edited in a groove.',`<span class="qn"><b>“</b>Belt on the top set</span>`],
+ ['Body part','The muscle group an exercise trains, used to browse the library.','Grey text label; as a filter, a choice in a groove. Not a chart on its own screen.',`<div class="groove seg" style="flex:1"><span class="on">Legs</span><span>Back</span><span>Chest</span></div>`],
+ ['Charts','A measure of one exercise over time, or a count over weeks.','Two kinds only, both on the ground: a line for an exercise (points are pips, records are peaks), bars for counts (bars are day bars). No wells, no grid lines.',`<svg viewBox="0 0 140 44" style="width:140px;height:44px"><path d="M4 38 L40 32 L76 26 L112 14" fill="none" stroke="#F7F3EC" stroke-width="2"/><circle cx="4" cy="38" r="3.5" fill="#F7F3EC"/><circle cx="40" cy="32" r="3.5" fill="#F7F3EC"/><circle cx="76" cy="26" r="3.5" fill="#F7F3EC"/><path transform="translate(104,4) scale(.62)" d="M12 4.2c.5 0 .9.3 1.2.7l7.6 12.6c.6 1-.1 2.3-1.3 2.3H4.5c-1.2 0-1.9-1.3-1.3-2.3L10.8 4.9c.3-.4.7-.7 1.2-.7z" fill="#F2B441"/></svg><div style="display:flex;gap:6px;align-items:flex-end;height:40px">${[10,30,30,30,22].map(h=>`<i style="width:8px;border-radius:4px;background:var(--a-ink);height:${h}px"></i>`).join('')}</div>`],
+ ['Frame'],
+ ['Tabs','The four places in the app: Workout, Dashboard, History, Progress.','Plain line icons with labels; where you are is ink with a vermilion dot (you are here now). A live workout adds the dot to the Workout tab from any tab.',`<div style="display:flex;gap:22px;font-size:11px;color:var(--a-sub)">${[['Workout','t-work',1],['History','t-hist'],['Progress','t-prog']].map(([t,i,o])=>`<span style="display:flex;flex-direction:column;align-items:center;gap:3px;${o?'color:var(--a-ink);font-weight:600':''}">${ic(i).replace('<svg','<svg style="width:22px;height:22px"')}${t}${o?'<i style="width:4px;height:4px;border-radius:2px;background:var(--a-acc)"></i>':''}</span>`).join('')}</div>`],
+ ['Live workout bar','The workout in progress, shown while you are on another tab.','The live workout card itself (vermilion clock stamp, pip grid), pinned above the tab bar. Tap returns to it.',`<div class="card wk" style="flex:1;min-height:58px;padding:10px 14px">${stamp('14:05','live','live')}<div class="mid"><div class="t-obj" style="font-size:16px">Leg day</div><div class="t-meta">Squat · set 3</div></div>${pips(['ddc','nnn'])}</div>`],
+ ['Screens, sheets, menus','How you move: opening an object pushes its screen; choosing or creating something opens a sheet; actions on an object are in its menu.','Pushed screens have the round back button; sheets have the grab handle and a Cancel; menus are the system menu.',`<span class="bs ic">${ic('back')}</span><span style="width:38px;height:5px;border-radius:3px;background:var(--a-faint)"></span>${bs('Cancel')}<span class="bs ic">${ic('more')}</span>`],
+ ['Undo','A short chance to take back what you just removed.','A secondary capsule toast above the bottom bar: what happened, then "Undo" in ink. Disappears after 5 s.',`<span class="bs" style="gap:14px"><span class="t-meta" style="font-size:14px">Set removed</span><b>Undo</b></span>`],
+];
+document.getElementById('dict').innerHTML=D.map(d=>d.length===1?`<div class="dgrp">${d[0]}</div>`:`<div class="dent"><h4>${d[0]}</h4><p class="def">${d[1]}</p><p class="form"><b style="color:var(--ink);font-weight:600">Form:</b> ${d[2]}</p><div class="demo">${d[3]}</div></div>`).join('');
 /* ---------- alphabet ---------- */
 const parts=[
  ['Set','A disc with its number. Hollow planned, ink done, vermilion ring now, amber peak record, small W warm-up.',
