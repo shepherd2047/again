@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreMotion
 
 // Prototype of the "metal card + glass controls" look (design/language/gen/e-metal-card-glass-controls.jpg).
 //
@@ -34,13 +35,10 @@ extension View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// The ruler window: a photographed chrome bezel around a recessed channel, stretched in the middle.
+    /// The ruler window: a polished round wire around a sunken floor, computed per pixel in
+    /// Bezel.metal. The reflection follows the phone's tilt.
     func bezel() -> some View {
-        background {
-            Image("RulerBezel")
-                .resizable(capInsets: EdgeInsets(top: 0, leading: 32, bottom: 0, trailing: 32), resizingMode: .stretch)
-                .allowsHitTesting(false)
-        }
+        background { WireBezel().allowsHitTesting(false) }
     }
 
     /// A photographed pill button (glossy red primary, smoked dark secondary), stretched in the middle.
@@ -204,5 +202,134 @@ struct PhotoBarbell: View {
         }
         .frame(width: 1, height: 1)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// The phone's tilt (gravity x, y), smoothed, for the bezel's reflection. Runs only while a bezel is on
+/// screen; stays at zero where there is no motion sensor (the simulator).
+@MainActor @Observable
+final class Tilt {
+    static let shared = Tilt()
+    private(set) var x: Double = 0
+    private(set) var y: Double = 0
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private var users = 0
+
+    func start() {
+        users += 1
+        guard users == 1, motion.isDeviceMotionAvailable else { return }
+        motion.deviceMotionUpdateInterval = 1.0 / 30
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
+            guard let g = m?.gravity else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Resting pose is about 35 degrees back from upright; steer around that.
+                let tx = g.x, ty = g.y + 0.8
+                let nx = self.x + (tx - self.x) * 0.25, ny = self.y + (ty - self.y) * 0.25
+                if abs(nx - self.x) > 0.002 || abs(ny - self.y) > 0.002 { self.x = nx; self.y = ny }
+            }
+        }
+    }
+
+    func stop() {
+        users = max(0, users - 1)
+        if users == 0 { motion.stopDeviceMotionUpdates() }
+    }
+}
+
+private struct WireBezel: View {
+    private var tilt = Tilt.shared
+    @Environment(\.displayScale) private var scale
+    #if DEBUG
+    /// `-bezelTilt x,y` fixes the tilt for screenshots.
+    private static let fixed: CGPoint? = {
+        guard let v = UserDefaults.standard.string(forKey: "bezelTilt")?.split(separator: ",").compactMap({ Double($0) }),
+              v.count == 2 else { return nil }
+        return CGPoint(x: v[0], y: v[1])
+    }()
+    #endif
+
+    var body: some View {
+        var t = CGPoint(x: tilt.x, y: tilt.y)
+        #if DEBUG
+        if let f = Self.fixed { t = f }
+        #endif
+        return GeometryReader { g in
+            let r = g.size.height / 2
+            if let img = WireBezelImage.render(height: g.size.height, wire: 2.6, tilt: t, scale: scale) {
+                Image(decorative: img, scale: scale)
+                    .resizable(capInsets: EdgeInsets(top: 0, leading: r, bottom: 0, trailing: r), resizingMode: .stretch)
+            }
+        }
+        .onAppear { tilt.start() }
+        .onDisappear { tilt.stop() }
+    }
+}
+
+/// The bezel, computed per pixel: a polished round wire bent into a capsule around a sunken floor.
+/// The distance to the capsule gives the position across the wire, which gives the normal of a round
+/// tube; the tube reflects a small studio (a softbox overhead, a dark horizon, a grey floor) plus one
+/// point light, both moved by the tilt. Only the two round ends and one column between them are drawn
+/// (about 25 000 pixels); the straight run is that column stretched. The same maths as a fragment
+/// shader is in design/language/proto/Bezel.metal.
+enum WireBezelImage {
+    private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = min(1, max(0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+    }
+
+    static func render(height: CGFloat, wire: CGFloat, tilt: CGPoint, scale: CGFloat) -> CGImage? {
+        let h = Int((height * scale).rounded()), w = h + 2
+        guard h > 4 else { return nil }
+        let r = Float(h) / 2, a = Float(wire * scale) / 2, wireW = a * 2
+        let tx = Float(tilt.x), ty = Float(tilt.y)
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        // Light, normalised once.
+        var l = SIMD3<Float>(-0.35 + tx * 1.2, -0.75 + ty * 1.2, 0.65)
+        l /= (l * l).sum().squareRoot()
+        var hv = l + SIMD3<Float>(0, 0, 1)
+        hv /= (hv * hv).sum().squareRoot()
+        for y in 0..<h {
+            for x in 0..<w {
+                let pxx = Float(x) + 0.5 - Float(w) / 2, pyy = Float(y) + 0.5 - r
+                let qx = max(abs(pxx) - 1, 0), qy = pyy
+                let len = max((qx * qx + qy * qy).squareRoot(), 0.0001)
+                let d = len - r
+                let outer = 1 - smooth(-1.2, 0.2, d)
+                if outer <= 0 { continue }
+                let gx = (pxx < 0 ? -qx : qx) / len, gy = qy / len
+                let onWire = smooth(-wireW - 0.8, -wireW + 0.8, d)
+                // Floor.
+                let depth = -d - wireW
+                let shade = smooth(0, r * 0.75, depth)
+                let topness = min(1, max(0, 0.5 - pyy / Float(h)))
+                let fl = 0.012 + (0.085 - 0.012) * shade * (1 - 0.75 * topness)
+                // Wire.
+                let tt = min(1, max(-1, (d + a) / a))
+                let nz = max(1 - tt * tt, 0).squareRoot()
+                let n = SIMD3<Float>(gx * tt, gy * tt, nz)
+                let refl = SIMD3<Float>(2 * nz * n.x, 2 * nz * n.y, 2 * nz * nz - 1)
+                let up = -refl.y + ty * 0.9, side = refl.x - tx * 0.9
+                var box = smooth(0.25, 0.55, up) * (1 - smooth(0.80, 0.98, up))
+                box *= 1 - 0.35 * smooth(0.2, 0.9, abs(side))
+                let horizon = 1 - smooth(0, 0.22, abs(up + 0.02))
+                let ground = smooth(0.1, 0.8, -up) * 0.30
+                let env = 0.16 + box * 0.95 + ground - horizon * 0.12
+                let spec = powf(max((n * hv).sum(), 0), 90) * 1.3
+                var lum = env * (0.55 + 0.45 * nz) + spec
+                lum *= smooth(1.0, 0.72, abs(tt)) * 0.9 + 0.1
+                let steel = powf(min(1, max(0, lum * 0.94)), 1 / 1.6)
+                let c = fl + (steel - fl) * onWire
+                let v = UInt8(min(255, max(0, c * outer * 255)))
+                let i = (y * w + x) * 4
+                px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = UInt8(outer * 255)
+            }
+        }
+        return px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+        }
     }
 }
