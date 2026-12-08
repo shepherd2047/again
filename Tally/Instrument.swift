@@ -12,53 +12,74 @@ import CoreMotion
 //
 // List rows use none of these surfaces: they are text and one disc on the bare background.
 
-/// Lettering that smoulders rather than burns: a slightly dusty vermilion along the line, lifting to a
-/// soft orange at the very end, with faint warmer patches that drift slowly from left to right while the
-/// whole thing breathes. Small and slow on purpose; still when Reduce Motion is on.
+/// Lettering that burns like embers: a dusty vermilion line, soft orange at its end, with warm patches
+/// that appear, wander and die irregularly, a fast small flicker on top, and now and then a short flare.
+/// Driven by smooth noise, so it never repeats and never pulses as a whole. Still under Reduce Motion.
 enum Ember {
-    private static let cool = SIMD3<Double>(0.878, 0.290, 0.180)   // E04A2E
-    private static let warm = SIMD3<Double>(0.945, 0.590, 0.320)   // F1964F
+    private static let cool = SIMD3<Double>(0.860, 0.270, 0.165)   // DB452A
+    private static let warm = SIMD3<Double>(0.955, 0.610, 0.320)   // F49C52
 
     private static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
         let t = min(1, max(0, (x - a) / (b - a)))
         return t * t * (3 - 2 * t)
     }
 
-    /// How warm the letters are at `x` (0 leading … 1 trailing) at time `t` seconds.
-    private static func heat(_ x: Double, _ t: Double) -> Double {
-        let end = smooth(0.78, 1.0, x) * 0.85
-        let drift = pow(0.5 + 0.5 * sin(2 * .pi * (1.6 * x - t / 7.0)), 3)
-        let second = pow(0.5 + 0.5 * sin(2 * .pi * (0.9 * x - t / 11.0 + 0.37)), 4)
-        return min(1, end + 0.32 * drift + 0.18 * second)
+    private static func hash(_ i: Int, _ j: Int) -> Double {
+        var h = UInt64(bitPattern: Int64(i &* 374761393 &+ j &* 668265263))
+        h = (h ^ (h >> 13)) &* 1274126177
+        h ^= h >> 16
+        return Double(h & 0xFFFF) / 65535
     }
 
-    /// Breathing, 0.86 … 1: two slow sines that never quite line up.
-    static func breath(_ t: Double) -> Double {
-        0.93 + 0.045 * sin(2 * .pi * t / 3.9) + 0.025 * sin(2 * .pi * t / 2.3 + 1.1)
+    /// Smooth value noise, 0 … 1.
+    static func noise(_ x: Double, _ y: Double) -> Double {
+        let xi = Int(floor(x)), yi = Int(floor(y))
+        let fx = x - floor(x), fy = y - floor(y)
+        let u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
+        let a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1)
+        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+    }
+
+    /// How hot the letters are at `x` (0 leading … 1 trailing) at time `t` seconds.
+    private static func heat(_ x: Double, _ t: Double) -> Double {
+        let end = smooth(0.80, 1.0, x) * 0.5
+        // Patches: slow shapes that wander right; squared so most of the line stays cool.
+        let patch = pow(noise(x * 3.4 - t * 0.45, t * 0.55), 3.0) * 1.25
+        // Flicker: finer and much faster, scales the patches rather than the whole line.
+        let flicker = 0.45 + 1.0 * noise(x * 9 + 17, t * 3.4)
+        // Flares: rare, short, somewhere along the line.
+        let when = pow(noise(t * 1.7, 91), 7) * 6
+        let where_ = noise(t * 0.23, 33)
+        let flare = when * exp(-pow((x - where_) / 0.12, 2))
+        return min(1, max(0, end + patch * flicker + flare - 0.06))
     }
 
     static func text(at t: Double) -> LinearGradient {
-        let b = breath(t)
-        let stops = (0...12).map { i -> Gradient.Stop in
-            let x = Double(i) / 12
-            let c = (cool + (warm - cool) * heat(x, t)) * b
-            return .init(color: Color(red: min(1, c.x), green: min(1, c.y), blue: min(1, c.z)), location: x)
+        let stops = (0...24).map { i -> Gradient.Stop in
+            let x = Double(i) / 24
+            let c = cool + (warm - cool) * heat(x, t)
+            return .init(color: Color(red: c.x, green: c.y, blue: c.z), location: x)
         }
         return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
     }
+
+    /// The lamp under the glass: a small irregular flutter, about ±4 %.
+    static func lamp(_ t: Double) -> Double {
+        (noise(t * 2.6, 7) - 0.5) * 0.06 + (noise(t * 7.5, 19) - 0.5) * 0.03
+    }
 }
 
-/// The primary button's label: ember lettering with one small glow, redrawn about 15 times a second.
+/// The primary button's label: ember lettering with one small glow, redrawn about 20 times a second.
 struct EmberText: View {
     let title: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduceMotion)) { ctx in
-            let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
+            let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
             Text(title)
                 .foregroundStyle(Ember.text(at: t))
-                .shadow(color: Color(UIColor(hex: 0xE8502E)).opacity(0.25 + 0.25 * (Ember.breath(t) - 0.86) / 0.14), radius: 5)
+                .shadow(color: Color(UIColor(hex: 0xE8502E, alpha: 0.42)), radius: 5)
         }
     }
 }
@@ -421,9 +442,9 @@ struct GlassPill: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // The lamp under the glass breathes with the lettering.
-        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduceMotion)) { ctx in
-            pill.brightness(reduceMotion ? 0 : (Ember.breath(ctx.date.timeIntervalSinceReferenceDate) - 0.93) * 0.9)
+        // The lamp under the glass flutters a little, irregularly.
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
+            pill.brightness(reduceMotion ? 0 : Ember.lamp(ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)))
         }
     }
 
