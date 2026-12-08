@@ -71,10 +71,10 @@ struct BigButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Group {
+                if fill == .accent { EmberText(title: title) } else { Text(title).foregroundStyle(Color.tallyInk) }
+            }
                 .font(.display(20, .bold))
-                .foregroundStyle(fill == .accent ? AnyShapeStyle(Ember.text) : AnyShapeStyle(Color.tallyInk))
-                .shadow(color: fill == .accent ? Color(UIColor(hex: 0xE8502E, alpha: 0.45)) : .clear, radius: 5)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 16)

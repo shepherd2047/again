@@ -12,17 +12,55 @@ import CoreMotion
 //
 // List rows use none of these surfaces: they are text and one disc on the bare background.
 
-/// Lettering that smoulders rather than burns: an even, slightly dusty vermilion for most of the line,
-/// with one or two faint warmer patches, lifting to a soft orange only at the very end.
+/// Lettering that smoulders rather than burns: a slightly dusty vermilion along the line, lifting to a
+/// soft orange at the very end, with faint warmer patches that drift slowly from left to right while the
+/// whole thing breathes. Small and slow on purpose; still when Reduce Motion is on.
 enum Ember {
-    static let text = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xE04A2E)), location: 0.00),
-                                             .init(color: Color(UIColor(hex: 0xE5502F)), location: 0.30),
-                                             .init(color: Color(UIColor(hex: 0xEA5A34)), location: 0.40),
-                                             .init(color: Color(UIColor(hex: 0xE24C2E)), location: 0.55),
-                                             .init(color: Color(UIColor(hex: 0xE65633)), location: 0.80),
-                                             .init(color: Color(UIColor(hex: 0xEE7E44)), location: 0.90),
-                                             .init(color: Color(UIColor(hex: 0xF0924E)), location: 1.00)],
-                                     startPoint: .leading, endPoint: .trailing)
+    private static let cool = SIMD3<Double>(0.878, 0.290, 0.180)   // E04A2E
+    private static let warm = SIMD3<Double>(0.945, 0.590, 0.320)   // F1964F
+
+    private static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let t = min(1, max(0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+    }
+
+    /// How warm the letters are at `x` (0 leading … 1 trailing) at time `t` seconds.
+    private static func heat(_ x: Double, _ t: Double) -> Double {
+        let end = smooth(0.78, 1.0, x) * 0.85
+        let drift = pow(0.5 + 0.5 * sin(2 * .pi * (1.6 * x - t / 7.0)), 3)
+        let second = pow(0.5 + 0.5 * sin(2 * .pi * (0.9 * x - t / 11.0 + 0.37)), 4)
+        return min(1, end + 0.32 * drift + 0.18 * second)
+    }
+
+    /// Breathing, 0.86 … 1: two slow sines that never quite line up.
+    static func breath(_ t: Double) -> Double {
+        0.93 + 0.045 * sin(2 * .pi * t / 3.9) + 0.025 * sin(2 * .pi * t / 2.3 + 1.1)
+    }
+
+    static func text(at t: Double) -> LinearGradient {
+        let b = breath(t)
+        let stops = (0...12).map { i -> Gradient.Stop in
+            let x = Double(i) / 12
+            let c = (cool + (warm - cool) * heat(x, t)) * b
+            return .init(color: Color(red: min(1, c.x), green: min(1, c.y), blue: min(1, c.z)), location: x)
+        }
+        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+/// The primary button's label: ember lettering with one small glow, redrawn about 15 times a second.
+struct EmberText: View {
+    let title: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduceMotion)) { ctx in
+            let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
+            Text(title)
+                .foregroundStyle(Ember.text(at: t))
+                .shadow(color: Color(UIColor(hex: 0xE8502E)).opacity(0.25 + 0.25 * (Ember.breath(t) - 0.86) / 0.14), radius: 5)
+        }
+    }
 }
 
 extension Color {
@@ -380,8 +418,16 @@ extension View {
 struct GlassPill: View {
     private var tilt = Tilt.shared
     @Environment(\.displayScale) private var scale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // The lamp under the glass breathes with the lettering.
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduceMotion)) { ctx in
+            pill.brightness(reduceMotion ? 0 : (Ember.breath(ctx.date.timeIntervalSinceReferenceDate) - 0.93) * 0.9)
+        }
+    }
+
+    private var pill: some View {
         var t = CGPoint(x: tilt.x, y: tilt.y)
         #if DEBUG
         if let v = UserDefaults.standard.string(forKey: "bezelTilt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 2 {
