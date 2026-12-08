@@ -1,3 +1,26 @@
+# Again design language v2: "Instrument" (proposal, awaiting approval)
+
+The page is `index.html` (published: https://claude.ai/artifact/4Aia1zd5daVb9a3DnSde8y). The earlier flat proposal is kept as `v1-flat.html`; everything below this section describes v1 and is superseded.
+
+**One material per role**
+- Ground: bare dark background. Lists and text. No surface on rows.
+- Plate: anodised metal (photo, 9-slice). The one thing being operated; at most one per screen.
+- Window: sunken black floor in a polished round wire (computed per pixel, tilt-driven). Every readout: ruler, charts, calendar, stats, timers.
+- Key: matte round or pill key. Cream = the chosen value only; dark = other options and minor actions.
+- Glass: native Liquid Glass. Only controls floating over content: tab bar, bottom action bar, top-right more button.
+- Object: photographs of real gym objects (plates), only inside the plate.
+- Wire is the only edge: windows and the chosen key, 2 pt everywhere.
+
+**One job per colour**: cream = text and "chosen"; vermilion = "now"; hot-metal gradient = the one primary action's lettering; amber = record.
+
+**Motion**: things move only when the user moves them (tilt, drag, press). Running timers are the one exception.
+
+**Open decisions for the user**: A primary button material (recommended: glass body + hot lettering), B dark only, C equipment without photos left empty, D list groups without plates.
+
+The 12 places where the current prototype breaks these rules are listed in section 5 of the page.
+
+---
+
 # Again design language (proposal, 2026-12-07)
 
 Status: **design only, awaiting independent design audit, then user approval.** No app code changed.
