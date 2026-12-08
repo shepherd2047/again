@@ -38,7 +38,7 @@ extension View {
     func bezel() -> some View {
         background {
             Image("RulerBezel")
-                .resizable(capInsets: EdgeInsets(top: 0, leading: 44, bottom: 0, trailing: 44), resizingMode: .stretch)
+                .resizable(capInsets: EdgeInsets(top: 0, leading: 32, bottom: 0, trailing: 32), resizingMode: .stretch)
                 .allowsHitTesting(false)
         }
     }

@@ -596,7 +596,7 @@ struct WorkoutView: View {
             }
             .padding(.top, 2)
             if fields.contains(.weight) {
-                WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.weightKg, unit: unit, height: 66) { v in
+                WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.weightKg, unit: unit, height: 52) { v in
                     store.updateSet(ex.id, s.id) { $0.weightKg = v }
                 }
                 .id(key)
@@ -1126,10 +1126,10 @@ struct WeightRuler: View {
                 .offset(y: (i % 4 == 0 ? 14 : major ? 16.5 : 18) * k)
             if i % 4 == 0 {
                 Text(Fmt.number(Double(i) * step))
-                    .font(.text(12, .medium).monospacedDigit())
+                    .font(.text(11, .medium).monospacedDigit())
                     .foregroundStyle(Color.white.opacity(0.6))
                     .fixedSize()
-                    .offset(y: -13 * k)
+                    .offset(y: -12 * k)
             }
             if last {
                 Circle().strokeBorder(Color.tallyMuted, lineWidth: 1.5)
