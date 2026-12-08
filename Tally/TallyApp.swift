@@ -4,12 +4,22 @@ import UIKit
 @main
 struct TallyApp: App {
     @State private var store = Store()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
                 .tint(.tallyAccent)
+        }
+        // Write pending changes before the app can be suspended or killed. Inactive starts the
+        // write; background waits for it to finish.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .inactive: store.flushSave(wait: false)
+            case .background: store.flushSave(wait: true)
+            default: break
+            }
         }
     }
 }
@@ -52,6 +62,12 @@ struct RootView: View {
             if tab == .workout { store.rest.acknowledgeFinish() }
         }
         .fullScreenCover(item: $store.summary) { SummarySheet(workout: $0) }
+        .alert("Workout data", isPresented: Binding(get: { store.storageProblem != nil },
+                                                    set: { if !$0 { store.storageProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.storageProblem ?? "")
+        }
         .onAppear { applyAppearance() }
         .onChange(of: store.settings.appearance) { applyAppearance() }
     }
