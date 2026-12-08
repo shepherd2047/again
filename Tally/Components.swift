@@ -73,8 +73,9 @@ struct BigButton: View {
         Button(action: action) {
             Text(title)
                 .font(.display(20, .bold))
-                .foregroundStyle(fill == .accent ? Color.tallyAccent : Color.tallyInk)
-                .shadow(color: fill == .accent ? Color.tallyAccent.opacity(0.55) : .clear, radius: 7)
+                .foregroundStyle(fill == .accent ? AnyShapeStyle(Ember.text) : AnyShapeStyle(Color.tallyInk))
+                .shadow(color: fill == .accent ? Color(UIColor(hex: 0xFFB04A, alpha: 0.55)) : .clear, radius: 2.5)
+                .shadow(color: fill == .accent ? Color(UIColor(hex: 0xFF3A14, alpha: 0.75)) : .clear, radius: 11, y: 2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 16)

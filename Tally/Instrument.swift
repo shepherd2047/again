@@ -12,6 +12,16 @@ import CoreMotion
 //
 // List rows use none of these surfaces: they are text and one disc on the bare background.
 
+/// Lettering lit from below like an ember: deep red at the top of the letters, through vermilion and
+/// orange, to a hot yellow where they sit nearest the lamp.
+enum Ember {
+    static let text = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xE2260F)), location: 0.0),
+                                             .init(color: Color(UIColor(hex: 0xFF4A1C)), location: 0.38),
+                                             .init(color: Color(UIColor(hex: 0xFF8A2A)), location: 0.68),
+                                             .init(color: Color(UIColor(hex: 0xFFD66B)), location: 1.0)],
+                                     startPoint: .top, endPoint: .bottom)
+}
+
 extension Color {
     /// Records only: the amber peak.
     static let tallyRecord = Color(UIColor { $0.userInterfaceStyle == .dark
@@ -438,9 +448,16 @@ enum GlassPillImage {
                 var box = smooth(0.18, 0.50, up) * (1 - smooth(0.70, 0.99, up))
                 box *= 1 - 0.3 * smooth(0.3, 1.0, abs(side))
                 let hot = smooth(0.55, 1.0, lamp)
-                var c = SIMD3<Float>(1.0, 0.25, 0.09) * lamp + SIMD3<Float>(1.0, 0.75, 0.45) * (0.35 * hot)
-                c += SIMD3<Float>(1, 1, 1) * (0.10 * box)
-                let a = min(1, smoke + lamp * 0.6 + 0.10 * box) * alpha
+                // The filament itself: a thin yellow-white core just inside the lower rim.
+                let core = smooth(0.02, 0.07, u) * smooth(0.16, 0.08, u) * smooth(0.35, 0.95, gy)
+                var c = SIMD3<Float>(1.0, 0.22, 0.07) * lamp + SIMD3<Float>(1.0, 0.70, 0.35) * (0.40 * hot)
+                c += SIMD3<Float>(1.0, 0.90, 0.60) * (0.85 * core)
+                // Glass detail: the softbox on the upper shoulder, and a second, thinner inner reflection
+                // below it, as thick glass shows.
+                c += SIMD3<Float>(1, 1, 1) * (0.16 * box)
+                let inner = smooth(0.30, 0.36, u) * smooth(0.46, 0.38, u) * smooth(0.2, 0.95, -gy)
+                c += SIMD3<Float>(1.0, 0.86, 0.80) * (0.10 * inner)
+                let a = min(1, smoke + lamp * 0.6 + core + 0.16 * box + 0.1 * inner) * alpha
                 c = c * alpha + SIMD3<Float>(0.02, 0.018, 0.016) * (smoke * alpha)
                 let i = (y * w + x) * 4
                 px[i] = UInt8(min(255, max(0, min(c.x, a) * 255)))
