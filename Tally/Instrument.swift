@@ -346,10 +346,24 @@ enum WireBezelImage {
 }
 
 
-/// The primary button: a pill of vermilion glass, computed per pixel like the bezel. The surface is a
-/// cushion (flat across the middle, rolling off at the rim); it is lit from above, reflects the same
-/// softbox as the bezel along its upper shoulder, glows along the lower shoulder where light comes
-/// back through the glass, and has a bright fresnel line at the rim. The reflection follows the tilt.
+/// The primary button: smoked glass lit from inside. Real Liquid Glass underneath; over it one
+/// computed layer (a dark tint, a vermilion light pooled along the lower edge as if a lamp sat under
+/// the glass, a faint softbox on the upper shoulder) and the same polished wire as the bezel.
+/// The red is light, not paint: the label carries the accent, the button stays dark.
+extension View {
+    @ViewBuilder
+    func primaryGlass() -> some View {
+        let lit = self
+            .background { GlassPill().allowsHitTesting(false) }
+            .overlay { WireBezel(floor: false, wire: 2).allowsHitTesting(false) }
+        if #available(iOS 26.0, *) {
+            lit.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            lit.background { Capsule().fill(.ultraThinMaterial) }
+        }
+    }
+}
+
 struct GlassPill: View {
     private var tilt = Tilt.shared
     @Environment(\.displayScale) private var scale
@@ -368,7 +382,7 @@ struct GlassPill: View {
                     .resizable(capInsets: EdgeInsets(top: r, leading: r, bottom: r, trailing: r), resizingMode: .stretch)
             }
         }
-        .shadow(color: Color(UIColor(hex: 0xC8321A, alpha: 0.45)), radius: 12, y: 6)
+        .shadow(color: Color(UIColor(hex: 0xFF4B2B, alpha: 0.35)), radius: 10, y: 5)
         .onAppear { tilt.start() }
         .onDisappear { tilt.stop() }
     }
@@ -398,13 +412,6 @@ enum GlassPillImage {
         let r = Float(h) / 2 - 1
         let tx = Float(tilt.x), ty = Float(tilt.y)
         var px = [UInt8](repeating: 0, count: w * h * 4)
-        var l = SIMD3<Float>(-0.3 + tx * 1.2, -0.8 + ty * 1.2, 0.6)
-        l /= (l * l).sum().squareRoot()
-        var hv = l + SIMD3<Float>(0, 0, 1)
-        hv /= (hv * hv).sum().squareRoot()
-        let base = SIMD3<Float>(0.86, 0.20, 0.10)       // vermilion, a little deeper than the accent
-        let deep = SIMD3<Float>(0.50, 0.07, 0.04)
-        let glowC = SIMD3<Float>(1.00, 0.50, 0.26)
         for y in 0..<h {
             for x in 0..<w {
                 let pxx = Float(x) + 0.5 - Float(w) / 2, pyy = Float(y) + 0.5 - Float(h) / 2
@@ -414,37 +421,32 @@ enum GlassPillImage {
                 let alpha = 1 - smooth(-1.0, 0.3, d)
                 if alpha <= 0 { continue }
                 let gx = (pxx < 0 ? -qx : qx) / len, gy = qy / len
-                // Cushion: u is 0 at the rim, 1 on the centre line; the slope dies away quickly inward.
-                let u = min(1, max(0, -d / r))
+                let u = min(1, max(0, -d / r))                       // 0 at the rim, 1 on the centre line
                 let m = powf(1 - u, 2.4) * 0.96
                 let nz = (1 - m * m).squareRoot()
                 let n = SIMD3<Float>(gx * m, gy * m, nz)
                 let refl = SIMD3<Float>(2 * nz * n.x, 2 * nz * n.y, 2 * nz * nz - 1)
                 let up = -refl.y + ty * 0.9, side = refl.x - tx * 0.9
-                // Body: deeper toward the rim and toward the bottom.
-                let vert = pyy / Float(h)                                 // -0.5 top … 0.5 bottom
-                var c = deep + (base - deep) * (0.35 + 0.65 * smooth(0.0, 0.55, u))
-                c *= 1.06 - 0.22 * (vert + 0.5)
-                // Softbox along the upper shoulder.
+                // Smoke: darker toward the rim.
+                let smoke = 0.34 + 0.30 * (1 - smooth(0.0, 0.6, u))
+                // The lamp under the glass: a hot line hugging the lower rim, a wide soft pool above it.
+                let below = smooth(-0.15, 0.85, gy)
+                let line = smooth(0.30, 0.04, u) * below
+                let pool = smooth(0.95, 0.15, u) * below * 0.35
+                let lamp = min(1, line + pool) * (1 - 0.35 * smooth(0.5, 1.0, abs(gx)))
+                // Softbox on the upper shoulder, faint.
                 var box = smooth(0.18, 0.50, up) * (1 - smooth(0.70, 0.99, up))
                 box *= 1 - 0.3 * smooth(0.3, 1.0, abs(side))
-                c += SIMD3<Float>(1, 0.96, 0.94) * (0.42 * box)
-                // Light returning through the glass along the lower shoulder.
-                let glow = smooth(0.10, 0.75, n.y) * (1 - smooth(0.80, 1.0, m))
-                c += glowC * (0.50 * glow)
-                // A faint broad sheen over the upper half of the flat face.
-                c += SIMD3<Float>(1, 1, 1) * (0.07 * smooth(0.25, -0.45, vert) * smooth(0.2, 0.7, u))
-                // Fresnel line at the rim, strongest on top; a dark seat line at the very edge below.
-                let fres = powf(1 - nz, 3)
-                c += SIMD3<Float>(1, 0.9, 0.85) * (0.55 * fres * smooth(-0.2, 0.9, -n.y))
-                c *= 1 - 0.45 * fres * smooth(0.0, 0.9, n.y)
-                // Point light.
-                c += SIMD3<Float>(1, 1, 1) * (powf(max((n * hv).sum(), 0), 70) * 0.55)
+                let hot = smooth(0.55, 1.0, lamp)
+                var c = SIMD3<Float>(1.0, 0.25, 0.09) * lamp + SIMD3<Float>(1.0, 0.75, 0.45) * (0.35 * hot)
+                c += SIMD3<Float>(1, 1, 1) * (0.10 * box)
+                let a = min(1, smoke + lamp * 0.6 + 0.10 * box) * alpha
+                c = c * alpha + SIMD3<Float>(0.02, 0.018, 0.016) * (smoke * alpha)
                 let i = (y * w + x) * 4
-                px[i] = UInt8(min(255, max(0, c.x * alpha * 255)))
-                px[i + 1] = UInt8(min(255, max(0, c.y * alpha * 255)))
-                px[i + 2] = UInt8(min(255, max(0, c.z * alpha * 255)))
-                px[i + 3] = UInt8(alpha * 255)
+                px[i] = UInt8(min(255, max(0, min(c.x, a) * 255)))
+                px[i + 1] = UInt8(min(255, max(0, min(c.y, a) * 255)))
+                px[i + 2] = UInt8(min(255, max(0, min(c.z, a) * 255)))
+                px[i + 3] = UInt8(a * 255)
             }
         }
         return px.withUnsafeMutableBytes { buf in

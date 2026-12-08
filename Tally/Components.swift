@@ -73,13 +73,13 @@ struct BigButton: View {
         Button(action: action) {
             Text(title)
                 .font(.display(20, .bold))
-                .foregroundStyle(fill == .accent ? Color.white : Color.tallyInk)
+                .foregroundStyle(fill == .accent ? Color.tallyAccent : Color.tallyInk)
+                .shadow(color: fill == .accent ? Color.tallyAccent.opacity(0.55) : .clear, radius: 7)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
                 .frame(height: 62)
-                .background { if fill == .accent { GlassPill().allowsHitTesting(false) } }
                 .modifier(PlainGlassIf(on: fill != .accent))
                 .contentShape(Capsule())
         }
@@ -224,6 +224,6 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 private struct PlainGlassIf: ViewModifier {
     let on: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if on { content.glass(Capsule()) } else { content }
+        if on { content.glass(Capsule()) } else { content.primaryGlass() }
     }
 }
