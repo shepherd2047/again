@@ -75,6 +75,34 @@ summary{cursor:pointer;font-weight:600;font-size:17px;min-height:30px}
 .pair img{width:288px;max-width:100%;border-radius:38px;display:block}
 .why{max-width:62ch;font-size:15.5px}
 .why li{margin:4px 0}
+/* ---------- direction B: glass and light ---------- */
+.ph.g{background:radial-gradient(130% 55% at 50% -8%,var(--glow,#3b2a22) 0%,#15110f 48%,#0a0909 100%)}
+.ph.g .body{bottom:0;padding:0 22px}
+.g-glass{background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 32px rgba(0,0,0,.4)}
+.g-tabs{position:absolute;left:22px;right:22px;bottom:24px;height:62px;border-radius:31px;display:flex;justify-content:space-around;align-items:center;padding:0 6px}
+.g-tabs span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:rgba(247,243,236,.62);flex:1;padding:7px 0;border-radius:25px}
+.g-tabs span.on{color:#fff;font-weight:600;background:rgba(255,255,255,.14)}
+.g-tabs svg{width:22px;height:22px}
+.g-bar{position:absolute;left:22px;right:22px;bottom:98px;display:flex;gap:10px}
+.g-pri{flex:1;height:58px;border-radius:29px;background:linear-gradient(180deg,#fff,#EBE3D6);color:#151312;font:700 18px 'Funnel Display',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.g-pri svg{width:18px;height:18px}
+.g-rnd{width:58px;height:58px;border-radius:29px;display:grid;place-items:center;flex:none;color:#fff}
+.g-rnd.s{width:44px;height:44px}.g-rnd svg{width:21px;height:21px}
+.g-h1{font:700 44px/1 'Funnel Display',sans-serif;letter-spacing:-.035em}
+.g-h2{font:700 24px/1.1 'Funnel Display',sans-serif;letter-spacing:-.02em}
+.g-lab{font:600 13px 'Funnel Sans',sans-serif;color:rgba(247,243,236,.55)}
+.g-row{display:flex;align-items:center;gap:14px;min-height:48px}
+.g-hl{height:1px;background:rgba(255,255,255,.08)}
+.g-tile{width:36px;height:36px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:grid;place-items:center;flex:none}
+.g-tile svg{width:22px;height:22px}
+.g-now{border-radius:28px;padding:14px 18px 16px;margin:6px -8px 0;background:linear-gradient(180deg,rgba(255,75,43,.2),rgba(255,255,255,.05) 62%);box-shadow:inset 0 0 0 1px rgba(255,130,100,.32)}
+.g-ticks{height:40px;position:relative;margin:8px -18px 0;background-image:repeating-linear-gradient(90deg,rgba(247,243,236,.75) 0,rgba(247,243,236,.75) 1.5px,transparent 1.5px,transparent 13px);background-size:100% 22px;background-repeat:no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent)}
+.g-ticks::after{content:"";position:absolute;left:50%;top:-4px;width:3px;height:34px;border-radius:2px;background:var(--a-acc);margin-left:-1.5px}
+.g-reps{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font:600 19px 'Funnel Display',sans-serif;color:rgba(247,243,236,.3)}
+.g-reps b{width:46px;height:46px;border-radius:23px;background:#fff;color:#151312;display:grid;place-items:center;font-size:23px}
+.g .p{width:9px;height:9px;border-radius:4.5px}
+.gtrio{display:flex;flex-wrap:wrap;gap:26px 30px;margin:22px 0 14px}
+.gtrio figure{margin:0}.gtrio figcaption{font-size:14px;color:var(--sub);margin-bottom:10px}
 /* ---------- the app's own parts (dark app tokens, fixed) ---------- */
 .app{--a-bg:#121110;--a-card:#1F1D1B;--a-step:#2D2A27;--a-groove:#0A0908;--a-ink:#F7F3EC;--a-sub:#ADA79E;--a-faint:#625C56;
   --a-line:rgba(247,243,236,.08);--a-acc:#FF4B2B;--a-rec:#F2B441;--a-cream:#F6F0E6;--a-oncream:#151312;
@@ -215,9 +243,18 @@ summary{cursor:pointer;font-weight:600;font-size:17px;min-height:30px}
  <div class="wrap">
   <h1>Again: one form per object</h1>
   <p class="lede">Today the app draws a workout five ways, an exercise eight ways and a set nine ways, and it uses the same raised card for a plan, a past session, a set and a button. This proposal gives each of six objects one shape that means the same thing on every screen, five kinds of control with one look each, and a flat surface recipe that costs one layer instead of about ten.</p>
-  <nav class="nav scroll" aria-label="Sections"><a href="#alphabet">The six forms</a><a href="#inventory">Inventory</a><a href="#model">Object model</a><a href="#dictionary">Every concept</a><a href="#grammar">Visual grammar</a><a href="#interaction">Interaction</a><a href="#screens">Screens redrawn</a><a href="#perf">Render budget</a><a href="#open">Open questions</a></nav>
+  <nav class="nav scroll" aria-label="Sections"><a href="#glass">方向 B</a><a href="#alphabet">The six forms</a><a href="#inventory">Inventory</a><a href="#model">Object model</a><a href="#dictionary">Every concept</a><a href="#grammar">Visual grammar</a><a href="#interaction">Interaction</a><a href="#screens">Screens redrawn</a><a href="#perf">Render budget</a><a href="#open">Open questions</a></nav>
  </div>
 </header>
+
+<section class="band" id="glass">
+ <div class="wrap">
+  <h2>方向 B：玻璃与光</h2>
+  <p>上一版（下方）的灰色扁平卡片被否了，这一版换掉皮肤，保留语法。三条规则：<b>内容不装盒子</b>，训练、动作、组直接排在深色背景上，靠字号和留白分层；<b>只有悬浮的控件是玻璃</b>（底部按钮、标签栏、圆形按钮），内容从它下面滚过；<b>光代表状态</b>，训练进行中时整屏顶部透出朱红色的光，当前这一组是唯一带颜色的面板。</p>
+  <div class="gtrio" id="gtrio"></div>
+  <p class="sub">六种形状没变：日期戳＝训练，空心点阵加播放键＝模板，器械图标＝动作，编号圆点＝组，琥珀色 ▲＝纪录，竖条＝某一天。渲染成本：列表行没有任何背景层；玻璃每屏最多 4 块，用系统自带的玻璃材质（iOS 26 的 glassEffect，旧系统退回 ultraThinMaterial），不随列表重复。这三屏是代码画的草图，没有在手机上验证过效果。</p>
+ </div>
+</section>
 
 <section class="band" id="alphabet">
  <div class="wrap">
@@ -401,6 +438,47 @@ const phone=(body,{tab,bar,sheet}={})=>`<div class="phw"><div class="ph app"><di
 const week=(days,today)=>`<div class="week">${days.map((h,i)=>`<div class="${i===today?'today':''}"><i class="${h?'':'z'}" style="height:${h}px;${h<0?'background:var(--a-rec);height:'+(-h)+'px':''}"></i>${'MTWTFSS'[i]}</div>`).join('')}</div>`;
 
 
+
+/* ---------- direction B ---------- */
+const gt=e=>`<span class="g-tile">${ic(e)}</span>`;
+const gtabs=on=>`<div class="g-tabs g-glass">${[['Workout','t-work'],['Dashboard','t-dash'],['History','t-hist'],['Progress','t-prog']].map(([t,i])=>`<span class="${t===on?'on':''}">${ic(i)}${t}</span>`).join('')}</div>`;
+const gphone=(body,{glow,bar,tab})=>`<div class="phw"><div class="ph app g" style="--glow:${glow}"><div class="sb"><span>9:41</span><span>●●● ▮</span></div><div class="body">${body}</div><div class="g-bar">${bar}</div>${gtabs(tab)}</div></div>`;
+const grnd=(i,c='')=>`<span class="g-rnd g-glass ${c}">${ic(i)}</span>`;
+const gset=(st,n,w,r,right='')=>`<div class="g-row" style="padding-left:50px">${mk(st,n)}${val(w,r)}<span class="sp"></span><span class="t-meta">${right}</span></div>`;
+const G={};
+G.start=gphone(`
+ <div class="row" style="margin-top:4px"><span class="g-lab" style="font-size:14px">Monday, December 7</span><span class="sp"></span>${grnd('gear','s')}</div>
+ <div style="margin:6px -6px 0">${week([0,0,0,0,0,0,0].map((h,i)=>i?0:-34),0)}</div>
+ <div class="g-lab" style="margin-top:8px"><b style="color:#fff">1 of 3</b> this week</div>
+ <div class="g-lab" style="margin-top:26px">Up next</div>
+ <div class="g-h1" style="margin-top:4px">Push day</div>
+ <div class="t-meta" style="font-size:14px;margin:6px 0 10px">4 exercises · 12 sets · about 55 min</div>
+ ${[['barbell','Bench press'],['barbell','Overhead press'],['dumbbell','Incline dumbbell press'],['cable','Tricep pushdown']].map(([e,n])=>`<div class="g-row">${gt(e)}<span class="t-ex">${n}</span><span class="sp"></span>${pips(['nnn'])}</div>`).join('<div class="g-hl" style="margin-left:50px"></div>')}
+ <div class="row g-lab" style="margin-top:22px"><span>Templates</span><span class="sp"></span><span style="color:#fff">+ New</span></div>
+ ${[['Pull day','5 exercises · last Sat',['nnn','nnn','nnn','nnn','nnn']],['Leg day','4 exercises · today',['nnn','nnn','nnn','nnn']]].map(([n,m,g])=>`<div class="g-row" style="min-height:66px"><div><div class="g-h2">${n}</div><div class="t-meta">${m}</div></div><span class="sp"></span>${pips(g)}${ic('play').replace('<svg','<svg style="width:20px;height:20px;margin-left:6px"')}</div>`).join('<div class="g-hl"></div>')}`,
+ {glow:'#3b2a22',tab:'Workout',bar:`${grnd('plus')}<span class="g-pri">${ic('play')}Start Push day</span>`});
+G.live=gphone(`
+ <div class="row" style="margin:4px 0 14px">${stamp('14:05','live','live')}<div><div class="g-h2" style="font-size:21px">Leg day</div><div class="t-meta">7 sets left · about 22 min</div></div><span class="sp"></span>${grnd('more','s')}</div>
+ <div class="g-row">${gt('barbell')}<span class="g-h2">Squat</span><span class="sp"></span><span class="t-meta">2 of 3</span></div>
+ ${gset('done',1,105,5)}<div class="g-hl" style="margin-left:50px"></div>${gset('pr','',110,5,'beats 105 kg × 5')}
+ <div class="g-now"><div class="row">${mk('cur',3)}<span style="font:600 14px 'Funnel Sans',sans-serif;color:var(--a-acc)">Set 3</span><span class="sp"></span><span class="t-meta">last 105 kg × 5</span></div>
+  <div class="row" style="align-items:baseline;margin-top:8px"><span class="hero" style="font-size:76px">110<i>kg</i></span><span class="sp"></span><span class="t-meta">25 + 20 / side</span></div>
+  <div class="g-ticks"></div>
+  <div class="g-reps"><span>2</span><span>3</span><span style="color:rgba(247,243,236,.6)">4</span><b>5</b><span style="color:rgba(247,243,236,.6)">6</span><span>7</span><span>8</span></div></div>
+ <div class="g-row" style="margin-top:12px;min-height:56px">${gt('barbell')}<div><div class="t-ex">Romanian deadlift</div><div class="t-meta">Next · 90 kg × 8</div></div><span class="sp"></span>${pips(['nnn'])}</div><div class="g-hl" style="margin-left:50px"></div>
+ <div class="g-row" style="min-height:56px">${gt('machine')}<div><div class="t-ex">Calf raise</div><div class="t-meta">70 kg × 12</div></div><span class="sp"></span>${pips(['nnn'])}</div>`,
+ {glow:'#6a2416',tab:'Workout',bar:`${grnd('flag')}<span class="g-pri">Log set 3</span>`});
+G.detail=gphone(`
+ <div style="margin:4px 0 14px">${grnd('back','s')}</div>
+ <div class="row" style="gap:16px"><span class="stamp" style="width:auto"><b style="font-size:60px">7</b><small style="font-size:13px;margin-top:6px">Mon · Dec</small></span><div><div class="g-h1" style="font-size:40px">Leg day</div><div class="t-meta" style="font-size:14px;margin-top:6px">57 min · 11,215 kg · 12 sets · ${cnt(3)}</div></div></div>
+ <div class="g-row" style="margin-top:22px">${gt('barbell')}<span class="g-h2">Squat</span></div>
+ <div class="t-meta" style="padding-left:50px;margin:-4px 0 2px">“ Belt on the top set</div>
+ ${gset('pr','',105,5,'est. 123')}<div class="g-hl" style="margin-left:50px"></div>${gset('done',2,105,5,'est. 123')}<div class="g-hl" style="margin-left:50px"></div>${gset('done',3,105,5,'@ 8.5')}
+ <div class="g-row" style="margin-top:16px">${gt('barbell')}<span class="g-h2">Romanian deadlift</span></div>
+ ${gset('pr','',90,8,'est. 114')}<div class="g-hl" style="margin-left:50px"></div>${gset('done',2,90,8,'est. 114')}<div class="g-hl" style="margin-left:50px"></div>${gset('done',3,90,8,'est. 114')}
+ <div class="g-row" style="margin-top:16px">${gt('machine')}<span class="g-h2">Leg press</span></div>${gset('pr','',170,10,'est. 227')}`,
+ {glow:'#2f2a26',tab:'History',bar:`${grnd('more')}<span class="g-pri">Repeat</span>`});
+document.getElementById('gtrio').innerHTML=[['Start','start'],['Live workout','live'],['History detail','detail']].map(([t,k])=>`<figure><figcaption>${t}</figcaption>${G[k]}</figure>`).join('');
 /* ---------- dictionary ---------- */
 const D=[
  ['Things you do'],
