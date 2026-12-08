@@ -12,14 +12,18 @@ import CoreMotion
 //
 // List rows use none of these surfaces: they are text and one disc on the bare background.
 
-/// Lettering lit from below like an ember: deep red at the top of the letters, through vermilion and
-/// orange, to a hot yellow where they sit nearest the lamp.
+/// Lettering that burns like an ember, left to right and unevenly: deep red where it has cooled, a
+/// flare of orange a third of the way along, back to vermilion, then running hot to yellow at the end.
 enum Ember {
-    static let text = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xE2260F)), location: 0.0),
-                                             .init(color: Color(UIColor(hex: 0xFF4A1C)), location: 0.38),
-                                             .init(color: Color(UIColor(hex: 0xFF8A2A)), location: 0.68),
-                                             .init(color: Color(UIColor(hex: 0xFFD66B)), location: 1.0)],
-                                     startPoint: .top, endPoint: .bottom)
+    static let text = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xD81F0C)), location: 0.00),
+                                             .init(color: Color(UIColor(hex: 0xF2300F)), location: 0.16),
+                                             .init(color: Color(UIColor(hex: 0xFF7A22)), location: 0.31),
+                                             .init(color: Color(UIColor(hex: 0xFF4316)), location: 0.44),
+                                             .init(color: Color(UIColor(hex: 0xF03A12)), location: 0.60),
+                                             .init(color: Color(UIColor(hex: 0xFF8426)), location: 0.78),
+                                             .init(color: Color(UIColor(hex: 0xFFC24E)), location: 0.91),
+                                             .init(color: Color(UIColor(hex: 0xFFE07A)), location: 1.00)],
+                                     startPoint: .leading, endPoint: .trailing)
 }
 
 extension Color {
