@@ -72,7 +72,7 @@ struct BigButton: View {
     var body: some View {
         Button(action: action) {
             Group {
-                if fill == .accent { EmberText(title: title) } else { Text(title).foregroundStyle(Color.tallyInk) }
+                if fill == .accent { HotMetalText(title: title) } else { Text(title).foregroundStyle(Color.tallyInk) }
             }
                 .font(.display(20, .bold))
                 .lineLimit(1)
@@ -224,6 +224,6 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 private struct PlainGlassIf: ViewModifier {
     let on: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if on { content.glass(Capsule()) } else { content.primaryGlass() }
+        if on { content.glass(Capsule()) } else { content.metalPill() }
     }
 }

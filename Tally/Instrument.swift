@@ -12,74 +12,35 @@ import CoreMotion
 //
 // List rows use none of these surfaces: they are text and one disc on the bare background.
 
-/// Lettering that burns like embers: a dusty vermilion line, soft orange at its end, with warm patches
-/// that appear, wander and die irregularly, a fast small flicker on top, and now and then a short flare.
-/// Driven by smooth noise, so it never repeats and never pulses as a whole. Still under Reduce Motion.
-enum Ember {
-    private static let cool = SIMD3<Double>(0.860, 0.270, 0.165)   // DB452A
-    private static let warm = SIMD3<Double>(0.955, 0.610, 0.320)   // F49C52
+/// The primary button's lettering: cut through the metal and lit from behind like heated steel. A still
+/// gradient, deep red on the left warming to a muted orange on the right, a dark inner edge along the top
+/// of each letter (the thickness of the plate) and one faint warm halo on the metal around it.
+struct HotMetalText: View {
+    let title: String
 
-    private static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
-        let t = min(1, max(0, (x - a) / (b - a)))
-        return t * t * (3 - 2 * t)
-    }
+    private static let glow = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xC92712)), location: 0.00),
+                                                     .init(color: Color(UIColor(hex: 0xE33A1B)), location: 0.35),
+                                                     .init(color: Color(UIColor(hex: 0xEE5A2E)), location: 0.65),
+                                                     .init(color: Color(UIColor(hex: 0xF39350)), location: 1.00)],
+                                             startPoint: .leading, endPoint: .trailing)
 
-    private static func hash(_ i: Int, _ j: Int) -> Double {
-        var h = UInt64(bitPattern: Int64(i &* 374761393 &+ j &* 668265263))
-        h = (h ^ (h >> 13)) &* 1274126177
-        h ^= h >> 16
-        return Double(h & 0xFFFF) / 65535
-    }
-
-    /// Smooth value noise, 0 … 1.
-    static func noise(_ x: Double, _ y: Double) -> Double {
-        let xi = Int(floor(x)), yi = Int(floor(y))
-        let fx = x - floor(x), fy = y - floor(y)
-        let u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
-        let a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1)
-        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-    }
-
-    /// How hot the letters are at `x` (0 leading … 1 trailing) at time `t` seconds.
-    private static func heat(_ x: Double, _ t: Double) -> Double {
-        let end = smooth(0.80, 1.0, x) * 0.5
-        // Patches: slow shapes that wander right; squared so most of the line stays cool.
-        let patch = pow(noise(x * 3.4 - t * 0.45, t * 0.55), 3.0) * 1.25
-        // Flicker: finer and much faster, scales the patches rather than the whole line.
-        let flicker = 0.45 + 1.0 * noise(x * 9 + 17, t * 3.4)
-        // Flares: rare, short, somewhere along the line.
-        let when = pow(noise(t * 1.7, 91), 7) * 6
-        let where_ = noise(t * 0.23, 33)
-        let flare = when * exp(-pow((x - where_) / 0.12, 2))
-        return min(1, max(0, end + patch * flicker + flare - 0.06))
-    }
-
-    static func text(at t: Double) -> LinearGradient {
-        let stops = (0...24).map { i -> Gradient.Stop in
-            let x = Double(i) / 24
-            let c = cool + (warm - cool) * heat(x, t)
-            return .init(color: Color(red: c.x, green: c.y, blue: c.z), location: x)
-        }
-        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
-    }
-
-    /// The lamp under the glass: a small irregular flutter, about ±4 %.
-    static func lamp(_ t: Double) -> Double {
-        (noise(t * 2.6, 7) - 0.5) * 0.06 + (noise(t * 7.5, 19) - 0.5) * 0.03
+    var body: some View {
+        Text(title)
+            .foregroundStyle(Self.glow.shadow(.inner(color: .black.opacity(0.38), radius: 0.7, y: 1)))
+            .shadow(color: Color(UIColor(hex: 0xE2401C, alpha: 0.38)), radius: 7)
     }
 }
 
-/// The primary button's label: ember lettering with one small glow, redrawn about 20 times a second.
-struct EmberText: View {
-    let title: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
-            let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
-            Text(title)
-                .foregroundStyle(Ember.text(at: t))
-                .shadow(color: Color(UIColor(hex: 0xE8502E, alpha: 0.42)), radius: 5)
+extension View {
+    /// The primary button's body: the card's own anodised metal cut to a pill, inside the same polished
+    /// wire as the bezel. One image, one ring, one shadow.
+    func metalPill() -> some View {
+        background {
+            Image("MetalCard").resizable()
+                .clipShape(Capsule())
+                .overlay { WireBezel(floor: false, wire: 2.2) }
+                .shadow(color: .black.opacity(0.45), radius: 8, y: 5)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -407,133 +368,6 @@ enum WireBezelImage {
                 let v = UInt8(min(255, max(0, c * alpha * 255)))
                 let i = (y * w + x) * 4
                 px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = UInt8(alpha * 255)
-            }
-        }
-        return px.withUnsafeMutableBytes { buf in
-            CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
-        }
-    }
-}
-
-
-/// The primary button: smoked glass lit from inside. Real Liquid Glass underneath; over it one
-/// computed layer (a dark tint, a vermilion light pooled along the lower edge as if a lamp sat under
-/// the glass, a faint softbox on the upper shoulder) and the same polished wire as the bezel.
-/// The red is light, not paint: the label carries the accent, the button stays dark.
-extension View {
-    @ViewBuilder
-    func primaryGlass() -> some View {
-        let lit = self
-            .background { GlassPill().allowsHitTesting(false) }
-            .overlay { WireBezel(floor: false, wire: 2).allowsHitTesting(false) }
-        if #available(iOS 26.0, *) {
-            lit.glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            lit.background { Capsule().fill(.ultraThinMaterial) }
-        }
-    }
-}
-
-struct GlassPill: View {
-    private var tilt = Tilt.shared
-    @Environment(\.displayScale) private var scale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // The lamp under the glass flutters a little, irregularly.
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
-            pill.brightness(reduceMotion ? 0 : Ember.lamp(ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)))
-        }
-    }
-
-    private var pill: some View {
-        var t = CGPoint(x: tilt.x, y: tilt.y)
-        #if DEBUG
-        if let v = UserDefaults.standard.string(forKey: "bezelTilt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 2 {
-            t = CGPoint(x: v[0], y: v[1])
-        }
-        #endif
-        return GeometryReader { g in
-            let r = min(g.size.width, g.size.height) / 2
-            if r > 2, let img = GlassPillImage.cached(radius: r, tilt: t, scale: scale) {
-                Image(decorative: img, scale: scale)
-                    .resizable(capInsets: EdgeInsets(top: r, leading: r, bottom: r, trailing: r), resizingMode: .stretch)
-            }
-        }
-        .shadow(color: Color(UIColor(hex: 0xE0492C, alpha: 0.18)), radius: 9, y: 5)
-        .onAppear { tilt.start() }
-        .onDisappear { tilt.stop() }
-    }
-}
-
-enum GlassPillImage {
-    @MainActor private static var cache: [String: CGImage] = [:]
-
-    @MainActor static func cached(radius: CGFloat, tilt: CGPoint, scale: CGFloat) -> CGImage? {
-        let qx = (tilt.x * 50).rounded() / 50, qy = (tilt.y * 50).rounded() / 50
-        let key = "\(Int(radius * scale))-\(qx)-\(qy)"
-        if let hit = cache[key] { return hit }
-        if cache.count > 24 { cache.removeAll(keepingCapacity: true) }
-        let img = render(radius: radius, tilt: CGPoint(x: qx, y: qy), scale: scale)
-        cache[key] = img
-        return img
-    }
-
-    private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
-        let t = min(1, max(0, (x - a) / (b - a)))
-        return t * t * (3 - 2 * t)
-    }
-
-    static func render(radius: CGFloat, tilt: CGPoint, scale: CGFloat) -> CGImage? {
-        let h = Int((radius * 2 * scale).rounded()) + 2, w = h
-        guard h > 6 else { return nil }
-        let r = Float(h) / 2 - 1
-        let tx = Float(tilt.x), ty = Float(tilt.y)
-        var px = [UInt8](repeating: 0, count: w * h * 4)
-        for y in 0..<h {
-            for x in 0..<w {
-                let pxx = Float(x) + 0.5 - Float(w) / 2, pyy = Float(y) + 0.5 - Float(h) / 2
-                let qx = max(abs(pxx) - 1, 0), qy = max(abs(pyy) - 1, 0) * (pyy < 0 ? -1 : 1)
-                let len = max((qx * qx + qy * qy).squareRoot(), 0.0001)
-                let d = len - r
-                let alpha = 1 - smooth(-1.0, 0.3, d)
-                if alpha <= 0 { continue }
-                let gx = (pxx < 0 ? -qx : qx) / len, gy = qy / len
-                let u = min(1, max(0, -d / r))                       // 0 at the rim, 1 on the centre line
-                let m = powf(1 - u, 2.4) * 0.96
-                let nz = (1 - m * m).squareRoot()
-                let n = SIMD3<Float>(gx * m, gy * m, nz)
-                let refl = SIMD3<Float>(2 * nz * n.x, 2 * nz * n.y, 2 * nz * nz - 1)
-                let up = -refl.y + ty * 0.9, side = refl.x - tx * 0.9
-                // Smoke: darker toward the rim.
-                let smoke = 0.34 + 0.30 * (1 - smooth(0.0, 0.6, u))
-                // The lamp under the glass: a hot line hugging the lower rim, a wide soft pool above it.
-                let below = smooth(-0.15, 0.85, gy)
-                let line = smooth(0.24, 0.03, u) * below
-                let pool = smooth(1.0, 0.10, u) * below * 0.42
-                let lamp = min(1, line + pool) * (1 - 0.35 * smooth(0.5, 1.0, abs(gx)))
-                // Softbox on the upper shoulder, faint.
-                var box = smooth(0.18, 0.50, up) * (1 - smooth(0.70, 0.99, up))
-                box *= 1 - 0.3 * smooth(0.3, 1.0, abs(side))
-                let hot = smooth(0.55, 1.0, lamp)
-                // The filament itself: a thin yellow-white core just inside the lower rim.
-                let core = smooth(0.02, 0.07, u) * smooth(0.16, 0.08, u) * smooth(0.35, 0.95, gy)
-                var c = SIMD3<Float>(0.86, 0.24, 0.10) * (lamp * 0.64) + SIMD3<Float>(1.0, 0.55, 0.28) * (0.14 * hot)
-                c += SIMD3<Float>(1.0, 0.62, 0.36) * (0.16 * core)
-                // Glass detail: the softbox on the upper shoulder, and a second, thinner inner reflection
-                // below it, as thick glass shows.
-                c += SIMD3<Float>(1, 1, 1) * (0.16 * box)
-                let inner = smooth(0.30, 0.36, u) * smooth(0.46, 0.38, u) * smooth(0.2, 0.95, -gy)
-                c += SIMD3<Float>(1.0, 0.86, 0.80) * (0.10 * inner)
-                let a = min(1, smoke + lamp * 0.5 + 0.16 * core + 0.16 * box + 0.1 * inner) * alpha
-                c = c * alpha + SIMD3<Float>(0.02, 0.018, 0.016) * (smoke * alpha)
-                let i = (y * w + x) * 4
-                px[i] = UInt8(min(255, max(0, min(c.x, a) * 255)))
-                px[i + 1] = UInt8(min(255, max(0, min(c.y, a) * 255)))
-                px[i + 2] = UInt8(min(255, max(0, min(c.z, a) * 255)))
-                px[i + 3] = UInt8(a * 255)
             }
         }
         return px.withUnsafeMutableBytes { buf in
