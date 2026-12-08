@@ -224,6 +224,6 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 private struct PlainGlassIf: ViewModifier {
     let on: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if on { content.glass(Capsule()) } else { content.metalPill() }
+        content.glass(Capsule())
     }
 }

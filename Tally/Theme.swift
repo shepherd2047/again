@@ -161,16 +161,25 @@ extension View {
     /// The Dial screen background (radial gradient from top centre).
     func dialBackground() -> some View { background { DialBackground() } }
 
-    /// Recessed well, milled into the metal: holds dials and read-only data.
+    // Rule: only instruments (the weight ruler, the chosen reps key) wear the polished wire bezel.
+    // Cards, wells, chips and knobs are plain surfaces: one fill and one hairline, no metal.
+
+    /// Recessed well: holds read-only data. A darker fill and a hairline.
     func well<S: InsettableShape>(_ shape: S) -> some View {
-        background { WireBezel(wire: 2, radius: (shape as? RoundedRectangle)?.cornerSize.width).allowsHitTesting(false) }
+        background { PlainSurface(shape: shape, top: 0x0C0B0B, bottom: 0x0C0B0B, edge: 0.06).allowsHitTesting(false) }
             .environment(\.colorScheme, .dark)
     }
 
-    /// Raised metal: chips, small buttons, cards. Sinks into a shallow well while its button is held.
+    /// Raised surface: cards, chips, small buttons. A flat dark fill and a hairline.
     func raised<S: InsettableShape>(_ shape: S) -> some View {
-        background { InstrumentRaised(shape: shape).allowsHitTesting(false) }
-            .environment(\.colorScheme, .dark)
+        background {
+            if shape is RoundedRectangle {
+                PlainSurface(shape: shape, top: 0x1D1C1B, bottom: 0x1A1918, edge: 0.08).allowsHitTesting(false)
+            } else {
+                PlainSurface(shape: shape, top: 0x2E2D2C, bottom: 0x262524, edge: 0.10).allowsHitTesting(false)
+            }
+        }
+        .environment(\.colorScheme, .dark)
     }
 
     /// Cream knob: the selected value inside a well.
@@ -178,7 +187,6 @@ extension View {
         background {
             shape.fill(LinearGradient(colors: [Color(UIColor(hex: 0xF4EFE5)), Color(UIColor(hex: 0xE2DBCD))],
                                       startPoint: .top, endPoint: .bottom))
-                .overlay { WireBezel(floor: false, wire: 2, radius: (shape as? RoundedRectangle)?.cornerSize.width) }
                 .allowsHitTesting(false)
         }
     }
@@ -206,22 +214,16 @@ struct PrimaryButtonStyle: ButtonStyle {
 }
 
 
-/// Raised surfaces in the instrument look. A card is the photographed metal plate (one image, no
-/// shadow, so it can repeat in a list); a chip or round button is a matte key: one fill, one hairline.
-private struct InstrumentRaised<S: InsettableShape>: View {
+/// A plain surface: one fill, one hairline. No metal, no bezel.
+struct PlainSurface<S: InsettableShape>: View {
     let shape: S
+    let top: UInt32
+    let bottom: UInt32
+    let edge: Double
 
     var body: some View {
-        if shape is RoundedRectangle {
-            Image("MetalCard")
-                .resizable(capInsets: EdgeInsets(top: 28, leading: 28, bottom: 28, trailing: 28), resizingMode: .stretch)
-        } else {
-            shape.fill(LinearGradient(colors: [Color(UIColor(hex: 0x333231)), Color(UIColor(hex: 0x232221))],
-                                      startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
-                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                }
-        }
+        shape.fill(LinearGradient(colors: [Color(UIColor(hex: top)), Color(UIColor(hex: bottom))],
+                                  startPoint: .top, endPoint: .bottom))
+            .overlay { shape.strokeBorder(Color.white.opacity(edge), lineWidth: 1) }
     }
 }

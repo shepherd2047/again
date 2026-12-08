@@ -31,20 +31,6 @@ struct HotMetalText: View {
     }
 }
 
-extension View {
-    /// The primary button's body: the card's own anodised metal cut to a pill, inside the same polished
-    /// wire as the bezel. One image, one ring, one shadow.
-    func metalPill() -> some View {
-        background {
-            Image("MetalCard").resizable()
-                .clipShape(Capsule())
-                .overlay { WireBezel(floor: false, wire: 2.2) }
-                .shadow(color: .black.opacity(0.45), radius: 8, y: 5)
-                .allowsHitTesting(false)
-        }
-    }
-}
-
 extension Color {
     /// Records only: the amber peak.
     static let tallyRecord = Color(UIColor { $0.userInterfaceStyle == .dark
@@ -56,13 +42,12 @@ private func dyn(_ light: UInt32, _ dark: UInt32, _ la: CGFloat = 1, _ da: CGFlo
 }
 
 extension View {
-    /// The current-set card: a photographed plate of dark anodised metal with a machined edge, sliced
-    /// into nine so it stretches. One image and one shadow. Always dark, like an instrument face.
+    /// The current-set card: a plain dark card, one fill and one hairline. No metal edge: only the
+    /// instruments inside it (ruler, chosen reps key) wear the wire bezel. Always dark.
     func heroPlate() -> some View {
         background {
-            Image("MetalCard")
-                .resizable(capInsets: EdgeInsets(top: 28, leading: 28, bottom: 28, trailing: 28), resizingMode: .stretch)
-                .shadow(color: .black.opacity(0.5), radius: 16, y: 10)
+            PlainSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous),
+                         top: 0x1D1C1B, bottom: 0x1A1918, edge: 0.08)
                 .allowsHitTesting(false)
         }
         .environment(\.colorScheme, .dark)

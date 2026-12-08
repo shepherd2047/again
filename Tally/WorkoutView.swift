@@ -627,7 +627,7 @@ struct WorkoutView: View {
                 GeometryReader { g in
                     PhotoBarbell(plates: plates, size: 204).position(x: g.size.width - 112, y: 80)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous).inset(by: 2.5))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous).inset(by: 1))
                 .id(key)
             }
         }
