@@ -60,9 +60,9 @@ struct SideButtonLabel: View {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
             Text(title).font(.text(13, .semibold))
         }
-        .foregroundStyle(Color.white.opacity(0.92))
+        .foregroundStyle(Color.tallyInk)
         .frame(width: 86, height: 62)
-        .pill(red: false)
+        .glass(Capsule())
         .contentShape(Capsule())
     }
 }

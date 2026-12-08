@@ -41,15 +41,6 @@ extension View {
         background { WireBezel().allowsHitTesting(false) }
     }
 
-    /// A photographed pill button (glossy red primary, smoked dark secondary), stretched in the middle.
-    func pill(red: Bool) -> some View {
-        background {
-            Image(red ? "PillRed" : "PillDark")
-                .resizable(capInsets: EdgeInsets(top: 0, leading: 34, bottom: 0, trailing: 34), resizingMode: .stretch)
-                .allowsHitTesting(false)
-        }
-    }
-
     /// A floating glass control: Liquid Glass on iOS 26 (a thin material before), with a specular rim so
     /// it reads as glass on the dark background too. `tint` makes the glossy primary: a lit top half,
     /// a bright rim and a soft glow of its own colour.
@@ -67,14 +58,12 @@ extension View {
                                          .init(color: .white.opacity(0), location: 0.5)],
                                  startPoint: .top, endPoint: .bottom))
         if let tint {
-            self
-                .background {
-                    shape.fill(LinearGradient(colors: [tint, tint.mix(with: .black, by: 0.22)],
-                                              startPoint: .top, endPoint: .bottom))
-                        .shadow(color: tint.opacity(0.45), radius: 14, y: 6)
-                }
-                .overlay { sheen.allowsHitTesting(false) }
-                .overlay { rim.allowsHitTesting(false) }
+            // The primary: real Liquid Glass carrying the accent, nothing drawn on top of it.
+            if #available(iOS 26.0, *) {
+                self.glassEffect(.regular.tint(tint).interactive(), in: shape)
+            } else {
+                self.background { shape.fill(tint) }
+            }
         } else if #available(iOS 26.0, *) {
             self
                 .glassEffect(.regular.interactive(), in: shape)
