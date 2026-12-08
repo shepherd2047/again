@@ -39,8 +39,13 @@ final class Store {
     @ObservationIgnored private var needsSave = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var reportedWriteFailure = false
-    /// True when an unreadable save file could not be set aside: nothing is written in this run.
+    /// True while the save file exists but cannot be used: nothing is written until it can.
     @ObservationIgnored private var saveDisabled = false
+    /// The save file exists but could not be read (phone not yet unlocked, I/O error). It is left
+    /// untouched, and loading is tried again when protected data becomes available or the app
+    /// becomes active.
+    @ObservationIgnored private var readFailed = false
+    private static let readFailedMessage = "Your workout data can't be opened right now. Nothing was changed, and changes made now will not be saved. Close and reopen the app."
     /// Encodes and writes off the main thread, one snapshot at a time, in order.
     private static let writer = DispatchQueue(label: "tally.store.writer", qos: .utility)
     private static let log = Logger(subsystem: "app.tally", category: "store")
@@ -83,6 +88,12 @@ final class Store {
                 MainActor.assumeIsolated { self?.flushSave() }
             }
         }
+        // A launch before the phone's first unlock cannot read the file; try again once it can.
+        for name in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.retryLoad() }
+            }
+        }
     }
 
     // MARK: Persistence
@@ -113,8 +124,21 @@ final class Store {
         #endif
         let url = Self.fileURL
         if FileManager.default.fileExists(atPath: url.path) {
+            // Reading and decoding fail for different reasons. Only data that was read and is not
+            // valid is set aside; a file that cannot be read right now is a healthy file until
+            // proven otherwise, so it is left exactly where it is and nothing is written over it.
+            let data: Data
             do {
-                let snap = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: url))
+                data = try Data(contentsOf: url)
+            } catch {
+                Self.log.error("read failed: \(String(describing: error), privacy: .public)")
+                readFailed = true
+                saveDisabled = true
+                if storageProblem == nil { storageProblem = Self.readFailedMessage }
+                return
+            }
+            do {
+                let snap = try JSONDecoder().decode(Snapshot.self, from: data)
                 finished = snap.finished
                 active = snap.active
                 settings = snap.settings
@@ -124,7 +148,7 @@ final class Store {
             } catch {
                 // Keep the unreadable file under another name and start empty, so the next save
                 // cannot replace the only copy of the history.
-                Self.log.error("load failed: \(String(describing: error), privacy: .public)")
+                Self.log.error("decode failed: \(String(describing: error), privacy: .public)")
                 let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
                 let backup = url.deletingLastPathComponent().appendingPathComponent("tally-unreadable-\(stamp).json")
                 do {
@@ -147,6 +171,17 @@ final class Store {
         if args.dropFirst().contains(where: { $0.hasPrefix("-") }) { changed = true }
         #endif
         if ProcessInfo.processInfo.arguments.contains("-addSampleData"), !hasSampleData { addSampleData(); changed = true }
+    }
+
+    /// Loads again after a read failure. On success the file's contents replace whatever is on
+    /// screen (none of it was saved) and saving resumes.
+    private func retryLoad() {
+        guard readFailed else { return }
+        readFailed = false
+        saveDisabled = false
+        if let f = pad.focus { releaseSet(f.setID) }
+        load()
+        if !readFailed, storageProblem == Self.readFailedMessage { storageProblem = nil }
     }
 
     /// Marks the store changed. Changes within a short pause are written together, off the main
