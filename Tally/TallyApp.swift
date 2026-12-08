@@ -21,27 +21,30 @@ struct RootView: View {
         @Bindable var store = store
         // A VStack rather than a safe-area inset: every tab's content (including
         // bottom-pinned buttons) then ends exactly at the top of the tab bar.
-        VStack(spacing: 0) {
-            ZStack {
-                tab(.workout) {
-                    if store.active != nil { WorkoutView() } else { StartView() }
+        // The bars float: each tab's content scrolls under them, so the glass has something to show.
+        ZStack {
+            tab(.workout) {
+                if store.active != nil { WorkoutView() } else { StartView() }
+            }
+            tab(.dashboard) { DashboardTab() }
+            tab(.history) { HistoryView() }
+            tab(.progress) { ProgressTab() }
+        }
+        .frame(maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                // A live workout keeps running on every other tab; this bar shows it and leads back.
+                if showsWorkoutBar {
+                    LiveWorkoutBar()
+                        .padding(.horizontal, 12)
+                        .padding(.top, 6)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                tab(.dashboard) { DashboardTab() }
-                tab(.history) { HistoryView() }
-                tab(.progress) { ProgressTab() }
-            }
-            .frame(maxHeight: .infinity)
-            // A live workout keeps running on every other tab; this bar shows it and leads back.
-            if showsWorkoutBar {
-                LiveWorkoutBar()
-                    .padding(.horizontal, 12)
-                    .padding(.top, 6)
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            if store.pad.focus == nil {
-                TallyTabBar(selection: $store.tab, liveWorkout: store.active != nil)
-                    .transition(.move(edge: .bottom))
+                if store.pad.focus == nil {
+                    TallyTabBar(selection: $store.tab, liveWorkout: store.active != nil)
+                        .transition(.move(edge: .bottom))
+                }
             }
         }
         .dialBackground()

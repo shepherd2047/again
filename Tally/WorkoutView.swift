@@ -90,15 +90,7 @@ struct WorkoutView: View {
                     bottomBar(w, f)
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 12)
-                .background(alignment: .bottom) {
-                    // The list scrolls under the bar: fade it out behind the buttons.
-                    LinearGradient(stops: [.init(color: Dial.bgBottom.opacity(0), location: 0),
-                                           .init(color: Dial.bgBottom, location: 0.35)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -20)
-                        .allowsHitTesting(false)
-                }
+                .padding(.bottom, 8)
             }
         }
         .animation(.snappy(duration: 0.25), value: store.pad.focus != nil)
@@ -605,7 +597,7 @@ struct WorkoutView: View {
             }
             .padding(.top, 2)
             if fields.contains(.weight) {
-                WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.weightKg, unit: unit, height: 56) { v in
+                WeightRuler(valueKg: kg ?? 0, lastKg: lastSet?.weightKg, unit: unit, height: 66) { v in
                     store.updateSet(ex.id, s.id) { $0.weightKg = v }
                 }
                 .id(key)
@@ -1115,27 +1107,26 @@ struct WeightRuler: View {
         return ZStack {
             Capsule()
                 .fill(major ? Color.tallyTickMajor : Color.tallyTickMinor)
-                .frame(width: major ? 2 : 1.5, height: (major ? 26 : 14) * k)
-                .offset(y: (major ? -10 : -4) * k)
+                .frame(width: major ? 1.5 : 1, height: (major ? 20 : 11) * k)
+                .offset(y: (major ? 12 : 16.5) * k)
             if i % 4 == 0 {
                 Text(Fmt.number(Double(i) * step))
                     .font(.text(11, .semibold).monospacedDigit())
                     .foregroundStyle(Color.tallyMuted)
                     .fixedSize()
-                    .offset(y: 20 * k)
+                    .offset(y: -17 * k)
             }
             if last {
                 Circle().strokeBorder(Color.tallyMuted, lineWidth: 1.5)
-                    .frame(width: 9, height: 9)
-                    .offset(y: -30 * k)
+                    .frame(width: 7, height: 7)
+                    .offset(y: -3 * k)
             }
         }
     }
 
     private var needle: some View {
         ZStack {
-            Capsule().fill(Color.tallyAccent).frame(width: 2, height: 40 * k).offset(y: -6 * k)
-            Triangle().fill(Color.tallyAccent).frame(width: 10, height: 6).offset(y: -29 * k)
+            Capsule().fill(Color.tallyAccent).frame(width: 2, height: 62 * k)
         }
     }
 }
@@ -1219,11 +1210,20 @@ private struct RepKey: View {
                 .fill(LinearGradient(colors: [Dial.knobTop, Dial.knobBottom], startPoint: .top, endPoint: .bottom))
                 .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
                 .overlay {
-                    Circle().strokeBorder(LinearGradient(colors: [.white, Color(UIColor(hex: 0x8E8A84))],
-                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+                    Circle().strokeBorder(
+                        LinearGradient(stops: [.init(color: .white, location: 0),
+                                               .init(color: Color(UIColor(hex: 0x8E8A84)), location: 0.55),
+                                               .init(color: Color(UIColor(hex: 0xE8E4DD)), location: 1)],
+                                       startPoint: .top, endPoint: .bottom), lineWidth: 2.5)
                 }
         } else {
-            Circle().fill(Color.tallyInk.opacity(0.08))
+            Circle()
+                .fill(LinearGradient(colors: [Color.tallyInk.opacity(0.13), Color.tallyInk.opacity(0.05)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    Circle().strokeBorder(LinearGradient(colors: [Color.tallyInk.opacity(0.22), Color.tallyInk.opacity(0.02)],
+                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                }
         }
     }
 }
