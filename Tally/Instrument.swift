@@ -238,7 +238,10 @@ final class Tilt {
     }
 }
 
-private struct WireBezel: View {
+struct WireBezel: View {
+    /// With a floor it is a sunken window (the ruler); without, only the wire (the ring round a key).
+    var floor = true
+    var wire: CGFloat = 2.6
     private var tilt = Tilt.shared
     @Environment(\.displayScale) private var scale
     #if DEBUG
@@ -257,7 +260,7 @@ private struct WireBezel: View {
         #endif
         return GeometryReader { g in
             let r = g.size.height / 2
-            if let img = WireBezelImage.render(height: g.size.height, wire: 2.6, tilt: t, scale: scale) {
+            if let img = WireBezelImage.render(height: g.size.height, wire: wire, floor: floor, tilt: t, scale: scale) {
                 Image(decorative: img, scale: scale)
                     .resizable(capInsets: EdgeInsets(top: 0, leading: r, bottom: 0, trailing: r), resizingMode: .stretch)
             }
@@ -279,7 +282,7 @@ enum WireBezelImage {
         return t * t * (3 - 2 * t)
     }
 
-    static func render(height: CGFloat, wire: CGFloat, tilt: CGPoint, scale: CGFloat) -> CGImage? {
+    static func render(height: CGFloat, wire: CGFloat, floor: Bool, tilt: CGPoint, scale: CGFloat) -> CGImage? {
         let h = Int((height * scale).rounded()), w = h + 2
         guard h > 4 else { return nil }
         let r = Float(h) / 2, a = Float(wire * scale) / 2, wireW = a * 2
@@ -320,10 +323,11 @@ enum WireBezelImage {
                 var lum = env * (0.55 + 0.45 * nz) + spec
                 lum *= smooth(1.0, 0.72, abs(tt)) * 0.9 + 0.1
                 let steel = powf(min(1, max(0, lum * 0.94)), 1 / 1.6)
-                let c = fl + (steel - fl) * onWire
-                let v = UInt8(min(255, max(0, c * outer * 255)))
+                let alpha = floor ? outer : outer * onWire
+                let c = floor ? fl + (steel - fl) * onWire : steel
+                let v = UInt8(min(255, max(0, c * alpha * 255)))
                 let i = (y * w + x) * 4
-                px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = UInt8(outer * 255)
+                px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = UInt8(alpha * 255)
             }
         }
         return px.withUnsafeMutableBytes { buf in

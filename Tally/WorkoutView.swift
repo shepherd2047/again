@@ -1222,6 +1222,7 @@ private struct RepKey: View {
     var body: some View {
         if selected {
             Image("KeyCream").resizable().shadow(color: .black.opacity(0.5), radius: 5, y: 4)
+                .overlay { WireBezel(floor: false, wire: 2.4).padding(-1).allowsHitTesting(false) }
         } else {
             Image("KeyDark").resizable().brightness(0.06)
         }
