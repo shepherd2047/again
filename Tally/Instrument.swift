@@ -12,17 +12,16 @@ import CoreMotion
 //
 // List rows use none of these surfaces: they are text and one disc on the bare background.
 
-/// Lettering that burns like an ember, left to right and unevenly: deep red where it has cooled, a
-/// flare of orange a third of the way along, back to vermilion, then running hot to yellow at the end.
+/// Lettering that smoulders rather than burns: an even, slightly dusty vermilion for most of the line,
+/// with one or two faint warmer patches, lifting to a soft orange only at the very end.
 enum Ember {
-    static let text = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xD81F0C)), location: 0.00),
-                                             .init(color: Color(UIColor(hex: 0xF2300F)), location: 0.16),
-                                             .init(color: Color(UIColor(hex: 0xFF7A22)), location: 0.31),
-                                             .init(color: Color(UIColor(hex: 0xFF4316)), location: 0.44),
-                                             .init(color: Color(UIColor(hex: 0xF03A12)), location: 0.60),
-                                             .init(color: Color(UIColor(hex: 0xFF8426)), location: 0.78),
-                                             .init(color: Color(UIColor(hex: 0xFFC24E)), location: 0.91),
-                                             .init(color: Color(UIColor(hex: 0xFFE07A)), location: 1.00)],
+    static let text = LinearGradient(stops: [.init(color: Color(UIColor(hex: 0xE04A2E)), location: 0.00),
+                                             .init(color: Color(UIColor(hex: 0xE5502F)), location: 0.30),
+                                             .init(color: Color(UIColor(hex: 0xEA5A34)), location: 0.40),
+                                             .init(color: Color(UIColor(hex: 0xE24C2E)), location: 0.55),
+                                             .init(color: Color(UIColor(hex: 0xE65633)), location: 0.80),
+                                             .init(color: Color(UIColor(hex: 0xEE7E44)), location: 0.90),
+                                             .init(color: Color(UIColor(hex: 0xF0924E)), location: 1.00)],
                                      startPoint: .leading, endPoint: .trailing)
 }
 
@@ -396,7 +395,7 @@ struct GlassPill: View {
                     .resizable(capInsets: EdgeInsets(top: r, leading: r, bottom: r, trailing: r), resizingMode: .stretch)
             }
         }
-        .shadow(color: Color(UIColor(hex: 0xFF4B2B, alpha: 0.35)), radius: 10, y: 5)
+        .shadow(color: Color(UIColor(hex: 0xE0492C, alpha: 0.18)), radius: 9, y: 5)
         .onAppear { tilt.start() }
         .onDisappear { tilt.stop() }
     }
@@ -445,8 +444,8 @@ enum GlassPillImage {
                 let smoke = 0.34 + 0.30 * (1 - smooth(0.0, 0.6, u))
                 // The lamp under the glass: a hot line hugging the lower rim, a wide soft pool above it.
                 let below = smooth(-0.15, 0.85, gy)
-                let line = smooth(0.30, 0.04, u) * below
-                let pool = smooth(0.95, 0.15, u) * below * 0.35
+                let line = smooth(0.24, 0.03, u) * below
+                let pool = smooth(1.0, 0.10, u) * below * 0.42
                 let lamp = min(1, line + pool) * (1 - 0.35 * smooth(0.5, 1.0, abs(gx)))
                 // Softbox on the upper shoulder, faint.
                 var box = smooth(0.18, 0.50, up) * (1 - smooth(0.70, 0.99, up))
@@ -454,14 +453,14 @@ enum GlassPillImage {
                 let hot = smooth(0.55, 1.0, lamp)
                 // The filament itself: a thin yellow-white core just inside the lower rim.
                 let core = smooth(0.02, 0.07, u) * smooth(0.16, 0.08, u) * smooth(0.35, 0.95, gy)
-                var c = SIMD3<Float>(1.0, 0.22, 0.07) * lamp + SIMD3<Float>(1.0, 0.70, 0.35) * (0.40 * hot)
-                c += SIMD3<Float>(1.0, 0.90, 0.60) * (0.85 * core)
+                var c = SIMD3<Float>(0.86, 0.24, 0.10) * (lamp * 0.64) + SIMD3<Float>(1.0, 0.55, 0.28) * (0.14 * hot)
+                c += SIMD3<Float>(1.0, 0.62, 0.36) * (0.16 * core)
                 // Glass detail: the softbox on the upper shoulder, and a second, thinner inner reflection
                 // below it, as thick glass shows.
                 c += SIMD3<Float>(1, 1, 1) * (0.16 * box)
                 let inner = smooth(0.30, 0.36, u) * smooth(0.46, 0.38, u) * smooth(0.2, 0.95, -gy)
                 c += SIMD3<Float>(1.0, 0.86, 0.80) * (0.10 * inner)
-                let a = min(1, smoke + lamp * 0.6 + core + 0.16 * box + 0.1 * inner) * alpha
+                let a = min(1, smoke + lamp * 0.5 + 0.16 * core + 0.16 * box + 0.1 * inner) * alpha
                 c = c * alpha + SIMD3<Float>(0.02, 0.018, 0.016) * (smoke * alpha)
                 let i = (y * w + x) * 4
                 px[i] = UInt8(min(255, max(0, min(c.x, a) * 255)))
