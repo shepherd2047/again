@@ -228,9 +228,11 @@ final class Tilt {
 }
 
 struct WireBezel: View {
-    /// With a floor it is a sunken window (the ruler); without, only the wire (the ring round a key).
+    /// With a floor it is a sunken window (the ruler, a well); without, only the wire (a ring round a key).
     var floor = true
     var wire: CGFloat = 2.6
+    /// Corner radius; nil is a capsule or circle (half the height).
+    var radius: CGFloat?
     private var tilt = Tilt.shared
     @Environment(\.displayScale) private var scale
     #if DEBUG
@@ -242,16 +244,20 @@ struct WireBezel: View {
     }()
     #endif
 
+    init(floor: Bool = true, wire: CGFloat = 2.6, radius: CGFloat? = nil) {
+        self.floor = floor; self.wire = wire; self.radius = radius
+    }
+
     var body: some View {
         var t = CGPoint(x: tilt.x, y: tilt.y)
         #if DEBUG
         if let f = Self.fixed { t = f }
         #endif
         return GeometryReader { g in
-            let r = g.size.height / 2
-            if let img = WireBezelImage.render(height: g.size.height, wire: wire, floor: floor, tilt: t, scale: scale) {
+            let r = min(radius ?? .infinity, min(g.size.width, g.size.height) / 2)
+            if r > 2, let img = WireBezelImage.cached(radius: r, wire: wire, floor: floor, tilt: t, scale: scale) {
                 Image(decorative: img, scale: scale)
-                    .resizable(capInsets: EdgeInsets(top: 0, leading: r, bottom: 0, trailing: r), resizingMode: .stretch)
+                    .resizable(capInsets: EdgeInsets(top: r, leading: r, bottom: r, trailing: r), resizingMode: .stretch)
             }
         }
         .onAppear { tilt.start() }
@@ -259,22 +265,34 @@ struct WireBezel: View {
     }
 }
 
-/// The bezel, computed per pixel: a polished round wire bent into a capsule around a sunken floor.
-/// The distance to the capsule gives the position across the wire, which gives the normal of a round
+/// The bezel, computed per pixel: a polished round wire bent round a sunken floor.
+/// The distance to the outline gives the position across the wire, which gives the normal of a round
 /// tube; the tube reflects a small studio (a softbox overhead, a dark horizon, a grey floor) plus one
-/// point light, both moved by the tilt. Only the two round ends and one column between them are drawn
-/// (about 25 000 pixels); the straight run is that column stretched. The same maths as a fragment
-/// shader is in design/language/proto/Bezel.metal.
+/// point light, both moved by the tilt. Only the corners are drawn (a tile two radii wide); the straight
+/// runs are its middle row and column stretched. Tiles are shared between every surface of one radius.
+/// The same maths as a fragment shader is in design/language/proto/Bezel.metal.
 enum WireBezelImage {
+    @MainActor private static var cache: [String: CGImage] = [:]
+
+    @MainActor static func cached(radius: CGFloat, wire: CGFloat, floor: Bool, tilt: CGPoint, scale: CGFloat) -> CGImage? {
+        let qx = (tilt.x * 50).rounded() / 50, qy = (tilt.y * 50).rounded() / 50
+        let key = "\(Int(radius * scale))-\(wire)-\(floor)-\(qx)-\(qy)"
+        if let hit = cache[key] { return hit }
+        if cache.count > 48 { cache.removeAll(keepingCapacity: true) }
+        let img = render(height: radius * 2, wire: wire, floor: floor, tilt: CGPoint(x: qx, y: qy), scale: scale)
+        cache[key] = img
+        return img
+    }
+
     private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
         let t = min(1, max(0, (x - a) / (b - a)))
         return t * t * (3 - 2 * t)
     }
 
     static func render(height: CGFloat, wire: CGFloat, floor: Bool, tilt: CGPoint, scale: CGFloat) -> CGImage? {
-        let h = Int((height * scale).rounded()), w = h + 2
+        let h = Int((height * scale).rounded()) + 2, w = h
         guard h > 4 else { return nil }
-        let r = Float(h) / 2, a = Float(wire * scale) / 2, wireW = a * 2
+        let r = Float(h) / 2 - 1, a = Float(wire * scale) / 2, wireW = a * 2
         let tx = Float(tilt.x), ty = Float(tilt.y)
         var px = [UInt8](repeating: 0, count: w * h * 4)
         // Light, normalised once.
@@ -284,8 +302,8 @@ enum WireBezelImage {
         hv /= (hv * hv).sum().squareRoot()
         for y in 0..<h {
             for x in 0..<w {
-                let pxx = Float(x) + 0.5 - Float(w) / 2, pyy = Float(y) + 0.5 - r
-                let qx = max(abs(pxx) - 1, 0), qy = pyy
+                let pxx = Float(x) + 0.5 - Float(w) / 2, pyy = Float(y) + 0.5 - Float(h) / 2
+                let qx = max(abs(pxx) - 1, 0), qy = max(abs(pyy) - 1, 0) * (pyy < 0 ? -1 : 1)
                 let len = max((qx * qx + qy * qy).squareRoot(), 0.0001)
                 let d = len - r
                 let outer = 1 - smooth(-1.2, 0.2, d)
@@ -317,6 +335,116 @@ enum WireBezelImage {
                 let v = UInt8(min(255, max(0, c * alpha * 255)))
                 let i = (y * w + x) * 4
                 px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = UInt8(alpha * 255)
+            }
+        }
+        return px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+        }
+    }
+}
+
+
+/// The primary button: a pill of vermilion glass, computed per pixel like the bezel. The surface is a
+/// cushion (flat across the middle, rolling off at the rim); it is lit from above, reflects the same
+/// softbox as the bezel along its upper shoulder, glows along the lower shoulder where light comes
+/// back through the glass, and has a bright fresnel line at the rim. The reflection follows the tilt.
+struct GlassPill: View {
+    private var tilt = Tilt.shared
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        var t = CGPoint(x: tilt.x, y: tilt.y)
+        #if DEBUG
+        if let v = UserDefaults.standard.string(forKey: "bezelTilt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 2 {
+            t = CGPoint(x: v[0], y: v[1])
+        }
+        #endif
+        return GeometryReader { g in
+            let r = min(g.size.width, g.size.height) / 2
+            if r > 2, let img = GlassPillImage.cached(radius: r, tilt: t, scale: scale) {
+                Image(decorative: img, scale: scale)
+                    .resizable(capInsets: EdgeInsets(top: r, leading: r, bottom: r, trailing: r), resizingMode: .stretch)
+            }
+        }
+        .shadow(color: Color(UIColor(hex: 0xC8321A, alpha: 0.45)), radius: 12, y: 6)
+        .onAppear { tilt.start() }
+        .onDisappear { tilt.stop() }
+    }
+}
+
+enum GlassPillImage {
+    @MainActor private static var cache: [String: CGImage] = [:]
+
+    @MainActor static func cached(radius: CGFloat, tilt: CGPoint, scale: CGFloat) -> CGImage? {
+        let qx = (tilt.x * 50).rounded() / 50, qy = (tilt.y * 50).rounded() / 50
+        let key = "\(Int(radius * scale))-\(qx)-\(qy)"
+        if let hit = cache[key] { return hit }
+        if cache.count > 24 { cache.removeAll(keepingCapacity: true) }
+        let img = render(radius: radius, tilt: CGPoint(x: qx, y: qy), scale: scale)
+        cache[key] = img
+        return img
+    }
+
+    private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = min(1, max(0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+    }
+
+    static func render(radius: CGFloat, tilt: CGPoint, scale: CGFloat) -> CGImage? {
+        let h = Int((radius * 2 * scale).rounded()) + 2, w = h
+        guard h > 6 else { return nil }
+        let r = Float(h) / 2 - 1
+        let tx = Float(tilt.x), ty = Float(tilt.y)
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        var l = SIMD3<Float>(-0.3 + tx * 1.2, -0.8 + ty * 1.2, 0.6)
+        l /= (l * l).sum().squareRoot()
+        var hv = l + SIMD3<Float>(0, 0, 1)
+        hv /= (hv * hv).sum().squareRoot()
+        let base = SIMD3<Float>(0.86, 0.20, 0.10)       // vermilion, a little deeper than the accent
+        let deep = SIMD3<Float>(0.50, 0.07, 0.04)
+        let glowC = SIMD3<Float>(1.00, 0.50, 0.26)
+        for y in 0..<h {
+            for x in 0..<w {
+                let pxx = Float(x) + 0.5 - Float(w) / 2, pyy = Float(y) + 0.5 - Float(h) / 2
+                let qx = max(abs(pxx) - 1, 0), qy = max(abs(pyy) - 1, 0) * (pyy < 0 ? -1 : 1)
+                let len = max((qx * qx + qy * qy).squareRoot(), 0.0001)
+                let d = len - r
+                let alpha = 1 - smooth(-1.0, 0.3, d)
+                if alpha <= 0 { continue }
+                let gx = (pxx < 0 ? -qx : qx) / len, gy = qy / len
+                // Cushion: u is 0 at the rim, 1 on the centre line; the slope dies away quickly inward.
+                let u = min(1, max(0, -d / r))
+                let m = powf(1 - u, 2.4) * 0.96
+                let nz = (1 - m * m).squareRoot()
+                let n = SIMD3<Float>(gx * m, gy * m, nz)
+                let refl = SIMD3<Float>(2 * nz * n.x, 2 * nz * n.y, 2 * nz * nz - 1)
+                let up = -refl.y + ty * 0.9, side = refl.x - tx * 0.9
+                // Body: deeper toward the rim and toward the bottom.
+                let vert = pyy / Float(h)                                 // -0.5 top … 0.5 bottom
+                var c = deep + (base - deep) * (0.35 + 0.65 * smooth(0.0, 0.55, u))
+                c *= 1.06 - 0.22 * (vert + 0.5)
+                // Softbox along the upper shoulder.
+                var box = smooth(0.18, 0.50, up) * (1 - smooth(0.70, 0.99, up))
+                box *= 1 - 0.3 * smooth(0.3, 1.0, abs(side))
+                c += SIMD3<Float>(1, 0.96, 0.94) * (0.42 * box)
+                // Light returning through the glass along the lower shoulder.
+                let glow = smooth(0.10, 0.75, n.y) * (1 - smooth(0.80, 1.0, m))
+                c += glowC * (0.50 * glow)
+                // A faint broad sheen over the upper half of the flat face.
+                c += SIMD3<Float>(1, 1, 1) * (0.07 * smooth(0.25, -0.45, vert) * smooth(0.2, 0.7, u))
+                // Fresnel line at the rim, strongest on top; a dark seat line at the very edge below.
+                let fres = powf(1 - nz, 3)
+                c += SIMD3<Float>(1, 0.9, 0.85) * (0.55 * fres * smooth(-0.2, 0.9, -n.y))
+                c *= 1 - 0.45 * fres * smooth(0.0, 0.9, n.y)
+                // Point light.
+                c += SIMD3<Float>(1, 1, 1) * (powf(max((n * hv).sum(), 0), 70) * 0.55)
+                let i = (y * w + x) * 4
+                px[i] = UInt8(min(255, max(0, c.x * alpha * 255)))
+                px[i + 1] = UInt8(min(255, max(0, c.y * alpha * 255)))
+                px[i + 2] = UInt8(min(255, max(0, c.z * alpha * 255)))
+                px[i + 3] = UInt8(alpha * 255)
             }
         }
         return px.withUnsafeMutableBytes { buf in

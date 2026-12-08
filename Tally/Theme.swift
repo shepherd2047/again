@@ -162,13 +162,26 @@ extension View {
     func dialBackground() -> some View { background { DialBackground() } }
 
     /// Recessed well, milled into the metal: holds dials and read-only data.
-    func well<S: InsettableShape>(_ shape: S) -> some View { metal(.well, shape) }
+    func well<S: InsettableShape>(_ shape: S) -> some View {
+        background { WireBezel(wire: 2, radius: (shape as? RoundedRectangle)?.cornerSize.width).allowsHitTesting(false) }
+            .environment(\.colorScheme, .dark)
+    }
 
     /// Raised metal: chips, small buttons, cards. Sinks into a shallow well while its button is held.
-    func raised<S: InsettableShape>(_ shape: S) -> some View { metal(.raised, shape) }
+    func raised<S: InsettableShape>(_ shape: S) -> some View {
+        background { InstrumentRaised(shape: shape).allowsHitTesting(false) }
+            .environment(\.colorScheme, .dark)
+    }
 
     /// Cream knob: the selected value inside a well.
-    func knob<S: InsettableShape>(_ shape: S) -> some View { metal(.knob, shape) }
+    func knob<S: InsettableShape>(_ shape: S) -> some View {
+        background {
+            shape.fill(LinearGradient(colors: [Color(UIColor(hex: 0xF4EFE5)), Color(UIColor(hex: 0xE2DBCD))],
+                                      startPoint: .top, endPoint: .bottom))
+                .overlay { WireBezel(floor: false, wire: 2, radius: (shape as? RoundedRectangle)?.cornerSize.width) }
+                .allowsHitTesting(false)
+        }
+    }
 
     /// Legacy name kept for older call sites: a raised card with 24 pt corners.
     func card() -> some View { raised(RoundedRectangle(cornerRadius: 24, style: .continuous)) }
@@ -189,5 +202,26 @@ struct PrimaryButtonStyle: ButtonStyle {
             .background { CTAFill() }
             .offset(y: configuration.isPressed ? 1 : 0)
             .environment(\.metalPressed, configuration.isPressed)
+    }
+}
+
+
+/// Raised surfaces in the instrument look. A card is the photographed metal plate (one image, no
+/// shadow, so it can repeat in a list); a chip or round button is a matte key: one fill, one hairline.
+private struct InstrumentRaised<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        if shape is RoundedRectangle {
+            Image("MetalCard")
+                .resizable(capInsets: EdgeInsets(top: 28, leading: 28, bottom: 28, trailing: 28), resizingMode: .stretch)
+        } else {
+            shape.fill(LinearGradient(colors: [Color(UIColor(hex: 0x333231)), Color(UIColor(hex: 0x232221))],
+                                      startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                }
+        }
     }
 }

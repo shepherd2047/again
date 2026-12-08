@@ -79,7 +79,8 @@ struct BigButton: View {
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
                 .frame(height: 62)
-                .glass(Capsule(), tint: fill == .accent ? Color.tallyAccent : nil)
+                .background { if fill == .accent { GlassPill().allowsHitTesting(false) } }
+                .modifier(PlainGlassIf(on: fill != .accent))
                 .contentShape(Capsule())
         }
         .buttonStyle(RowPressStyle())
@@ -216,5 +217,13 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         viewControllers.count > 1
+    }
+}
+
+
+private struct PlainGlassIf: ViewModifier {
+    let on: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if on { content.glass(Capsule()) } else { content }
     }
 }
