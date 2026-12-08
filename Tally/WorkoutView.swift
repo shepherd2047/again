@@ -1223,7 +1223,7 @@ private struct RepKey: View {
         if selected {
             Image("KeyCream").resizable().shadow(color: .black.opacity(0.5), radius: 5, y: 4)
         } else {
-            Image("KeyDark").resizable()
+            Image("KeyDark").resizable().brightness(0.06)
         }
     }
 }
