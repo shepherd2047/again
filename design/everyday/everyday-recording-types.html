@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Again · Exercise recording types</title>
+<style>
+:root{--ink:#101447;--muted:#515778;--blue:#2037de;--lavender:#efeeff;--peach:#ffebde;--divider:#e9e9f4;--empty:#8387a6}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#ececfa;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{display:grid;grid-template-columns:repeat(3,390px);gap:24px;width:max-content;margin:auto}
+h1{font-size:19px;margin:0 0 4px;letter-spacing:-.3px}
+.caption{font-size:13px;color:var(--muted);margin:0 0 14px}
+.phone{height:844px;position:relative;overflow:hidden;border-radius:29px;background:#fff}
+.status{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:650;height:43px;padding:6px 23px 0}
+.status svg{width:69px;height:16px;display:block}
+.workout{padding:0 22px}
+.topline{height:54px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:650;color:var(--blue)}
+.topline span:first-child{font-size:20px}.title{font-size:31px;font-weight:750;margin:1px 0 21px;letter-spacing:-1px}
+.exercise{display:flex;align-items:center;gap:10px}
+.exercise h2{font-size:21px;letter-spacing:-.35px;margin:0}
+.icon{width:32px;height:32px;display:grid;place-items:center;background:var(--lavender);border-radius:16px;color:var(--blue);font-weight:750;flex:none}
+.icon svg{width:20px;height:20px;display:block}
+.labels{display:grid;grid-template-columns:36px 1fr 137px;color:var(--muted);font-size:12px;margin:16px 0 5px;padding:0 9px}
+.previous{text-align:right}
+.row{min-height:46px;display:grid;grid-template-columns:36px 1fr 137px;align-items:center;padding:6px 9px;font-variant-numeric:tabular-nums;font-size:15px;font-weight:650}
+.row.current{background:var(--peach);border-radius:12px;box-shadow:inset 3px 0 var(--blue)}
+.row .previous{font-size:13px;color:var(--muted);font-weight:500}
+.check{display:grid;place-items:center;width:23px;height:23px;border:2px solid var(--empty);border-radius:50%;font-weight:800;font-size:13px}
+.check.is-done{background:var(--blue);border-color:var(--blue);color:white}
+.check.is-current{border-color:var(--blue);background:white}
+.editor{margin:14px 0 0;border-radius:22px 22px 0 0;box-shadow:0 -1px 0 var(--divider);padding:11px 22px 13px;background:white}
+.grabber{width:41px;height:4px;border-radius:3px;background:#d3d5e7;margin:0 auto 13px}
+.editor h2,.history h2{font-size:23px;letter-spacing:-.6px;margin:0 0 3px}
+.muted{color:var(--muted);font-size:14px;line-height:1.45}
+.fields{display:flex;gap:10px;margin-top:15px}
+.fields > div,.fields fieldset{margin:0;min-width:0;border:0;padding:0;flex:1}
+.fields label,.fields legend{display:block;color:var(--muted);font-size:13px;font-weight:600;margin:0 0 6px;padding:0}
+.fields .value{font-size:25px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;display:grid;place-items:center;min-height:52px;padding:4px;border:2px solid transparent;background:#f5f5fc;border-radius:12px}
+.fields .focus{background:var(--peach);border-color:var(--blue)}
+.time-fields{display:grid;grid-template-columns:1fr 8px 1fr;align-items:center;gap:3px;text-align:center}
+.time-fields small{display:block;color:var(--muted);font-weight:600;margin-top:4px;font-size:10px}
+.time-fields .value{display:block;padding:5px 3px 3px;font-size:22px}
+.compare{font-size:13px;line-height:1.4;color:var(--muted);margin:9px 0 0}
+.save{display:grid;place-items:center;min-height:45px;border-radius:24px;background:var(--blue);color:white;font-size:16px;font-weight:700;margin-top:13px}
+.history{padding:17px 22px 0;border-top:1px solid var(--divider)}
+.history-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.history-date{color:var(--muted);font-size:12px}
+.history .labels{margin-top:9px}
+.history .row{min-height:40px;border-bottom:1px solid var(--divider)}
+.history .row .set{color:var(--muted);font-weight:500;font-size:13px}
+.history-note{margin:9px 0 0;font-size:13px;line-height:1.4;color:var(--ink)}
+.pill{display:inline-block;padding:5px 8px;border-radius:13px;background:var(--peach);font-weight:650}
+.indicator{position:absolute;bottom:11px;left:139px;width:112px;height:4px;border-radius:2px;background:#101020}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="status" viewBox="0 0 69 16"><path d="M1 13h3V9H1zm5 0h3V6H6zm5 0h3V3h-3zm5 0h3V1h-3zM24 6q7-7 14 0l-2 2q-5-5-10 0zm4 4q3-3 6 0l-3 3z" fill="#101447"/><rect x="42" y="3" width="22" height="10" rx="3" fill="#101447"/><rect x="66" y="6" width="2" height="4" rx="1" fill="#101447"/></symbol>
+<symbol id="reps" viewBox="0 0 24 24"><path d="M5 9h14m-4-4 4 4-4 4M19 15H5m4-4-4 4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="assist" viewBox="0 0 24 24"><path d="M5 8h14m-7 11V8m-4 7 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 3h4m-2 7v4l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</defs></svg>
+<main>
+<section><h1>Bodyweight · Reps only</h1><p class="caption">Push-up · set 2</p><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="workout">
+<div class="topline"><span>⌄</span><span>12:48</span><span>Finish</span></div><div class="title">Workout</div>
+<div class="exercise"><span class="icon"><svg><use href="#reps"/></svg></span><h2>Push-up</h2></div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time</span></div>
+<div class="row"><span class="check is-done" aria-label="Set 1 complete">✓</span><span>10 reps</span><span class="previous">10 reps</span></div>
+<div class="row current"><span class="check is-current" aria-label="Set 2 active"></span><span>12 reps</span><span class="previous">10 reps</span></div>
+</div>
+<div class="editor"><div class="grabber"></div><h2>Edit set</h2><div class="muted">Push-up · Set 2</div>
+<div class="fields"><div><label>Reps</label><div class="value focus">12</div></div></div>
+<p class="compare">Last time · 10 reps</p><div class="save">Save set</div></div>
+<div class="history"><div class="history-head"><h2>History</h2><span class="history-date">Dec 12</span></div><div class="muted">Push-up · Completed workout</div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time · Dec 5</span></div>
+<div class="row"><span class="set">1</span><span>10 reps</span><span class="previous">10 reps</span></div>
+<div class="row"><span class="set">2</span><span>12 reps</span><span class="previous">10 reps</span></div>
+</div><div class="indicator"></div></div></section>
+<section><h1>Assisted bodyweight</h1><p class="caption">Assisted Pull-up · lb setting · set 2</p><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="workout">
+<div class="topline"><span>⌄</span><span>12:48</span><span>Finish</span></div><div class="title">Workout</div>
+<div class="exercise"><span class="icon"><svg><use href="#assist"/></svg></span><h2>Assisted Pull-up</h2></div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time</span></div>
+<div class="row"><span class="check is-done" aria-label="Set 1 complete">✓</span><span>55 lb assist × 8</span><span class="previous">55 lb assist × 8</span></div>
+<div class="row current"><span class="check is-current" aria-label="Set 2 active"></span><span>45 lb assist × 8</span><span class="previous">55 lb assist × 8</span></div>
+</div>
+<div class="editor"><div class="grabber"></div><h2>Edit set</h2><div class="muted">Assisted Pull-up · Set 2</div>
+<div class="fields"><div><label>Assistance · lb</label><div class="value focus">45</div></div><div><label>Reps</label><div class="value">8</div></div></div>
+<p class="compare">Last time · 55 lb assist × 8</p><div class="save">Save set</div></div>
+<div class="history"><div class="history-head"><h2>History</h2><span class="history-date">Dec 12</span></div><div class="muted">Assisted Pull-up · Completed workout</div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time · Dec 5</span></div>
+<div class="row"><span class="set">1</span><span>55 lb assist × 8</span><span class="previous">55 lb assist × 8</span></div>
+<div class="row"><span class="set">2</span><span>45 lb assist × 8</span><span class="previous">55 lb assist × 8</span></div>
+<p class="history-note"><span class="pill">10 lb less assistance for 8 reps</span></p>
+</div><div class="indicator"></div></div></section>
+<section><h1>Distance and time</h1><p class="caption">Rowing · metric setting · set 2</p><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="workout">
+<div class="topline"><span>⌄</span><span>12:48</span><span>Finish</span></div><div class="title">Workout</div>
+<div class="exercise"><span class="icon"><svg><use href="#timer"/></svg></span><h2>Rowing</h2></div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time</span></div>
+<div class="row"><span class="check is-done" aria-label="Set 1 complete">✓</span><span>0.5 km · 2:11</span><span class="previous">0.5 km · 2:11</span></div>
+<div class="row current"><span class="check is-current" aria-label="Set 2 active"></span><span>0.5 km · 2:03</span><span class="previous">0.5 km · 2:11</span></div>
+</div>
+<div class="editor"><div class="grabber"></div><h2>Edit set</h2><div class="muted">Rowing · Set 2</div>
+<div class="fields"><div><label>Distance · km</label><div class="value">0.5</div></div><fieldset><legend>Time</legend><div class="time-fields"><span class="value">2<small>min</small></span><span>:</span><span class="value focus">03<small>sec</small></span></div></fieldset></div>
+<p class="compare">Last time · 0.5 km · 2:11</p><div class="save">Save set</div></div>
+<div class="history"><div class="history-head"><h2>History</h2><span class="history-date">Dec 12</span></div><div class="muted">Rowing · Completed workout</div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time · Dec 5</span></div>
+<div class="row"><span class="set">1</span><span>0.5 km · 2:11</span><span class="previous">0.5 km · 2:11</span></div>
+<div class="row"><span class="set">2</span><span>0.5 km · 2:03</span><span class="previous">0.5 km · 2:11</span></div>
+<p class="history-note"><span class="pill">8 sec faster over the same distance</span></p>
+</div><div class="indicator"></div></div></section>
+</main>
+</body>
+</html>

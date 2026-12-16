@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Again · Find and create exercises</title>
+<style>
+:root{--ink:#101447;--muted:#515778;--blue:#2037de;--lavender:#efeeff;--peach:#ffebde;--divider:#e9e9f4}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#ececfa;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{display:grid;grid-template-columns:repeat(4,390px);gap:22px;width:max-content;margin:auto}
+h1{font-size:18px;margin:0 0 13px;letter-spacing:-.25px}
+.phone{height:844px;position:relative;overflow:hidden;border-radius:29px;background:white;display:flex;flex-direction:column}
+.status{height:43px;display:flex;justify-content:space-between;align-items:center;padding:5px 23px 0;font-size:14px;font-weight:700}
+.status-device{display:flex;align-items:center;gap:5px}.signal{display:flex;align-items:end;gap:1px;height:14px}.signal i{display:block;width:3px;background:var(--ink);border-radius:1px}
+.wifi{width:14px;height:11px;border:3px solid var(--ink);border-left-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-radius:50%;position:relative}.wifi:after{content:"";width:6px;height:3px;border:2px solid var(--ink);border-left-color:transparent;border-right-color:transparent;border-bottom:0;border-radius:50%;position:absolute;left:1px;top:2px}
+.battery{height:10px;width:22px;border-radius:3px;background:var(--ink);position:relative;margin-right:3px}.battery:after{content:"";position:absolute;right:-3px;top:3px;width:2px;height:4px;border-radius:1px;background:var(--ink)}
+.topline{height:49px;display:flex;align-items:center;padding:0 22px;color:var(--blue);font-size:16px;font-weight:650}
+.viewport{padding:0 22px}
+h2{font-size:33px;letter-spacing:-1.2px;margin:5px 0 20px}
+.search,.field{min-height:48px;display:flex;align-items:center;gap:11px;background:#f6f6fc;border-radius:13px;padding:0 13px;font-size:16px}
+.search .search-clear{margin-left:auto;color:var(--blue);font-size:13px;font-weight:650}
+.magnify{width:13px;height:13px;display:inline-block;border:2px solid #6b6f90;border-radius:50%;position:relative;margin:0 3px 3px 2px}
+.magnify:after{content:"";width:6px;height:2px;background:#6b6f90;position:absolute;right:-5px;bottom:-2px;transform:rotate(46deg);border-radius:2px}
+.filterset{display:flex;align-items:center;gap:7px;margin:13px 0 15px}
+.filter{min-height:36px;display:flex;align-items:center;gap:4px;background:var(--lavender);border-radius:19px;color:var(--blue);padding:0 8px;font-size:13px;font-weight:650;white-space:nowrap}
+.filter b{font-weight:750}.filter strong{font-size:15px}
+.clear{color:var(--blue);font-weight:650;font-size:13px;margin-left:auto;white-space:nowrap}
+h3{margin:20px 0 8px;font-size:20px;letter-spacing:-.35px}
+.muted{color:var(--muted);font-size:14px;line-height:1.5}
+.result,.type{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--divider);padding:8px 0}
+.result div:nth-child(2),.type div:first-child{flex:1}
+.details{font-size:13px;color:var(--muted);margin-top:3px}
+strong{font-weight:700}
+.icon{width:34px;height:34px;display:grid;place-items:center;border-radius:17px;background:var(--lavender);color:var(--blue);flex:none}
+.dumbbell{width:16px;height:3px;background:currentColor;display:block;position:relative;border-radius:2px}
+.dumbbell:before,.dumbbell:after{content:"";position:absolute;top:-4px;width:3px;height:11px;background:currentColor;border-radius:1px}.dumbbell:before{left:2px}.dumbbell:after{right:2px}
+.check{width:23px;height:23px;display:grid;place-items:center;border:2px solid #8387a6;border-radius:50%;font-size:14px;font-weight:800;color:transparent;flex:none}
+.check.selected{border-color:var(--blue);color:white;background:var(--blue)}
+.create,.secondary,.primary{display:grid;place-items:center;min-height:50px;border-radius:26px;font-size:16px;font-weight:700;text-align:center;padding:8px 14px}
+.create,.secondary{background:var(--lavender);color:var(--blue)}
+.primary{background:var(--blue);color:white}
+.inline-create{color:var(--blue);font-weight:650;font-size:15px;margin-top:20px}
+.bottom{position:absolute;left:0;right:0;bottom:23px;background:white;border-top:1px solid var(--divider);padding:13px 22px 10px}
+.selection{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:8px}
+.selection span{font-size:13px;color:var(--muted);font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--lavender);color:var(--ink);padding:5px 8px;border-radius:12px;line-height:1.3;font-size:12px;font-weight:650;white-space:nowrap}
+.indicator{position:absolute;bottom:11px;left:139px;width:112px;height:4px;border-radius:2px;background:#101020}
+.empty{text-align:center;padding:55px 9px 0}
+.empty-icon{width:62px;height:62px;display:grid;place-items:center;margin:0 auto 17px;background:var(--peach);border-radius:31px}
+.empty-icon .magnify{transform:scale(1.4)}
+.empty h3{margin:0 0 9px}
+.empty .create{margin-top:25px}
+.empty-filters{color:var(--blue);font-weight:650;font-size:14px;margin-top:16px}
+.form-label{display:block;color:var(--muted);font-size:14px;margin:0 0 8px}
+.field{border:2px solid #d2d5ff;font-weight:650}
+.type{min-height:53px}.type .details{font-size:12px}
+.type.current{background:var(--peach);padding:8px 12px;border-radius:12px;border:0;margin-top:11px}
+.context{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:19px 0 0}
+.context div{background:#f6f6fc;border-radius:11px;padding:10px 11px;font-size:14px}
+.context small{display:block;color:var(--muted);margin-bottom:4px;font-size:11px}
+.success{background:var(--peach);padding:11px 12px;border-radius:12px;font-size:14px;line-height:1.4;margin-top:14px}
+.note{color:var(--muted);font-size:13px;margin:11px 0 0;line-height:1.4}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Add exercises · Filters</h1>
+<div class="phone">
+<div class="status"><span>9:41</span><span class="status-device" aria-hidden="true"><span class="signal"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:13px"></i></span><i class="wifi"></i><i class="battery"></i></span></div>
+<div class="topline">Cancel</div>
+<div class="viewport">
+<h2>Add exercises</h2>
+<div class="search"><i class="magnify"></i><span class="muted">Search exercises</span></div>
+<div class="filterset"><span class="filter" aria-label="Body part: Back"><b>Back</b> <strong>⌄</strong></span><span class="filter" aria-label="Equipment: Barbell"><b>Barbell</b> <strong>⌄</strong></span><span class="clear">Clear filters</span></div>
+<h3>Back exercises</h3>
+<div class="result"><span class="icon"><i class="dumbbell"></i></span><div><strong>Barbell Row</strong><div class="details">Barbell · Back</div></div><span class="check selected" aria-label="Selected">✓</span></div>
+<div class="result"><span class="icon"><i class="dumbbell"></i></span><div><strong>Pendlay Row</strong><div class="details">Barbell · Back</div></div><span class="check" aria-label="Not selected"></span></div>
+<div class="result"><span class="icon"><i class="dumbbell"></i></span><div><strong>Meadows Row</strong><div class="details">Barbell · Back</div></div><span class="check" aria-label="Not selected"></span></div>
+<div class="inline-create">＋ Create exercise</div>
+</div>
+<div class="bottom">
+<div class="selection">2 selected <span>1 outside results</span></div><div class="chips"><span class="chip">Bench Press ×</span><span class="chip">Barbell Row ×</span></div><div class="primary">Add 2 exercises</div>
+</div><div class="indicator"></div>
+</div>
+</section>
+<section>
+<h1>Add exercises · No results</h1>
+<div class="phone">
+<div class="status"><span>9:41</span><span class="status-device" aria-hidden="true"><span class="signal"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:13px"></i></span><i class="wifi"></i><i class="battery"></i></span></div>
+<div class="topline">Cancel</div>
+<div class="viewport">
+<h2>Add exercises</h2>
+<div class="search"><i class="magnify"></i>Seal row<span class="search-clear">Clear search</span></div>
+<div class="filterset"><span class="filter" aria-label="Body part: Back"><b>Back</b> <strong>⌄</strong></span><span class="filter" aria-label="Equipment: Barbell"><b>Barbell</b> <strong>⌄</strong></span><span class="clear">Clear filters</span></div>
+<div class="empty"><div class="empty-icon"><i class="magnify"></i></div><h3>No exercises found</h3><p class="muted">No matches for “Seal row” with these filters. Clear filters to search the full library.</p><div class="create">＋ Create “Seal row”</div></div>
+</div>
+<div class="bottom">
+<div class="selection">2 selected <span>2 outside results</span></div><div class="chips"><span class="chip">Bench Press ×</span><span class="chip">Barbell Row ×</span></div><div class="primary">Add 2 exercises</div>
+</div><div class="indicator"></div>
+</div>
+</section>
+<section>
+<h1>Create exercise · Recording type</h1>
+<div class="phone">
+<div class="status"><span>9:41</span><span class="status-device" aria-hidden="true"><span class="signal"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:13px"></i></span><i class="wifi"></i><i class="battery"></i></span></div>
+<div class="topline">‹ Add exercises</div>
+<div class="viewport">
+<h2>Create exercise</h2>
+<span class="form-label">Exercise name</span><div class="field">Seal row</div>
+<div class="context"><div><small>Body part</small><strong>Back</strong>　⌄</div><div><small>Equipment</small><strong>Barbell</strong>　⌄</div></div>
+<h3>What do you record?</h3>
+<div class="type current"><div><strong>Weight and reps</strong><div class="details">Weight uses your lb setting.</div></div><span class="check selected" aria-label="Selected">✓</span></div>
+<div class="type"><div><strong>Reps only</strong><div class="details">For unweighted movements.</div></div><span class="check"></span></div>
+<div class="type"><div><strong>Weighted bodyweight</strong><div class="details">Added weight in lb and reps.</div></div><span class="check"></span></div>
+<div class="type"><div><strong>Assisted bodyweight</strong><div class="details">Assistance in lb and reps.</div></div><span class="check"></span></div>
+<div class="type"><div><strong>Time</strong><div class="details">Minutes and seconds.</div></div><span class="check"></span></div>
+<div class="type"><div><strong>Distance and time</strong><div class="details">Distance uses your unit setting.</div></div><span class="check"></span></div>
+</div>
+<div class="bottom"><div class="primary">Create exercise</div><p class="note">“Seal row” will be selected when you return.</p></div><div class="indicator"></div>
+</div>
+</section>
+<section>
+<h1>Add exercises · New exercise selected</h1>
+<div class="phone">
+<div class="status"><span>9:41</span><span class="status-device" aria-hidden="true"><span class="signal"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:13px"></i></span><i class="wifi"></i><i class="battery"></i></span></div>
+<div class="topline">Cancel</div>
+<div class="viewport">
+<h2>Add exercises</h2>
+<div class="search"><i class="magnify"></i>Seal row<span class="search-clear">Clear search</span></div>
+<div class="filterset"><span class="filter" aria-label="Body part: Back"><b>Back</b> <strong>⌄</strong></span><span class="filter" aria-label="Equipment: Barbell"><b>Barbell</b> <strong>⌄</strong></span><span class="clear">Clear filters</span></div>
+<div class="success"><strong>Seal row created and selected.</strong></div>
+<h3>Search results</h3>
+<div class="result"><span class="icon"><i class="dumbbell"></i></span><div><strong>Seal row</strong><div class="details">Barbell · Back · Weight and reps</div></div><span class="check selected" aria-label="Selected">✓</span></div>
+</div>
+<div class="bottom">
+<div class="selection">3 selected <span>2 outside results</span></div><div class="chips"><span class="chip">Bench Press ×</span><span class="chip">Barbell Row ×</span><span class="chip">Seal row ×</span></div><div class="primary">Add 3 exercises</div>
+</div><div class="indicator"></div>
+</div>
+</section>
+</main>
+</body>
+</html>
