@@ -1,6 +1,8 @@
 # Again · Everyday 实现交接
 
-先跑通一场训练，再验收离开训练页后的状态。[六屏](everyday-preview.png)定视觉，[导航](everyday-navigation-review.png)定入口，[产品地图](app-architecture.md)定页面关系。下列稿件补充局部行为。所有数值均为演示数据。画板上的编号和下方说明不进 App。
+**W1–W4 / H1–H4 实现前必读**　[尺寸、字体与布局规格](iphone-spec.md) · [逐屏图层坐标表](iphone-frames.csv)
+
+先跑通一场训练，再验收离开训练页后的状态。[旧六屏](everyday-preview.png)仅供风格参考，[导航](everyday-navigation-review.png)定入口，[产品地图](app-architecture.md)定页面关系。下列稿件补充局部行为。所有数值均为演示数据。画板上的编号和下方说明不进 App。
 
 ## 先做训练中的一组
 

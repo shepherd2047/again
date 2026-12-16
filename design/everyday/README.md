@@ -1,5 +1,7 @@
 # Again · Everyday
 
+**W1–W4 / H1–H4 实现前必读**　[尺寸、字体与布局规格](iphone-spec.md) · [逐屏图层坐标表](iphone-frames.csv)
+
 [Fable implementation handoff](fable.md) · [Editable Figma board](https://www.figma.com/design/1EWU0AHYDS5qVJdP6Hjni3?node-id=1-2) · [Shared components](https://www.figma.com/design/1EWU0AHYDS5qVJdP6Hjni3?node-id=2-2)
 
 ![Six screens exported from Figma](everyday-preview.png)
