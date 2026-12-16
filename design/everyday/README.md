@@ -17,7 +17,9 @@ Original concept sheets: [training](art-4.png) and [history](history-progress.pn
 | Filter, create and return with selection | [4 frames](everyday-exercise-picker.png) | [HTML](everyday-exercise-picker.html) |
 | Reps, assistance, distance and time | [3 frames](everyday-recording-types.png) | [HTML](everyday-recording-types.html) |
 | Reorder, undo and export | [5 frames](everyday-management.png) | [HTML](everyday-management.html) |
-| Correct a logged set during rest | [4 frames](everyday-compact.png) | [HTML](everyday-compact.html) |
-| Same-day history and 20 sets | [4 frames](everyday-history-density.png) | [HTML](everyday-history-density.html) |
+| Correct a logged set during rest | [4 frames](everyday-correction.png) | [HTML](everyday-correction.html) |
+| Same-day history and 20 sets | [4 frames](everyday-history-day.png) | [HTML](everyday-history-day.html) |
 
-The last two boards share [compact styles](everyday-compact.css). Open the HTML locally. Export each board at 1388 × 720 CSS pixels, scale 1, with system fonts on macOS.
+The last two boards use **402 × 874 pt** frames. Open the HTML locally with [base styles](everyday-compact.css) and [iPhone styles](everyday-iphone.css). Export at 1716 × 1028 CSS pixels, scale 1 on macOS.
+
+For small-screen checks only, see [correction](everyday-compact.png) and [history](everyday-history-density.png) at 320 × 568 pt.

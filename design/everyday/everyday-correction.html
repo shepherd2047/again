@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Again · Correcting a logged set</title>
+<link rel="stylesheet" href="everyday-compact.css">
+<link rel="stylesheet" href="everyday-iphone.css">
+<main></main>
+<script>
+const svg=(p,w=24)=>'<svg viewBox="0 0 '+w+' 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>'
+const title=name=>'<div class="title"><h2>'+svg('M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12')+name+'</h2><b>•••</b></div><div class="label">Last time</div>'
+const row=(lb,reps,last,state='')=>'<div class="row '+state+'"><i>'+(state?'':'✓')+'</i><span>'+lb+' lb × '+reps+'</span><small>'+lb+' × '+last+'</small></div>'
+const pad='<div class="pad">'+[1,2,3,4,5,6,7,8,9,'',0,svg('M9 5H22V19H9L2 12ZM12 9L18 15M18 9L12 15')].map((k,i)=>'<div class="'+([9,11].includes(i)?'flat':'')+'">'+k+'</div>').join('')+'</div>'
+const editor=n=>`<div class="sheet ${n===1?'bad':''}">
+<div class="line"><span>Cancel</span><b>Edit set</b><em>Save</em></div>
+<small>Bench Press · Set 3 of 3</small>
+<div class="fields"><div class="field"><small>Weight (lb)</small><b>135</b></div>
+<div class="field active"><small>Reps</small><b>${n===1?0:5}</b></div></div>
+<div class="hint">${n===1?'Enter at least 1 rep.':'Last time · 135 lb × 5'}</div>${pad}</div>`
+const states=[
+['During rest','Tap the 6 in the last Bench Press set. Barbell Row stays next.'],
+['Invalid reps','Keep the draft visible. Save stays disabled until the count is valid.'],
+['Correct to five','Save updates set 3. Cancel restores 6 reps. Rest keeps counting down.'],
+['Back to the next set','Three sets logged, one correction. The original rest ends at the same time.']]
+document.querySelector('main').innerHTML=states.map(([label,note],n)=>`
+<article><header><b>0${n+1}</b>${label}</header><section>
+<div class="status">9:41 <svg width="58" height="16" viewBox="0 0 69 16"><path d="M1 13h3V9H1zm5 0h3V6H6zm5 0h3V3h-3zm5 0h3V1h-3zM24 6q7-7 14 0l-2 2q-5-5-10 0zm4 4q3-3 6 0l-3 3z" fill="currentColor"/><rect x="42" y="3" width="22" height="10" rx="3" fill="currentColor"/><rect x="66" y="6" width="2" height="4" rx="1" fill="currentColor"/></svg></div>
+<nav>${svg('M4 8L12 16L20 8')}<b>24:${[10,14,17,19][n]}</b>Finish</nav>
+<h1>Upper Body</h1>${title('Bench Press')}${row(135,5,5).repeat(2)}${row(135,n===3?5:6,5)}
+<div class="add">＋ Add set</div>${title('Barbell Row')}${row(95,8,8,'open current')}${row(95,8,8,'open')}<div class="add">＋ Add set</div>
+${n===1||n===2?editor(n):'<div class="rest"><div><small>Rest</small><b>01:'+(n?'09':'18')+'</b></div><span>+30 s</span>Skip</div>'}
+</section><p>${note}</p></article>`).join('')
+</script></html>

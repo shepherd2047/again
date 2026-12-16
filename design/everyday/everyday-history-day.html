@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Again · Two workouts on one day</title>
+<link rel="stylesheet" href="everyday-compact.css">
+<style>
+nav svg{width:16px}h1{margin-bottom:12px}
+.week{display:grid;grid-template-columns:repeat(7,44px);text-align:center;font-size:12px;color:var(--mute);margin:15px -10px 20px}
+.week b{display:grid;place-items:center;height:44px;position:relative;font-size:16px;color:#101447;margin-top:5px;border-radius:50%}
+.week .on{background:var(--blue);color:white}
+.on:after{content:'••';letter-spacing:1px;font-size:10px;position:absolute;bottom:0}
+.item{display:flex;gap:13px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.item svg{width:16px;color:var(--mute);margin-left:auto}
+.item b{font-size:17px;letter-spacing:-.3px}
+.item small{display:block;margin-top:5px}
+time{background:var(--pale);color:var(--blue);border-radius:14px;width:54px;text-align:center;font-size:16px;font-weight:700;padding:7px 0}
+time small{font-size:11px!important;color:inherit;margin-top:0!important}
+.pm{background:#ffebde;color:#8c421f}
+.tabs{position:absolute;bottom:0;left:0;right:0;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:10px 0 13px;font-weight:600;font-size:12px;color:var(--mute)}
+.tabs svg{width:22px;display:block;margin:0 auto 4px}.tabs b{color:var(--blue)}
+.meta{font-size:14px;color:var(--mute);margin:0 0 22px}
+h2{line-height:23px;margin-bottom:12px}h2 svg{flex:none}
+.summary{background:var(--pale);border-radius:14px;padding:14px 16px;margin:16px 0 18px;display:flex;align-items:center;justify-content:space-between}
+.summary b{font-size:25px;letter-spacing:-.8px}.summary small{display:block;margin-top:3px}
+.group{font-size:14px;color:var(--mute);margin-bottom:7px}
+.set{height:44px;display:grid;align-items:center;grid-template-columns:54px 1fr 60px;border-bottom:1px solid var(--line);font-weight:600}
+.set small:last-child{text-align:right}
+.scroll{position:absolute;right:4px;bottom:20px;background:#969ab3;border-radius:2px;width:3px;height:74px}
+.end{text-align:center;color:var(--mute);font-size:14px;margin:17px 0}
+</style>
+<link rel="stylesheet" href="everyday-iphone.css">
+<main></main>
+<script type="module">
+const svg=(p,w=24)=>'<svg viewBox="0 0 '+w+' 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>'
+const statusBar='<div class="status">9:41 <svg width="58" height="16" viewBox="0 0 69 16"><path d="M1 13h3V9H1zm5 0h3V6H6zm5 0h3V3h-3zm5 0h3V1h-3zM24 6q7-7 14 0l-2 2q-5-5-10 0zm4 4q3-3 6 0l-3 3z" fill="currentColor"/><rect x="42" y="3" width="22" height="10" rx="3" fill="currentColor"/><rect x="66" y="6" width="2" height="4" rx="1" fill="currentColor"/></svg></div>'
+const back=svg('M16 4L8 12L16 20'),forward=svg('M8 4L16 12L8 20')
+const tabs='<div class="tabs"><span>'+svg('M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12')+'Train</span><b>'+svg('M20 12a8 8 0 1 1-3-6M17 2v5h-5M12 8v5l3 2')+'History</b><span>'+svg('M4 19V12M12 19V5M20 19V9')+'Progress</span></div>'
+const item=(pm,name,stats)=>`<div class="item"><time class="${pm?'pm':''}">${pm?'6:15':'7:10'}<small>${pm?'PM':'AM'}</small></time><div><b>${name}</b><small>${stats}</small></div>${forward}</div>`
+const list=`<nav>${back}<b>December 2026</b>${forward}</nav><h1>History</h1>
+<div class="week">
+${['M','T','W','T','F','S','S'].map(d=>'<span>'+d+'</span>').join('')}
+${Array.from({length:35},(_,i)=>'<b class="'+(i===15?'on':i===0||i>31?'outside':'')+'">'+(i===0?30:i>31?i-31:i)+'</b>').join('')}
+</div>
+<h2>Tuesday, Dec 15</h2>
+${item(true,'Evening rows','36 min · 20 sets')}${item(false,'Upper Body','28 min · 5 sets')}
+<div class="line">Show all workouts</div>${tabs}`
+const name='<h2>'+svg('M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12')+'Incline Chest-Supported Dumbbell Row</h2>'
+const rows=(start,count)=>Array.from({length:count},(_,i)=>'<div class="set"><small>'+ (start+i)+'</small><span>35 lb</span><small>'+ '8 reps' +'</small></div>').join('')
+const top='<nav><span>‹ History</span><b>6:15 PM</b>•••</nav>'
+const detail=top+'<h1>Evening rows</h1><div class="meta">Tue, Dec 15 · 6:15 PM</div><div class="summary"><div><b>36 min</b><small>Duration</small></div><div><b>20</b><small>Sets</small></div><div><b>1</b><small>Exercise</small></div></div>'+name+'<div class="group">20 sets</div>'+rows(1,9)
+const end=top+name+'<div class="group">Sets 10–20 of 20</div>'+rows(10,11)+'<div class="end">End of workout</div><div class="scroll"></div>'
+const states=[['Two sessions',list,'Select Dec 15. Open the 6:15 PM workout by tapping its row.'],['Long exercise name',detail,'Wrap the title. Keep all 20 sets in one continuous list.'],['Last eleven sets',end,'Keep the exercise name in view. Back returns to the same date and row.'],['Return to Dec 15',list,'The morning workout stays separate. Show all workouts clears the filter.']]
+document.querySelector('main').innerHTML=states.map(([label,body,note],i)=>`<article><header><b>0${i+1}</b>${label}</header><section>${statusBar}${body}</section><p>${note}</p></article>`).join('')
+</script></html>
