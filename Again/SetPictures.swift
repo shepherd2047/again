@@ -5,13 +5,24 @@ import SwiftUI
 
 private let steel = LinearGradient(colors: Color.againSteel, startPoint: .top, endPoint: .bottom)
 
+/// One colour for the heavy plates; 2.5 and smaller keep their own pale ones, with an edge.
+func plateColors(_ rank: Int) -> (fill: Color, text: Color) {
+    rank < 5 ? Color.againPlateOne : Color.againPlates[rank]
+}
+
+func plateRank(_ weight: Double, _ unit: WeightUnit) -> Int {
+    let specs = BarbellLoad.plates(unit)
+    return specs.firstIndex { $0.weight == weight } ?? specs.count - 1
+}
+
 /// The bar seen from the front, the same plates on both ends, the heaviest next to the collars.
 struct BarbellPicture: View {
     let plates: [Double]
     let unit: WeightUnit
     /// The plates are the nearest below a weight they can't make.
     let faded: Bool
-    let takeOff: (Int) -> Void
+    /// Nil: the drawing is one button, and a plate takes no tap of its own.
+    let takeOff: ((Int) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var calm
 
     private struct Placed: Identifiable {
@@ -23,23 +34,18 @@ struct BarbellPicture: View {
         let side: CGFloat
     }
 
+    private static let collar: CGFloat = 10
+
     /// The size of a full-height plate and of the sleeve, in a drawing this high.
     private static func sizes(_ h: CGFloat) -> (tall: CGFloat, bore: CGFloat) {
-        let tall = max(20, min(h - 2, 160))
+        let tall = max(20, min(h - 2, 190))
         return (tall, min(22, tall * 0.2))
-    }
-
-    /// The empty space above the drawing (and the same below it): over the largest plate or the collar.
-    static func air(around plates: [Double], _ unit: WeightUnit, height h: CGFloat) -> CGFloat {
-        let (tall, bore) = sizes(h)
-        let largest = BarbellLoad.plates(unit).filter { plates.contains($0.weight) }.map(\.diameter).max() ?? 0
-        return max(0, (h - max(bore * 1.9, tall * largest)) / 2)
     }
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height, cy = h / 2
-            let end: CGFloat = 4, sleeve = w * 0.31, collar: CGFloat = 10
+            let end: CGFloat = 4, sleeve = w * 0.31, collar = Self.collar
             let (tall, bore) = Self.sizes(h), shaft = bore * 0.54
             let inner = end + sleeve + collar, span = w - 2 * inner
             ZStack {
@@ -63,7 +69,8 @@ struct BarbellPicture: View {
                         // A wider and taller target than the plate itself.
                         .frame(width: p.width + 1.5, height: h)
                         .contentShape(Rectangle())
-                        .onTapGesture { takeOff(p.index) }
+                        .onTapGesture { takeOff?(p.index) }
+                        .allowsHitTesting(takeOff != nil)
                         .position(x: p.x, y: cy)
                         .transition(.asymmetric(insertion: calm ? .opacity : .offset(x: p.side * 40).combined(with: .opacity),
                                                 removal: .opacity))
@@ -81,14 +88,14 @@ struct BarbellPicture: View {
         let specs = BarbellLoad.plates(unit)
         let ranks = plates.map { p in specs.firstIndex { $0.weight == p } ?? specs.count - 1 }
         let natural = ranks.reduce(0) { $0 + specs[$1].thickness + 1.5 }
-        let k = min(1, (sleeve - 7) / max(natural, 1))
+        let k = min(1, (sleeve - 7 - 2) / max(natural, 1))
         var out: [Placed] = [], x = inner + 1.5, seen: [Double: Int] = [:]
         for (i, p) in plates.enumerated() {
             let spec = specs[ranks[i]], w = spec.thickness * k
             let n = seen[p, default: 0]
             seen[p] = n + 1
-            // The right side of the bar; mirrored for the left.
-            let center = width - inner - 1.5 + (x - inner - 1.5) + w / 2 + 1.5
+            // The right side of the bar, outside the collar; mirrored for the left.
+            let center = width - inner + Self.collar + (x - inner - 1.5) + w / 2
             for side in [-1.0, 1.0] {
                 out.append(Placed(id: "\(side)-\(p)-\(n)", index: i, weight: p, rank: ranks[i],
                                   x: side > 0 ? center : width - center, width: w, height: tall * spec.diameter, side: side))
@@ -99,13 +106,13 @@ struct BarbellPicture: View {
     }
 
     private func plate(_ p: Placed) -> some View {
-        let colors = Color.againPlates[p.rank]
+        let colors = plateColors(p.rank)
         let label = localNumbers(Fmt.number(p.weight))
         let turned = p.width < CGFloat(label.count) * 7.4 + 3
         let size = max(8, min(13, turned ? min(p.width * 0.8, p.height / CGFloat(label.count) * 1.5) : 13))
         let shape = RoundedRectangle(cornerRadius: min(6, p.width * 0.3))
         return shape.fill(colors.fill)
-            .overlay { if p.rank >= 4 { shape.strokeBorder(Color.againMuted, lineWidth: 1) } }
+            .overlay { if p.rank >= 5 { shape.strokeBorder(Color.againMuted, lineWidth: 1) } }
             .overlay {
                 Text(label)
                     .font(.system(size: size, weight: .heavy).monospacedDigit())
@@ -145,14 +152,16 @@ struct LoadPicture: View {
     let text: String
     /// Plates on the belt.
     var plates: [Double] = []
+    /// The plates can't make the weight: the belt drawing fades, as the bar does.
+    var faded = false
+    var equipment: Equipment?
+    var takeOff: ((Int) -> Void)?
 
     var body: some View {
         if kind == .number {
-            Text(text.isEmpty ? "–" : "\(localNumbers(text)) \(unit.rawValue)")
-                .font(.system(size: 40, weight: .heavy).monospacedDigit())
+            Text(equipment?.rawValue ?? "")
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.againMuted)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
         } else {
             Canvas { ctx, size in
                 let k = min(size.width / 200, size.height / 100)
@@ -160,13 +169,44 @@ struct LoadPicture: View {
                 ctx.scaleBy(x: k, y: k)
                 draw(ctx)
             }
+            .opacity(faded ? 0.25 : 1)
+            .overlay { beltTargets }
+        }
+    }
+
+    /// Where the belt's plates are on the canvas.
+    private var beltPlates: [(rank: Int, rect: CGRect)] {
+        let specs = BarbellLoad.plates(unit)
+        let pitch = min(20, 190 / CGFloat(max(plates.count, 1)))
+        return plates.enumerated().map { i, p in
+            let rank = plateRank(p, unit)
+            let x = 100 - CGFloat(plates.count) * pitch / 2 + CGFloat(i) * pitch
+            return (rank, CGRect(x: x, y: 38, width: pitch - 2, height: 62 * (0.45 + 0.55 * specs[rank].diameter)))
+        }
+    }
+
+    /// A tap on a belt plate takes that one off; the targets reach the bottom of the drawing.
+    @ViewBuilder
+    private var beltTargets: some View {
+        if kind == .weighted, let takeOff {
+            GeometryReader { g in
+                let k = min(g.size.width / 200, g.size.height / 100)
+                let x0 = (g.size.width - 200 * k) / 2, y0 = (g.size.height - 100 * k) / 2
+                ForEach(Array(beltPlates.enumerated()), id: \.offset) { i, p in
+                    Color.clear
+                        .frame(width: (p.rect.width + 2) * k, height: 70 * k)
+                        .contentShape(Rectangle())
+                        .onTapGesture { takeOff(i) }
+                        .position(x: x0 + p.rect.midX * k, y: y0 + 65 * k)
+                }
+            }
         }
     }
 
     private var shown: String { text.isEmpty ? "–" : localNumbers(text) }
 
     private func draw(_ ctx: GraphicsContext) {
-        let main = Color.againPlates[0], dark = Color.againPlates[2].fill
+        let main = Color.againPlateOne, dark = main.fill
         func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ c: Color) {
             ctx.fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r), with: .color(c))
         }
@@ -181,7 +221,7 @@ struct LoadPicture: View {
         }
         switch kind {
         case .dumbbell:
-            box(50, 45, 100, 10, 3, .againSteel[2])
+            box(50, 45, 100, 10, 3, .againSteel[0])
             for x: CGFloat in [24, 138] { box(x + (x < 100 ? 0 : 24), 22, 14, 56, 6, dark) }
             box(40, 10, 30, 80, 8, main.fill)
             box(130, 10, 30, 80, 8, main.fill)
@@ -210,18 +250,12 @@ struct LoadPicture: View {
         case .weighted:
             box(40, 4, 120, 12, 6, dark)
             line([CGPoint(x: 80, y: 16), CGPoint(x: 100, y: 38), CGPoint(x: 120, y: 16)], .againSteel[2], 4)
-            let specs = BarbellLoad.plates(unit)
-            let pitch = min(20, 190 / CGFloat(max(plates.count, 1)))
-            var x = 100 - CGFloat(plates.count) * pitch / 2
-            for p in plates {
-                let rank = specs.firstIndex { $0.weight == p } ?? specs.count - 1
-                let h = 62 * (0.45 + 0.55 * specs[rank].diameter)
-                box(x, 38, pitch - 2, h, 5, Color.againPlates[rank].fill)
-                if pitch >= 14 {
-                    write(localNumbers(Fmt.number(p)), x + pitch / 2 - 1, 38 + h / 2, p.rounded() == p ? 10 : 7,
-                          Color.againPlates[rank].text)
+            for (p, placed) in zip(plates, beltPlates) {
+                let r = placed.rect, colors = plateColors(placed.rank)
+                box(r.minX, r.minY, r.width, r.height, 5, colors.fill)
+                if r.width >= 12 {
+                    write(localNumbers(Fmt.number(p)), r.midX, r.midY, p.rounded() == p ? 10 : 7, colors.text)
                 }
-                x += pitch
             }
             if plates.isEmpty { write((Double(text) ?? 0) > 0 ? "+\(shown)" : "Body weight", 100, 62, 16, .againMuted) }
         case .reps:

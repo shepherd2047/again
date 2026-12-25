@@ -158,7 +158,8 @@ struct WorkoutEditor: View {
             EditSetSheet(name: e.name, position: "Set \(number)",
                          draft: SetDraft(t.set, type: type, unit: store.settings.unit),
                          kind: PanelKind(equipment: store.info(e.name)?.equipment, type: type),
-                         exerciseKey: store.exerciseKey(e.name), field: t.field, finished: true,
+                         equipment: store.info(e.name)?.equipment,
+                         exerciseKey: store.exerciseKey(e.name), finished: true,
                          onRemove: t.isNew ? nil : { asking = t }) { d in
                 removed = nil
                 if t.isNew { edit.add(d, as: t.set, in: t.exID) } else { edit.apply(d, to: t.set.id, in: t.exID) }

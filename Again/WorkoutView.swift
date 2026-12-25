@@ -172,6 +172,19 @@ struct WorkoutView: View {
 
     @ViewBuilder
     private func editor(_ t: SetEditTarget) -> some View {
+        #if DEBUG
+        if let demo = PanelDemo.launched {
+            demo.sheet
+        } else {
+            stored(t)
+        }
+        #else
+        stored(t)
+        #endif
+    }
+
+    @ViewBuilder
+    private func stored(_ t: SetEditTarget) -> some View {
         if let ex = store.exercise(t.exID), let i = ex.sets.firstIndex(where: { $0.id == t.setID }) {
             let unit = store.settings.unit
             let type = store.logType(ex.name)
@@ -179,7 +192,8 @@ struct WorkoutView: View {
             EditSetSheet(name: ex.name, position: "Set \(i + 1) of \(ex.sets.count)",
                          draft: SetDraft(shown(ex, i, last: last), type: type, unit: unit),
                          kind: PanelKind(equipment: store.info(ex.name)?.equipment, type: type),
-                         exerciseKey: store.exerciseKey(ex.name), field: t.field,
+                         equipment: store.info(ex.name)?.equipment,
+                         exerciseKey: store.exerciseKey(ex.name),
                          lastSet: i > 0 && ex.sets[i - 1].done ? ex.sets[i - 1] : nil,
                          lastTime: i < last.count && last[i].done ? last[i] : nil) { d in
                 // Values only: a logged set stays logged, one to do stays to do, and the rest runs on.

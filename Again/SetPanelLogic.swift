@@ -169,7 +169,7 @@ enum PanelKind: CaseIterable {
         }
     }
 
-    /// The rack holds plates.
+    /// Loaded with plates.
     var hasPlates: Bool { self == .barbell || self == .weighted }
     var hasWeight: Bool { self != .reps && self != .duration && self != .distance }
 
@@ -188,12 +188,32 @@ enum PanelKind: CaseIterable {
 struct SetPanelState {
     enum Key: Equatable { case digit(Int), point, delete }
 
-    /// What the row under the tiles shows.
-    enum Info: Equatable {
-        case problem(String)
-        case unloadable(message: String, near: [Double], changeBar: Bool)
+    /// The page on screen: the set, the plates (or common values), or the keypad.
+    enum Page: Equatable { case main, pick, type }
+
+    /// Why the plates are not the weight shown, and what would put it right. Save stays on.
+    struct PlateProblem: Equatable {
+        var message: String
+        var near: [Double] = []
+        var changeBar = false
+        var hasButtons: Bool { !near.isEmpty || changeBar }
+    }
+
+    /// Left of More on the main page.
+    enum BottomRow: Equatable {
+        case fix(PlateProblem)
         case note
-        case chips
+        /// Everything the earlier set has is what is shown.
+        case same(String)
+        /// Fills every value from it.
+        case use(String, SetEntry)
+        case empty
+    }
+
+    /// Under the number on the plates page.
+    enum Hint: Equatable {
+        case fix(PlateProblem)
+        case text(String)
     }
 
     private struct Snapshot {
@@ -205,6 +225,11 @@ struct SetPanelState {
     let kind: PanelKind
     private(set) var draft: SetDraft
     private(set) var selected: FieldKind
+    private(set) var page = Page.main
+    /// Typing what goes on each side of the bar instead of the total.
+    private(set) var eachSide = false
+    /// Its own text, with the weight field's rules.
+    private(set) var sideText = ""
     private(set) var bar: Double
     /// The plates on one side of the barbell, heaviest first.
     private(set) var plates: [Double] = []
@@ -218,18 +243,30 @@ struct SetPanelState {
     private var history: [Snapshot] = []
     static let undoLimit = 50
 
-    init(draft: SetDraft, kind: PanelKind, bar: Double? = nil, field: FieldKind) {
+    init(draft: SetDraft, kind: PanelKind, bar: Double? = nil) {
         self.draft = draft
         self.opened = draft
         self.kind = kind
         self.bar = bar ?? BarbellLoad.barWeight(draft.unit)
-        selected = draft.type.fields.contains(field) ? field : draft.type.fields[0]
+        selected = draft.type.fields[0]
         load()
     }
 
     var unit: WeightUnit { draft.unit }
     var fields: [FieldKind] { draft.type.fields }
     var canUndo: Bool { !history.isEmpty }
+    /// The next key replaces what is shown.
+    var replacing: Bool { fresh }
+    /// "Empty bar", or "No weight" on the belt, would change something.
+    var canEmpty: Bool {
+        switch kind {
+        case .barbell: !(loaded && plates.isEmpty)
+        case .weighted: text(.weight) != "0"
+        default: false
+        }
+    }
+    /// The value the picture is drawn from.
+    var pictureField: FieldKind { kind.hasWeight ? .weight : fields[0] }
     func text(_ k: FieldKind) -> String { draft.text(k) }
     var weight: Double? { kind.hasWeight ? Double(draft.text(.weight)) : nil }
     private var sum: Double { plates.reduce(0, +) }
@@ -281,24 +318,92 @@ struct SetPanelState {
         if history.count > Self.undoLimit { history.removeFirst() }
     }
 
-    /// One step to undo, only when something did change.
-    private mutating func change(_ body: (inout SetPanelState) -> Void) {
+    /// One step to undo, only when something did change. A repeat of a held button adds none.
+    private mutating func change(repeating: Bool = false, _ body: (inout SetPanelState) -> Void) {
         let before = snapshot
         body(&self)
-        if before.draft != draft || before.plates != plates || before.bar != bar { remember(before) }
+        if !repeating, before.draft != draft || before.plates != plates || before.bar != bar { remember(before) }
     }
 
     private mutating func write(_ value: Double) { draft.type(Fmt.number(value), in: .weight) }
 
     // MARK: Actions
 
+    private mutating func open(_ new: Page, _ k: FieldKind) {
+        interrupt()
+        page = new
+        eachSide = false
+        selected = k
+    }
+
+    /// The plates, or the common values. Distance and time open on distance.
+    mutating func openPick() { open(.pick, kind.hasWeight ? .weight : fields[0]) }
+
+    /// The keypad, on the total.
+    mutating func openTyping(_ k: FieldKind) {
+        guard fields.contains(k) else { return }
+        open(.type, k)
+    }
+
+    /// Done and Back: the values stay.
+    mutating func done() { open(.main, fields[0]) }
+
+    /// "Distance | Time" on the common values.
     mutating func select(_ k: FieldKind) {
         guard fields.contains(k) else { return }
         interrupt()
         selected = k
     }
 
+    /// What is on each side now; nothing without a weight or below the bar.
+    private var currentSide: String {
+        guard let w = weight, w >= bar else { return "" }
+        return Fmt.number((w - bar) / 2)
+    }
+
+    mutating func setEachSide(_ on: Bool) {
+        guard kind == .barbell, page == .type, selected == .weight, on != eachSide else { return }
+        interrupt()
+        eachSide = on
+        sideText = on ? currentSide : ""
+    }
+
+    /// A key on "each side": after each one the total is bar + 2 × side.
+    private mutating func pressSide(_ key: Key) {
+        var raw = fresh ? "" : sideText
+        switch key {
+        case .delete: raw = String(raw.dropLast())
+        case .digit(let d): raw += String(d)
+        case .point:
+            if raw.contains(".") { return }
+            raw += "."
+        }
+        var kept = draft
+        kept.type(raw, in: .weight)
+        let side = kept.text(.weight)
+        let total = Double(side).map { Fmt.number(bar + 2 * $0) } ?? ""
+        var new = draft
+        new.type(total, in: .weight)
+        // A total too long for the field would be cut to another number.
+        guard Double(new.text(.weight)) == Double(total) else { return }
+        let before = snapshot
+        sideText = side
+        draft = new
+        fresh = false
+        if draft != before.draft, !inRun {
+            remember(before)
+            inRun = true
+        }
+        settled = false
+        if weight == nil {
+            plates = []
+        } else if let w = weight, BarbellLoad.problem(w, unit, bar: bar) == nil {
+            load()
+        }
+    }
+
     mutating func press(_ key: Key) {
+        if eachSide { return pressSide(key) }
         let k = selected, now = draft.text(k)
         let base = fresh ? "" : now
         let raw: String
@@ -401,10 +506,10 @@ struct SetPanelState {
     }
 
     /// A cell, a strip value or a "near" button.
-    mutating func pick(_ value: String, in k: FieldKind) {
+    mutating func pick(_ value: String, in k: FieldKind, repeating: Bool = false) {
         interrupt()
         selected = k
-        change { s in
+        change(repeating: repeating) { s in
             let old = s.draft.text(k)
             s.draft.type(value, in: k)
             if k == .weight, s.draft.text(k) != old { s.load() }
@@ -422,18 +527,41 @@ struct SetPanelState {
         }
     }
 
-    mutating func step(_ k: FieldKind, by delta: Double) {
+    /// The barbell's − stops at the bar; nothing else is ever held back.
+    func canDecrease(_ k: FieldKind) -> Bool {
+        guard kind == .barbell, k == .weight, let w = weight else { return true }
+        return w > bar
+    }
+
+    /// − or +. `repeating`: a held button past its first step, which is the one Undo takes back.
+    mutating func step(_ k: FieldKind, by delta: Double, repeating: Bool = false) {
         let now = draft.text(k)
-        // Less than nothing is still nothing: an empty field stays empty, not 0.
-        if delta < 0, now.isEmpty { return settle() }
         let value: String
-        switch k {
-        case .weight: value = Fmt.number(max(0, (Double(now) ?? 0) + delta))
-        case .distance: value = Fmt.plain(max(0, (Double(now) ?? 0) + delta), places: 3)
-        case .reps: value = String(min(999, max(1, (Int(now) ?? 0) + Int(delta))))
-        case .seconds: value = Self.digits(max(1, Self.seconds(now) + Int(delta)))
+        if kind == .barbell, k == .weight {
+            // From empty either button gives the bar. − never goes below it, and never raises a value.
+            guard canDecrease(k) || delta > 0 else { return settle() }
+            value = Fmt.number(Double(now).map { delta < 0 ? max(bar, $0 + delta) : $0 + delta } ?? bar)
+        } else {
+            // Less than nothing is still nothing: an empty field stays empty, not 0.
+            if delta < 0, now.isEmpty { return settle() }
+            switch k {
+            case .weight: value = Fmt.number(max(0, (Double(now) ?? 0) + delta))
+            case .distance: value = Fmt.plain(max(0, (Double(now) ?? 0) + delta), places: 3)
+            case .reps: value = String(min(999, max(1, (Int(now) ?? 0) + Int(delta))))
+            case .seconds: value = Self.digits(max(1, Self.seconds(now) + Int(delta)))
+            }
         }
-        pick(value, in: k)
+        pick(value, in: k, repeating: repeating)
+    }
+
+    /// One press of − or + on the main page.
+    func mainStep(_ k: FieldKind) -> Double {
+        switch k {
+        case .weight: kind.step(unit)
+        case .reps: 1
+        case .seconds: 15
+        case .distance: 0.1
+        }
     }
 
     @discardableResult
@@ -461,7 +589,7 @@ struct SetPanelState {
     static let quickReps = ["5", "8", "10", "12", "15", "20", "25", "30"]
     static let quickTimes = [30, 45, 60, 90, 120, 180, 300, 600]
 
-    /// The values in the rack of a kind without plates.
+    /// The common values of a kind without plates.
     var cells: [String] {
         switch fields.count > 1 && kind.hasWeight ? .weight : selected {
         case .weight:
@@ -486,38 +614,66 @@ struct SetPanelState {
         return Double(value) != nil && Double(value) == Double(draft.text(k))
     }
 
-    /// The strip holds reps beside a weight; otherwise steps for the selected value.
+    /// Reps beside a weight are chips on the keypad.
     var stripReps: [String]? {
         guard kind.hasWeight else { return nil }
         let most = max(Int(opened.text(.reps)) ?? 0, Int(draft.text(.reps)) ?? 0)
         return (most > 12 ? [6, 8, 10, 12, 15, 20] : [3, 5, 6, 8, 10, 12]).map(String.init)
     }
 
-    var stripSteps: [(label: String, delta: Double)] {
+    /// The − and + beside the keypad of a value that has them.
+    var typingSteps: [(label: String, delta: Double)] {
         switch selected {
-        case .seconds: [("−1 min", -60), ("−15 s", -15), ("+15 s", 15), ("+1 min", 60)]
-        case .reps: [("−5", -5), ("−1", -1), ("+1", 1), ("+5", 5)]
-        default: [("−1", -1), ("−0.1", -0.1), ("+0.1", 0.1), ("+1", 1)]
+        case .seconds: [("−1 min", -60), ("+1 min", 60)]
+        case .distance: [("−1", -1), ("+1", 1)]
+        case .reps: kind.hasWeight ? [] : [("−5", -5), ("+5", 5)]
+        case .weight: []
         }
     }
 
-    func info(note: Bool) -> Info {
-        if let p = draft.problem { return .problem(p.message) }
-        if kind == .barbell, settled, unloadable, let w = weight {
-            let near = BarbellLoad.nearest(w, unit, bar: bar)
-            if w > BarbellLoad.most(unit) {
-                return .unloadable(message: BarbellLoad.problem(w, unit, bar: bar) ?? "", near: [], changeBar: false)
-            }
-            if w < bar {
-                return .unloadable(message: "Lighter than the \(Fmt.number(bar)) \(unit.rawValue) bar", near: near, changeBar: true)
-            }
-            return .unloadable(message: "Plates can’t make \(text(.weight))", near: near, changeBar: false)
+    // MARK: Problems and the rows that answer them
+
+    /// The drawing is not the weight shown; said once the typing has stopped.
+    var plateProblem: PlateProblem? {
+        guard settled, unloadable, let w = weight else { return nil }
+        if kind == .weighted { return PlateProblem(message: "added, not loadable") }
+        if w > BarbellLoad.most(unit) {
+            return PlateProblem(message: BarbellLoad.problem(w, unit, bar: bar) ?? "")
         }
-        return note ? .note : .chips
+        let near = BarbellLoad.nearest(w, unit, bar: bar)
+        if w < bar {
+            return PlateProblem(message: "Lighter than the \(Fmt.number(bar)) \(unit.rawValue) bar", near: near, changeBar: true)
+        }
+        return PlateProblem(message: "Plates can’t make \(text(.weight))", near: near)
     }
 
-    /// The line under a tile's value.
-    func label(_ k: FieldKind) -> String {
+    /// The set done just above, else the same set last time.
+    static func earlier(_ lastSet: SetEntry?, _ lastTime: SetEntry?) -> (name: String, set: SetEntry)? {
+        lastSet.map { ("last set", $0) } ?? lastTime.map { ("last time", $0) }
+    }
+
+    /// Every value the earlier set has is the text shown.
+    func matches(_ set: SetEntry) -> Bool {
+        let source = SetDraft(set, type: draft.type, unit: unit)
+        return fields.allSatisfy { source.text($0).isEmpty || source.text($0) == draft.text($0) }
+    }
+
+    func bottomRow(finished: Bool, lastSet: SetEntry?, lastTime: SetEntry?) -> BottomRow {
+        if let p = plateProblem, p.hasButtons { return .fix(p) }
+        if finished { return .note }
+        guard let e = Self.earlier(lastSet, lastTime) else { return .empty }
+        return matches(e.set) ? .same(e.name) : .use(e.name, e.set)
+    }
+
+    var hint: Hint {
+        if let p = plateProblem, p.hasButtons { return .fix(p) }
+        let belt = kind == .weighted, on = drawn
+        if on.count > 1 { return .text(groupedList(on) + (belt ? " on the belt" : " per side")) }
+        return .text(belt ? "Tap a plate to hang it on the belt" : "Tap a plate to add one to each side")
+    }
+
+    /// The line under a number.
+    func caption(_ k: FieldKind) -> String {
         switch k {
         case .reps: return "reps"
         case .seconds: return "time"
@@ -526,14 +682,28 @@ struct SetPanelState {
         }
         switch kind {
         case .barbell:
-            if weight == nil { return "Enter a weight" }
-            if unloadable { return settled ? "Not loadable" : " " }
-            return plates.isEmpty ? "Empty bar" : "\(groupedList(plates)) per side"
-        case .weighted: return unloadable && settled ? "added, not loadable" : "added"
+            guard let w = weight else { return "no weight yet" }
+            // Half typed, and below the bar so far.
+            guard w >= bar else { return " " }
+            let other = bar == BarbellLoad.barWeight(unit) ? nil : "\(Fmt.number(bar)) \(unit.rawValue) bar"
+            if w - bar < 0.001 { return other.map { "empty \($0)" } ?? "empty bar" }
+            return "\(Fmt.number((w - bar) / 2)) per side" + (other.map { " · \($0)" } ?? "")
+        case .weighted: return "added weight"
         case .assisted: return "assist"
         case .dumbbell: return "each dumbbell"
         case .kettlebell: return "kettlebell"
         default: return "weight"
+        }
+    }
+
+    /// What the button under the picture says.
+    var pickTitle: String {
+        switch kind {
+        case .barbell, .weighted: "Plates"
+        case .reps: "Pick reps"
+        case .duration: "Common times"
+        case .distance: "Common values"
+        default: "Pick a weight"
         }
     }
 
@@ -545,7 +715,7 @@ struct SetPanelState {
         }
     }
 
-    /// "135 × 8", "5 · 28:10": an earlier set on its chip.
+    /// "135 × 8", "5 · 28:10": an earlier set in words.
     static func chipText(_ set: SetEntry, type: LogType, unit: WeightUnit) -> String {
         let d = SetDraft(set, type: type, unit: unit)
         return type.fields.map { d.text($0) }.filter { !$0.isEmpty }
@@ -577,42 +747,76 @@ func localNumbers(_ text: String, _ locale: Locale = .current) -> String {
 
 // MARK: Sizes
 
-/// The heights of the panel's zones, by the room inside the safe areas.
+/// Where everything sits, by the room inside the safe areas of the sheet (design b-final-spec.md).
+/// The bottom is stacked up from Save; the header stays at the top; the picture takes what is left.
 struct PanelMetrics: Equatable {
-    var margin, gap, tiles, rack, key: CGFloat
-    /// Air above the header, and between it and the tiles on top of the gap.
-    var top, under: CGFloat
-    /// Nil: Save is the last key of the side column.
-    var save: CGFloat?
-    var caption: Bool
-    var value: CGFloat
+    var margin, headerTop, headerGap, pictureGap, pill: CGFloat
+    /// The main page from the bottom: Save, gap, last set and More, gap, reps, gap, weight, gap, the pill.
+    var save, saveGap, row, rowGap, reps, repsGap, weight, weightGap: CGFloat
+    var stepWidth, circle, digits, repsDigits, stepFont: CGFloat
+    /// The other pages: how far each zone's top is above Save's bottom.
+    var boxUp, hintUp, gridUp, switchUp, keysUp: CGFloat
+    var box, boxDigits, sideDigits, cell, cellGap, switchHeight, key: CGFloat
 
-    /// How far into the bottom safe area Save reaches, past the usual 4 pt.
-    static let low: CGFloat = 14
-    static let header: CGFloat = 48, info: CGFloat = 48, strip: CGFloat = 48, keyGap: CGFloat = 6
-    static let tall = PanelMetrics(margin: 10, gap: 10, tiles: 76, rack: 66, key: 52, top: 15, under: 10, save: 56, caption: true, value: 38)
-    static let mid = PanelMetrics(margin: 10, gap: 8, tiles: 70, rack: 60, key: 50, top: 12, under: 8, save: 52, caption: false, value: 38)
-    static let compact = PanelMetrics(margin: 6, gap: 6, tiles: 64, rack: 52, key: 48, top: 4, under: 4, save: nil, caption: false, value: 32)
+    static let header: CGFloat = 48, picture: ClosedRange<CGFloat> = 96...260
 
-    /// Two rows of cells, for the kinds without plates.
-    var cellRow: CGFloat { key >= 52 ? 52 : 48 }
-    var cells: CGFloat { cellRow * 2 + 6 }
+    static let tall = PanelMetrics(
+        margin: 16, headerTop: 15, headerGap: 20, pictureGap: 8, pill: 40,
+        save: 66, saveGap: 16, row: 56, rowGap: 22, reps: 100, repsGap: 20, weight: 136, weightGap: 52,
+        stepWidth: 84, circle: 92, digits: 76, repsDigits: 56, stepFont: 28,
+        boxUp: 508, hintUp: 402, gridUp: 348, switchUp: 388, keysUp: 324,
+        box: 100, boxDigits: 62, sideDigits: 54, cell: 92, cellGap: 8, switchHeight: 54, key: 61)
+    static let mid = PanelMetrics(
+        margin: 16, headerTop: 15, headerGap: 20, pictureGap: 8, pill: 40,
+        save: 62, saveGap: 14, row: 52, rowGap: 18, reps: 92, repsGap: 18, weight: 124, weightGap: 41,
+        stepWidth: 78, circle: 84, digits: 70, repsDigits: 50, stepFont: 28,
+        boxUp: 461, hintUp: 359, gridUp: 305, switchUp: 353, keysUp: 295,
+        box: 96, boxDigits: 62, sideDigits: 54, cell: 80, cellGap: 8, switchHeight: 52, key: 55)
+    static let compact = PanelMetrics(
+        margin: 12, headerTop: 4, headerGap: 10, pictureGap: 10, pill: 36,
+        save: 56, saveGap: 8, row: 48, rowGap: 10, reps: 76, repsGap: 10, weight: 100, weightGap: 61,
+        stepWidth: 70, circle: 72, digits: 56, repsDigits: 40, stepFont: 24,
+        boxUp: 409, hintUp: 315, gridUp: 261, switchUp: 315, keysUp: 258,
+        box: 88, boxDigits: 50, sideDigits: 44, cell: 68, cellGap: 6, switchHeight: 52, key: 47)
 
-    /// What is left for the picture.
-    func stage(height: CGFloat) -> CGFloat {
-        let zones = [Self.header, tiles, Self.info, rack, Self.strip, key * 4 + Self.keyGap * 3]
-            + (caption ? [22] : []) + (save.map { [$0] } ?? [])
-        // A gap under each zone, and the stage's own.
-        return height - zones.reduce(0, +) - gap * CGFloat(zones.count + 1) - top - under
+    static func fitting(height: CGFloat) -> PanelMetrics { height >= 800 ? .tall : height >= 720 ? .mid : .compact }
+
+    struct Frames: Equatable {
+        var header, picture, pill, weight, reps, row, save, box, hint, grid, switcher, keys: CGRect
     }
 
-    /// The drawing is 24 less than the stage (the bar button), and at least 56. A very tall drawing has
-    /// enough at 160; what is left goes to the keys.
-    static func fitting(height: CGFloat) -> PanelMetrics {
-        let all: [PanelMetrics] = height >= 800 ? [.tall, .mid, .compact] : height >= 720 ? [.mid, .compact] : [.compact]
-        var m = all.first { $0.stage(height: height) - 24 >= 56 } ?? .compact
-        let spare = m.stage(height: height) - 186
-        if spare > 0 { m.key += min(12, (spare / 4).rounded(.down)) }
-        return m
+    /// `indicator`: with a home indicator Save sits 10 pt into the bottom safe area, else 10 above the edge.
+    func frames(width: CGFloat, height: CGFloat, indicator: Bool) -> Frames {
+        var m = self
+        let bottom = height + (indicator ? 10 : -10), headerEnd = headerTop + Self.header
+        func pillTop(_ m: PanelMetrics) -> CGFloat {
+            bottom - m.save - m.saveGap - m.row - m.rowGap - m.reps - m.repsGap - m.weight - m.weightGap - m.pill
+        }
+        // Short of room: the picture shrinks, then the gaps, then the rows.
+        var short = Self.picture.lowerBound - (pillTop(m) - pictureGap - headerEnd - headerGap)
+        for (part, least) in [(\PanelMetrics.weightGap, 8.0), (\.repsGap, 8), (\.rowGap, 8), (\.saveGap, 8), (\.weight, 100), (\.reps, 72)] {
+            let off = min(max(0, short), max(0, m[keyPath: part] - CGFloat(least)))
+            m[keyPath: part] -= off
+            short -= off
+        }
+        let x = margin, w = width - 2 * margin
+        func at(_ y: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: max(0, h)) }
+        let save = at(bottom - m.save, m.save)
+        let row = at(save.minY - m.saveGap - m.row, m.row)
+        let reps = at(row.minY - m.rowGap - m.reps, m.reps)
+        let weight = at(reps.minY - m.repsGap - m.weight, m.weight)
+        let pill = at(weight.minY - m.weightGap - m.pill, m.pill)
+        let top = headerEnd + headerGap, room = pill.minY - pictureGap - top
+        let high = min(room, Self.picture.upperBound)
+        let box = at(bottom - boxUp, self.box)
+        return Frames(
+            header: at(headerTop, Self.header),
+            picture: at(top + max(0, room - high) / 2, high),
+            pill: pill, weight: weight, reps: reps, row: row, save: save,
+            box: box,
+            hint: at(bottom - hintUp, 48),
+            grid: at(bottom - gridUp, 2 * cell + cellGap),
+            switcher: at(bottom - switchUp, switchHeight),
+            keys: at(bottom - keysUp, 4 * key))
     }
 }
