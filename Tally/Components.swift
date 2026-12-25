@@ -10,8 +10,6 @@ struct ScreenTitle: View {
             .font(.display(34, .bold))
             .tracking(-1)
             .foregroundStyle(Color.tallyInk)
-            .lineLimit(2)
-            .minimumScaleFactor(0.6)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -109,7 +107,7 @@ struct NameField: View {
                 TextField(label, text: $text, prompt: error == nil ? Text(prompt) : Text("—").foregroundStyle(Color.tallyError), axis: .vertical)
                     .font(.strong(17))
                     .foregroundStyle(Color.tallyInk)
-                    .lineLimit(1...4)
+                    .lineLimit(1...(ScreenFit.isLarge ? 8 : 4))
                     .focused(focus)
                     .submitLabel(.done)
                     // A field that grows takes Return as text; here it means "done".
@@ -137,6 +135,8 @@ struct OrderList<Item: Identifiable>: View {
     var detail: ((Item) -> String)?
     let cancel: () -> Void
     let done: ([Item]) -> Void
+    /// All rows together: more than the plain height where a name wraps.
+    @State private var rows: CGFloat = 0
 
     var body: some View {
         let height: CGFloat = (detail == nil ? 60 : 69) * max(1, ScreenFit.shared.factor)
@@ -145,10 +145,17 @@ struct OrderList<Item: Identifiable>: View {
             List {
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(name(item)).font(.strong(17)).foregroundStyle(Color.tallyInk).lineLimit(ScreenFit.isLarge ? nil : 2)
+                        Text(name(item)).font(.strong(17)).foregroundStyle(Color.tallyInk)
                         if let detail { Text(detail(item)).font(.text(14)).foregroundStyle(Color.tallyMuted) }
                     }
+                    .padding(.vertical, 8)
                     .frame(minHeight: height)
+                    // The same without dragging.
+                    .accessibilityElement(children: .combine)
+                    .accessibilityActions {
+                        if item.id != items.first?.id { Button("Move up") { move(item, -1) } }
+                        if item.id != items.last?.id { Button("Move down") { move(item, 1) } }
+                    }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
@@ -157,8 +164,15 @@ struct OrderList<Item: Identifiable>: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(.active))
-            .frame(height: min(CGFloat(items.count) * height + 2, 552))
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { rows = $1 }
+            .frame(height: min(max(CGFloat(items.count) * height + 2, rows), 552))
         }
+    }
+
+    private func move(_ item: Item, _ by: Int) {
+        guard let i = items.firstIndex(where: { $0.id == item.id }), items.indices.contains(i + by) else { return }
+        withAnimation { items.swapAt(i, i + by) }
+        Speech.say("\(name(item)), \(i + by + 1) of \(items.count)")
     }
 }
 
@@ -310,6 +324,54 @@ struct CapsuleSegments<T: Hashable>: View {
     }
 }
 
+/// Said by VoiceOver, once, over whatever it is reading.
+@MainActor
+enum Speech {
+    static var say: (String) -> Void = { text in
+        var a = AttributedString(text)
+        a.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(a).post()
+    }
+}
+
+/// With Reduce Motion nothing slides or grows: changes are there at once. Sheets need their own.
+private struct CalmMotion: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    func body(content: Content) -> some View {
+        content.transaction {
+            guard calm else { return }
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Counts the taps on this tab while it is already open.
+    @Entry var tabTaps = 0
+}
+
+/// A tap on the tab that is open: back to the top, or first out of a pushed page.
+private struct ScrollsToTop: ViewModifier {
+    @Environment(\.tabTaps) private var taps
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var position = ScrollPosition()
+    /// Closes a pushed page; false when there was none.
+    let close: () -> Bool
+
+    func body(content: Content) -> some View {
+        content.scrollPosition($position).onChange(of: taps) {
+            guard !close() else { return }
+            withAnimation(calm ? nil : .snappy(duration: 0.3)) { position.scrollTo(edge: .top) }
+        }
+    }
+}
+
+extension View {
+    func calmMotion() -> some View { modifier(CalmMotion()) }
+    func scrollsToTop(close: @escaping () -> Bool = { false }) -> some View { modifier(ScrollsToTop(close: close)) }
+}
+
 /// Keeps the swipe-back gesture working while the navigation bar is hidden.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     override open func viewDidLoad() {
@@ -354,6 +416,7 @@ private struct FittedSheet: ViewModifier {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             .accessibilitySortPriority(1)
         }
+        .calmMotion()
         .presentationDetents([.height(height + barHeight)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(30)
@@ -460,6 +523,8 @@ struct SheetRow: View {
     var leads = false
     var checked = false
     var destructive = false
+    /// Room above and below a title of several lines.
+    var inset: CGFloat = 0
     let action: () -> Void
 
     var body: some View {
@@ -473,6 +538,7 @@ struct SheetRow: View {
                         .foregroundStyle(Color.tallyAccent)
                 }
             }
+            .padding(.vertical, inset)
             .frame(minHeight: 60)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) { Hairline() }

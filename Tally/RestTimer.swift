@@ -184,6 +184,7 @@ final class RestTimer {
         // after the end, the notification already did the job.
         if let end = endDate, Date.now.timeIntervalSince(end) < 2 {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Speech.say("Rest is over")
         }
         finishedAt = endDate ?? .now
         stop()

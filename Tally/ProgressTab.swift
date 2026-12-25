@@ -37,6 +37,10 @@ struct ProgressTab: View {
                 .padding(.bottom, 16)
             }
             .scrollIndicators(.hidden)
+            .scrollsToTop {
+                defer { path = [] }
+                return !path.isEmpty
+            }
             .dialBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ProgressRoute.self) { route in
@@ -107,7 +111,7 @@ struct ProgressTab: View {
     }
 
     private func header(_ name: String, metric: ProgressMetric, options: [ProgressMetric]) -> some View {
-        HStack(spacing: 8) {
+        PairStack {
             Button { choosingExercise = true } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -148,11 +152,9 @@ struct ProgressTab: View {
     /// The number, what it came from, and only a gain that compares like with like.
     private func summary(_ t: ProgressTrend, _ s: ProgressTrend.Row) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
+            FlowRow(spacing: 6) {
                 Text(t.valueText(s) ?? "")
                     .foregroundStyle(Color.tallyInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                 if let gain = t.gain {
                     Text(gain)
                         .font(.display(28, .bold).monospacedDigit())
@@ -318,6 +320,7 @@ private struct ProgressExercisePicker: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .dialBackground()
+        .calmMotion()
     }
 
     private func row(_ e: TrainedExercise) -> some View {

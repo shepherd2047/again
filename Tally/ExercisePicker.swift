@@ -57,7 +57,7 @@ struct ExercisePicker: View {
                         searchField.padding(.top, 6)
                         if let addingTo {
                             Text("Adding to \(addingTo)")
-                                .font(.text(14)).foregroundStyle(Color.tallyMuted).lineLimit(2)
+                                .font(.text(14)).foregroundStyle(Color.tallyMuted)
                                 .padding(.top, 6)
                         }
                         filters.padding(.top, addingTo == nil ? 6 : 0)

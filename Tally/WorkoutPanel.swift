@@ -10,7 +10,7 @@ enum WorkoutPanel: Equatable {
 
 /// What the workout screen does once the sheet has gone.
 enum PanelResult {
-    case editSet(SetRef), reopen(SetRef), deleteSet(SetRef), removeExercise(UUID), discard, addedSet
+    case editSet(SetRef), reopen(SetRef), deleteSet(SetRef), removeExercise(UUID), discard
 }
 
 struct WorkoutPanelSheet: View {
@@ -84,7 +84,7 @@ struct WorkoutPanelSheet: View {
     @ViewBuilder
     private func exerciseMenu(_ ex: ExerciseEntry) -> some View {
         SheetHeading(title: ex.name)
-        SheetRow(title: "Add set", leads: true) { store.addSet(ex.id); end(.addedSet) }
+        SheetRow(title: "Add set", leads: true) { store.addSet(ex.id); dismiss() }
         SheetRow(title: "Exercise note", leads: true) { page = .note(ex.id) }
         if !ex.sets.isEmpty { SheetRow(title: "Manage sets", leads: true) { page = .sets(ex.id) } }
         SheetRow(title: "Remove exercise…", destructive: true) { page = .removeExercise(ex.id) }

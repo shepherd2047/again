@@ -84,11 +84,10 @@ struct TemplateEditor: View {
                     }
                     ForEach(t.items) { itemRow($0) }
                     if let removed {
-                        UndoBar(message: "\(removed.item.exerciseName) removed") { undoRemove() }
+                        UndoBar(message: "\(removed.item.exerciseName) removed", undo: undoRemove) { self.removed = nil }
                             .padding(.top, 14)
                             .task(id: removed.item.id) {
-                                try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 60 : 5))
-                                if !Task.isCancelled { withAnimation { self.removed = nil } }
+                                if await UndoBar.timeUp("\(removed.item.exerciseName) removed") { withAnimation { self.removed = nil } }
                             }
                     }
                     BigButton(title: "+ Add exercises", fill: .ink) { nameFocused = false; showPicker = true }
@@ -125,6 +124,7 @@ struct TemplateEditor: View {
             }
         }
         .sheet(item: $panel) { panelView($0).id(opened) }
+        .calmMotion()
         .onAppear { if isNew, t.name.isEmpty { nameFocused = true } }
         .onChange(of: nameFocused) { _, on in if !on, !t.name.isEmpty { nameTouched = true } }
         .onChange(of: t.name) { _, new in if !new.isEmpty { nameTouched = true } }

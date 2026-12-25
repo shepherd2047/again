@@ -5,6 +5,7 @@ import SwiftUI
 /// The next set to do is apricot. Rest runs in a bar at the bottom.
 struct WorkoutView: View {
     @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var showAddExercise = false
     @State private var pickerPreselected: [String] = []
     @State private var editing: SetEditTarget?
@@ -46,7 +47,7 @@ struct WorkoutView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 12) {
                 if let u = undo {
-                    UndoToast(item: u) { performUndo(u) }
+                    UndoToast(item: u, undo: { performUndo(u) }) { undo = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 if store.rest.isActive {
@@ -64,20 +65,11 @@ struct WorkoutView: View {
         .animation(.easeInOut(duration: 0.25), value: store.rest.isActive)
         .animation(.easeInOut(duration: 0.2), value: undo)
         .task(id: undo?.id) {
-            guard let id = undo?.id else { return }
-            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 60 : 5))
-            if undo?.id == id { undo = nil }
-        }
-        // The bars at the bottom just grew: once they stand, the next set must still be in sight.
-        .onChange(of: [store.rest.isActive, undo != nil]) { _, bars in
-            guard bars.contains(true) else { return }
-            Task {
-                try? await Task.sleep(for: .milliseconds(320))
-                showNext()
-            }
+            if let u = undo, await UndoBar.timeUp(u.message), undo?.id == u.id { undo = nil }
         }
         .task {
-            // Back from another tab or a restart, once the list has its place.
+            // Just started, or back after a restart, once the list has its place. Coming back from a tab keeps
+            // the list as it was left (RootView keeps this screen).
             try? await Task.sleep(for: .milliseconds(400))
             showNext()
         }
@@ -108,25 +100,26 @@ struct WorkoutView: View {
         scrollRequest = ScrollRequest(id: n.setID, anchor: .bottom)
     }
 
-    /// The set as the list shows it: its own values, else last time's same set, else the set
-    /// above as shown (so a set added after planned ones repeats them). Logging saves these.
-    private func shown(_ ex: ExerciseEntry, _ i: Int, last: [SetEntry]) -> SetEntry {
-        var s = ex.sets[i]
-        guard !s.done else { return s }
-        var sug = LiveHistoryCache.suggestion(ex, index: i, last: last)
-        if i > 0 {
-            let above = shown(ex, i - 1, last: last)
-            if sug.weightKg == nil { sug.weightKg = above.weightKg }
-            if sug.reps == nil { sug.reps = above.reps }
-            if sug.seconds == nil { sug.seconds = above.seconds }
-            if sug.distanceM == nil { sug.distanceM = above.distanceM }
+    /// A change that may bring up a bar at the bottom. The list then moves only to keep a next set that was
+    /// in sight clear of the bar, or to the new next set after logging one; never while the user is elsewhere.
+    private func change(logging: Bool = false, _ body: () -> Void) {
+        let before = store.active.flatMap(nextSet)
+        withAnimation(.snappy(duration: 0.25), body)
+        // The frames are still those from before the change.
+        guard let next = store.active.flatMap(nextSet), logging && next != before || inSight(next.setID) else { return }
+        Task {
+            // After the bar has come up.
+            try? await Task.sleep(for: .milliseconds(320))
+            showNext()
         }
-        if s.weightKg == nil { s.weightKg = sug.weightKg }
-        if s.reps == nil { s.reps = sug.reps }
-        if s.seconds == nil { s.seconds = sug.seconds }
-        if s.distanceM == nil { s.distanceM = sug.distanceM }
-        return s
     }
+
+    private func inSight(_ setID: UUID) -> Bool {
+        guard let row = frames.rows[setID] else { return false }
+        return row.midY > frames.list.minY && row.midY < min(frames.list.maxY, frames.barTop)
+    }
+
+    private func shown(_ ex: ExerciseEntry, _ i: Int, last: [SetEntry]) -> SetEntry { LiveHistoryCache.shown(ex, i, last: last) }
 
     // MARK: Actions
 
@@ -157,7 +150,7 @@ struct WorkoutView: View {
             if s.seconds == nil { s.seconds = v.seconds }
             if s.distanceM == nil { s.distanceM = v.distanceM }
         }
-        withAnimation(.snappy(duration: 0.25)) {
+        change(logging: true) {
             guard store.toggleDone(exID, setID) else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             if store.settings.restSeconds > 0 {
@@ -172,11 +165,6 @@ struct WorkoutView: View {
                 store.pickedSet = nil
                 if let next = store.upNext(after: exID, in: w) { store.selectedExerciseID = next }
             }
-        }
-        // After the bar at the bottom has come up.
-        Task {
-            try? await Task.sleep(for: .milliseconds(320))
-            showNext()
         }
         // On disk at once: a set just logged must survive the app being killed.
         store.flushSave(wait: false)
@@ -207,13 +195,9 @@ struct WorkoutView: View {
     private func addExercises(_ names: [String]) {
         guard !names.isEmpty else { return }
         let keep = store.active.flatMap(store.focusExercise)
-        let before = store.active?.exercises.count ?? 0
         withAnimation(.snappy(duration: 0.25)) {
             store.addExercises(names)
             if let keep { store.selectedExerciseID = keep.id }
-        }
-        if let first = store.active?.exercises.dropFirst(before).first {
-            scrollRequest = ScrollRequest(id: keep == nil ? first.id : "add")
         }
     }
 
@@ -226,7 +210,6 @@ struct WorkoutView: View {
         case .deleteSet(let r): removeSet(r.exID, r.setID)
         case .removeExercise(let id): removeExercise(id)
         case .discard: store.ending = .discard
-        case .addedSet: showNext()
         }
     }
 
@@ -240,7 +223,7 @@ struct WorkoutView: View {
     private func removeExercise(_ exID: UUID) {
         guard let i = store.active?.exercises.firstIndex(where: { $0.id == exID }), let ex = store.exercise(exID) else { return }
         let stopped = ex.sets.lazy.compactMap { store.rest.saved(for: $0.id) }.first
-        withAnimation(.snappy(duration: 0.25)) {
+        change {
             store.removeExercise(exID)
             undo = UndoItem(message: "\(ex.name) removed", exercise: ex, index: i, rest: stopped)
         }
@@ -249,7 +232,7 @@ struct WorkoutView: View {
     private func removeSet(_ exID: UUID, _ setID: UUID) {
         guard let ex = store.exercise(exID), let j = ex.sets.firstIndex(where: { $0.id == setID }) else { return }
         let stopped = store.rest.saved(for: setID)
-        withAnimation(.snappy(duration: 0.25)) {
+        change {
             store.removeSet(exID, setID)
             undo = UndoItem(message: "Set removed", exercise: ex, index: nil,
                             removedSet: ex.sets[j], setIndex: j, rest: stopped)
@@ -260,7 +243,7 @@ struct WorkoutView: View {
     private func reopen(_ exID: UUID, _ setID: UUID) {
         guard let ex = store.exercise(exID), let s = store.set(exID, setID), s.done else { return }
         let stopped = store.rest.saved(for: setID)
-        withAnimation(.snappy(duration: 0.25)) {
+        change {
             store.markIncomplete(exID, setID)
             store.pickedSet = SetRef(exID: exID, setID: setID)
             store.selectedExerciseID = exID
@@ -270,7 +253,7 @@ struct WorkoutView: View {
     }
 
     private func performUndo(_ u: UndoItem) {
-        withAnimation(.snappy(duration: 0.25)) {
+        change {
             if let s = u.reopened {
                 store.markLogged(u.exercise.id, again: s)
                 store.pickedSet = nil
@@ -287,7 +270,31 @@ struct WorkoutView: View {
 
     // MARK: Header
 
+    /// The clock in the middle, or under the two buttons where large text leaves it no room.
     private func nav(_ w: Workout) -> some View {
+        ViewThatFits(in: .horizontal) {
+            navButtons { clock(w).padding(.horizontal, 8) }
+            VStack(alignment: .leading, spacing: 0) {
+                navButtons { EmptyView() }
+                clock(w)
+            }
+        }
+        .buttonStyle(RowPressStyle())
+        .foregroundStyle(Color.tallyAccent)
+        .frame(minHeight: 48)
+    }
+
+    private func clock(_ w: Workout) -> some View {
+        TimelineView(.periodic(from: w.start, by: 1)) { ctx in
+            Text(Fmt.elapsed(ctx.date.timeIntervalSince(w.start)))
+                .font(.display(17, .bold).monospacedDigit())
+                .foregroundStyle(Color.tallyInk)
+                .lineLimit(1)
+                .accessibilityLabel("Workout time, \(Fmt.spoken(ctx.date.timeIntervalSince(w.start)))")
+        }
+    }
+
+    private func navButtons<Middle: View>(@ViewBuilder _ middle: () -> Middle) -> some View {
         HStack(spacing: 0) {
             Button { withAnimation(.snappy(duration: 0.25)) { store.workoutMinimized = true } } label: {
                 Image(systemName: "chevron.down")
@@ -298,21 +305,13 @@ struct WorkoutView: View {
             }
             .accessibilityLabel("Minimise workout")
             Spacer(minLength: 0)
-            TimelineView(.periodic(from: w.start, by: 1)) { ctx in
-                Text(Fmt.elapsed(ctx.date.timeIntervalSince(w.start)))
-                    .font(.display(17, .bold).monospacedDigit())
-                    .foregroundStyle(Color.tallyInk)
-            }
-            .accessibilityLabel("Elapsed time")
+            middle()
             Spacer(minLength: 0)
             Button { store.ending = .finish } label: {
-                Text("Finish").font(.strong(17)).frame(minHeight: 48).contentShape(Rectangle())
+                Text("Finish").font(.strong(17)).lineLimit(1).frame(minHeight: 48).contentShape(Rectangle())
             }
             .accessibilityHint("Shows what will be saved")
         }
-        .buttonStyle(RowPressStyle())
-        .foregroundStyle(Color.tallyAccent)
-        .frame(minHeight: 48)
     }
 
     private func titleRow(_ w: Workout) -> some View {
@@ -321,8 +320,6 @@ struct WorkoutView: View {
                 .font(.display(34, .bold))
                 .tracking(-1)
                 .foregroundStyle(Color.tallyInk)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             Button { open(.workout) } label: { MoreDots().padding(.vertical, -2) }
@@ -350,7 +347,7 @@ struct WorkoutView: View {
             .environment(\.defaultMinListRowHeight, 0)
             .onChange(of: scrollRequest) { _, r in
                 guard let r else { return }
-                withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(r.id, anchor: r.anchor) }
+                withAnimation(calm ? nil : .snappy(duration: 0.3)) { proxy.scrollTo(r.id, anchor: r.anchor) }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.list = $0 }
         }
@@ -367,10 +364,9 @@ struct WorkoutView: View {
 
     private func rows(_ w: Workout) -> [Row] {
         var out: [Row] = []
+        let records = history.records(w, store: store)
         for ex in w.exercises {
-            let h = history.entry(ex.name, store: store)
-            let prs: Set<UUID> = ex.sets.contains(where: \.done)
-                ? LiveHistoryCache.records(ex, prior: h.prior, type: store.logType(ex.name)).ids : []
+            let prs = records.intersection(ex.sets.map(\.id))
             out.append(Row(id: ex.id, kind: .header, ex: ex))
             for j in ex.sets.indices { out.append(Row(id: ex.sets[j].id, kind: .set(j, records: prs), ex: ex)) }
             out.append(Row(id: "add \(ex.id)", kind: .add, ex: ex))
@@ -398,6 +394,7 @@ struct WorkoutView: View {
                     withAnimation(.snappy(duration: 0.25)) { store.setSkipped(exID, ex.sets[j].id, false) }
                 }
                 .onLongPressGesture { open(.set(SetRef(exID: exID, setID: ex.sets[j].id))) }
+                .accessibilityAction(named: "More for set \(j + 1)") { open(.set(SetRef(exID: exID, setID: ex.sets[j].id))) }
                 .plainRow()
             } else {
                 setRow(ex, j, records: records, next: next)
@@ -462,7 +459,6 @@ struct WorkoutView: View {
         }
         BigButton(title: "+ Add exercises", fill: w.exercises.isEmpty ? .accent : .ink) { showAddExercise = true }
             .accessibilityLabel("Add exercises")
-            .id("add")
             .padding(.top, w.exercises.isEmpty ? 14 : 10)
             .plainRow()
     }
@@ -471,9 +467,7 @@ struct WorkoutView: View {
     private func finishPreview(_ w: Workout) -> some View {
         let unit = store.settings.unit
         let volume = w.exercises.reduce(0.0) { $0 + Lift.volume($1.sets, store.logType($1.name)) }
-        let recordCount = w.exercises.reduce(0) { n, e in
-            n + LiveHistoryCache.records(e, prior: history.entry(e.name, store: store).prior, type: store.logType(e.name)).ids.count
-        }
+        let recordCount = history.records(w, store: store).count
         return TimelineView(.periodic(from: w.start, by: 30)) { ctx in
             let base = [Fmt.duration(ctx.date.timeIntervalSince(w.start)),
                         volume > 0 ? "\(Fmt.grouped(unit.fromKg(volume))) \(unit.rawValue)" : nil]
@@ -487,8 +481,6 @@ struct WorkoutView: View {
             }
             .font(.text(15).monospacedDigit())
             .foregroundStyle(Color.tallyMuted)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
         }
     }
 

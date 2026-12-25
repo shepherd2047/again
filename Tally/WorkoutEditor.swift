@@ -70,15 +70,14 @@ struct WorkoutEditor: View {
         .dialBackground()
         .safeAreaInset(edge: .bottom) {
             if let removed {
-                UndoBar(message: removed.message) {
+                UndoBar(message: removed.message, undo: {
                     withAnimation(.easeOut(duration: 0.2)) { edit.restore(removed); self.removed = nil }
-                }
+                }) { self.removed = nil }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 6)
                 .background(Color.tallyBackground)
                 .task(id: removed.set.id) {
-                    try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 60 : 5))
-                    if !Task.isCancelled { withAnimation { self.removed = nil } }
+                    if await UndoBar.timeUp(removed.message) { withAnimation { self.removed = nil } }
                 }
             }
         }
@@ -92,6 +91,7 @@ struct WorkoutEditor: View {
                 edit.add(exercises: names)
             }
         }
+        .calmMotion()
     }
 
     @ViewBuilder private var noSets: some View {

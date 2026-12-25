@@ -46,13 +46,6 @@ struct Workout: Codable, Identifiable, Equatable {
     }
 
     var doneSetCount: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.done).count } }
-
-    var volumeKg: Double {
-        exercises.flatMap(\.sets).reduce(0) { total, s in
-            guard s.done, let w = s.weightKg, let r = s.reps else { return total }
-            return total + w * Double(r)
-        }
-    }
 }
 
 // MARK: Tolerant decoding (docs/data-rules.md, rule 2)
@@ -119,6 +112,10 @@ extension Template {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        // With neither, it is something else: read as a blank template, its data would be lost.
+        guard c.contains(.name) || c.contains(.items) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "no template"))
+        }
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         items = try c.decodeIfPresent([TemplateItem].self, forKey: .items) ?? []
     }
@@ -149,28 +146,65 @@ enum Appearance: String, Codable, CaseIterable {
 }
 
 struct Settings: Codable, Equatable {
-    var unit: WeightUnit = .kg
-    var restSeconds: Int = 90
+    var unit: WeightUnit = .kg { didSet { chosen(.unit) } }
+    var restSeconds: Int = 90 { didSet { chosen(.restSeconds) } }
     /// Which earlier session feeds the live screen's placeholders and "Last time" caption.
-    var lastTime: LastTimeMode = .any
-    var appearance: Appearance = .system
+    var lastTime: LastTimeMode = .any { didSet { chosen(.lastTime) } }
+    var appearance: Appearance = .system { didSet { chosen(.appearance) } }
     /// Optional first name, set in Settings.
-    var name: String = ""
+    var name: String = "" { didSet { chosen(.name) } }
     /// Workouts per week that Progress and the summary measure against.
-    var weeklyGoal: Int = 3
+    var weeklyGoal: Int = 3 { didSet { chosen(.weeklyGoal) } }
+
+    enum CodingKeys: String, CodingKey { case unit, restSeconds, lastTime, appearance, name, weeklyGoal }
+    /// What the file holds for a setting that can't be read, whose default is used meanwhile. Written back
+    /// until that setting is chosen, be it the same value.
+    private var damaged: [CodingKeys: JSONValue] = [:]
+    /// The same for something that isn't settings at all, until any of them is chosen.
+    private var damagedWhole: JSONValue?
+    var isWhole: Bool { damaged.isEmpty && damagedWhole == nil }
+
+    private mutating func chosen(_ key: CodingKeys) {
+        damaged[key] = nil
+        damagedWhole = nil
+    }
 
     init() {}
 
     // Tolerates files written before a field existed, and values this build does not know
     // (a setting is never worth losing the history over).
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        unit = c.lenient(WeightUnit.self, .unit) ?? .kg
-        restSeconds = c.lenient(Int.self, .restSeconds) ?? 90
-        lastTime = c.lenient(LastTimeMode.self, .lastTime) ?? .any
-        appearance = c.lenient(Appearance.self, .appearance) ?? .system
-        name = c.lenient(String.self, .name) ?? ""
-        weeklyGoal = c.lenient(Int.self, .weeklyGoal) ?? 3
+        guard let c = try? decoder.container(keyedBy: CodingKeys.self) else {
+            damagedWhole = try JSONValue(from: decoder)
+            return
+        }
+        var bad: [CodingKeys: JSONValue] = [:]
+        func read<T: Decodable>(_ key: CodingKeys, _ usual: T) throws -> T {
+            if let v = c.lenient(T.self, key) { return v }
+            bad[key] = try c.decodeIfPresent(JSONValue.self, forKey: key)
+            return usual
+        }
+        unit = try read(.unit, .kg)
+        restSeconds = try read(.restSeconds, 90)
+        lastTime = try read(.lastTime, .any)
+        appearance = try read(.appearance, .system)
+        name = try read(.name, "")
+        weeklyGoal = try read(.weeklyGoal, 3)
+        damaged = bad
+    }
+
+    func encode(to encoder: Encoder) throws {
+        if let damagedWhole { return try damagedWhole.encode(to: encoder) }
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        func write<T: Encodable>(_ key: CodingKeys, _ v: T) throws {
+            if let raw = damaged[key] { try c.encode(raw, forKey: key) } else { try c.encode(v, forKey: key) }
+        }
+        try write(.unit, unit)
+        try write(.restSeconds, restSeconds)
+        try write(.lastTime, lastTime)
+        try write(.appearance, appearance)
+        try write(.name, name)
+        try write(.weeklyGoal, weeklyGoal)
     }
 }
 
@@ -243,12 +277,50 @@ struct ExerciseInfo: Codable, Identifiable, Equatable, Hashable {
     var primaryMuscles: [String]?
     var secondaryMuscles: [String]?
     var cues: [String]?
+    /// The entry as it stands in the file when a detail of it can't be read; written back instead of the
+    /// rest. The app can't change an exercise yet: whoever adds that must clear this.
+    private(set) var raw: JSONValue?
     var id: String { name.lowercased() }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, bodyPart, equipment, logType, aliases, primaryMuscles, secondaryMuscles, cues
+    }
 
     var type: LogType { logType ?? .weightReps }
 
     init(name: String, bodyPart: BodyPart? = nil, equipment: Equipment? = nil, logType: LogType? = nil) {
         self.name = name; self.bodyPart = bodyPart; self.equipment = equipment; self.logType = logType
+    }
+
+    /// Name and log type decide how sets are shown and must be right; a bad detail is only left out.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        logType = try c.decodeIfPresent(LogType.self, forKey: .logType)
+        var bad = false
+        func detail<T: Decodable>(_ key: CodingKeys) -> T? {
+            do { return try c.decodeIfPresent(T.self, forKey: key) } catch { bad = true; return nil }
+        }
+        bodyPart = detail(.bodyPart)
+        equipment = detail(.equipment)
+        aliases = detail(.aliases)
+        primaryMuscles = detail(.primaryMuscles)
+        secondaryMuscles = detail(.secondaryMuscles)
+        cues = detail(.cues)
+        if bad { raw = try JSONValue(from: decoder) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        if let raw { return try raw.encode(to: encoder) }
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(bodyPart, forKey: .bodyPart)
+        try c.encodeIfPresent(equipment, forKey: .equipment)
+        try c.encodeIfPresent(logType, forKey: .logType)
+        try c.encodeIfPresent(aliases, forKey: .aliases)
+        try c.encodeIfPresent(primaryMuscles, forKey: .primaryMuscles)
+        try c.encodeIfPresent(secondaryMuscles, forKey: .secondaryMuscles)
+        try c.encodeIfPresent(cues, forKey: .cues)
     }
 
     func matches(_ query: String) -> Bool {
@@ -403,6 +475,11 @@ enum Fmt {
     /// "4 Dec"
     static func dayMonth(_ d: Date) -> String {
         d.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    /// For VoiceOver: "1 hour, 5 minutes". Whole minutes, so a running clock doesn't change every second.
+    static func spoken(_ t: TimeInterval) -> String {
+        Duration.seconds(max(0, Int(t / 60)) * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide))
     }
 
     /// Summary style: 52 min, 1 h 05 min

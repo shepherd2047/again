@@ -241,22 +241,46 @@ enum BarbellLoad {
         PlateSpec(weight: 1.25, width: 5, height: 24, finish: .steel),
     ]
 
-    /// Plates for one side, heaviest first. Nil when the weight is below the bar.
+    /// The heaviest total plates are worked out for: twice what anyone lifts. More is a mistyped weight.
+    static func most(_ unit: WeightUnit) -> Double { unit == .kg ? 1000 : 2000 }
+
+    /// Plates for one side that make this total exactly, heaviest first; for a total no plates make, the
+    /// nearest one below. Nil when the weight is below the bar or above `most`.
     static func perSide(_ totalKg: Double, _ unit: WeightUnit) -> [PlateSpec]? {
-        var side = (unit.fromKg(totalKg) - barWeight(unit)) / 2
-        guard side > -0.001 else { return nil }
+        let total = unit.fromKg(totalKg), side = (total - barWeight(unit)) / 2
+        guard side > -0.001, total < most(unit) + 0.001 else { return nil }
+        let plates = unit == .kg ? kgPlates : lbPlates
+        // Counted in steps every plate is a whole number of.
+        let step = unit == .kg ? 0.25 : 1.25
+        let sizes = plates.map { Int(($0.weight / step).rounded()) }
+        var left = Int((max(0, side) / step + 0.002).rounded(.down))
+        // The way a bar is usually loaded: the heaviest plate that fits, each time (45 + 10 + 5, not 35 + 25).
+        var usual: [PlateSpec] = [], rest = left
+        for (i, size) in sizes.enumerated() {
+            while rest >= size { usual.append(plates[i]); rest -= size }
+        }
+        if rest == 0 { return usual }
+        // That misses it (3 x 0.5 kg): the fewest plates that make it.
+        // fewest[n]: plates needed for n steps, nil when no combination makes it.
+        var fewest: [Int?] = [0]
+        for n in stride(from: 1, through: left, by: 1) {
+            fewest.append(sizes.compactMap { $0 <= n ? fewest[n - $0] : nil }.min().map { $0 + 1 })
+        }
+        while fewest[left] == nil { left -= 1 }
         var out: [PlateSpec] = []
-        for p in (unit == .kg ? kgPlates : lbPlates) {
-            while side >= p.weight - 0.001, out.count < 16 {
-                out.append(p)
-                side -= p.weight
-            }
+        while left > 0, let need = fewest[left],
+              let i = sizes.indices.first(where: { sizes[$0] <= left && fewest[left - sizes[$0]] == need - 1 }) {
+            out.append(plates[i])
+            left -= sizes[i]
         }
         return out
     }
 
     /// Why no plates are drawn for this total (in `unit`), or nil when they add up to it exactly.
     static func problem(_ total: Double, _ unit: WeightUnit) -> String? {
+        guard total < most(unit) + 0.001 else {
+            return "Over \(Fmt.grouped(most(unit))) \(unit.rawValue). Check the weight."
+        }
         guard let plates = perSide(unit.toKg(total), unit) else {
             return "Below the \(Fmt.number(barWeight(unit))) \(unit.rawValue) bar."
         }

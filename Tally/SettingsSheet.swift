@@ -61,6 +61,7 @@ struct SettingsSheet: View {
             .scrollIndicators(.hidden)
         }
         .dialBackground()
+        .calmMotion()
         .presentationBackground(Color.tallyBackground)
         .sheet(item: $panel) { SettingsPanel(page: $0).id(opened) }
         .onChange(of: store.hasSampleData) { _, has in
@@ -108,7 +109,7 @@ struct SettingLabel: View {
                     .layoutPriority(1)
                 if !large { Spacer(minLength: 10) }
                 if !value.isEmpty {
-                    Text(value).font(.text(16).monospacedDigit()).lineLimit(large ? 2 : 1).multilineTextAlignment(.leading)
+                    Text(value).font(.text(16).monospacedDigit()).multilineTextAlignment(large ? .leading : .trailing)
                 }
             }
             if large { Spacer(minLength: 10) }
@@ -117,7 +118,7 @@ struct SettingLabel: View {
             }
         }
         .foregroundStyle(Color.tallyAccent)
-        .padding(.vertical, large ? 8 : 0)
+        .padding(.vertical, 8)
         .frame(minHeight: 60)
         .overlay(alignment: .bottom) { Hairline() }
         .contentShape(Rectangle())

@@ -175,7 +175,6 @@ struct EditSetSheet: View {
             Text(title)
                 .font(.text(14))
                 .foregroundStyle(Color.tallyMuted)
-                .lineLimit(ScreenFit.isLarge ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 19)
                 .padding(.top, 4)
@@ -186,8 +185,7 @@ struct EditSetSheet: View {
             Text(problem?.message ?? loadNote ?? note ?? lastTime ?? " ")
                 .font(.text(17).monospacedDigit())
                 .foregroundStyle(problem == nil ? Color.tallyMuted : Color.tallyError)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 52)
                 .accessibilityIdentifier("edit-note")
             if showsLoad, let load {
@@ -238,7 +236,7 @@ struct EditSetSheet: View {
 
     /// Side by side; under each other with large text, where the width allows only one.
     private var fieldsLayout: AnyLayout {
-        ScreenFit.isLarge && !Page.isNarrow ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
+        ScreenFit.isLarge && (!Page.isNarrow || ScreenFit.shared.factor > 1.4) ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
     }
 
     private var editsWeight: Bool { load != nil && (focus ?? firstField) == .weight }
@@ -268,7 +266,7 @@ struct EditSetSheet: View {
             Spacer(minLength: 0)
             CompactLoad(kind: load.kind, value: kg, last: load.lastKg, unit: draft.unit, scale: 0.6)
         }
-        .frame(height: 64)
+        .frame(minHeight: 64)
     }
 
     private func label(_ k: FieldKind) -> String {

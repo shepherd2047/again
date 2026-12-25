@@ -5,7 +5,7 @@ import SwiftUI
 // take plain values, so a change to one set redraws that row and not the whole list.
 
 /// History facts per exercise name, computed once and reused on every redraw. The ruler changes
-/// `Store.active` many times a second, and `lastSets` sorts the whole history.
+/// `Store.active` many times a second.
 @MainActor
 final class LiveHistoryCache {
     struct Entry {
@@ -23,7 +23,9 @@ final class LiveHistoryCache {
 
     func entry(_ name: String, store: Store) -> Entry {
         // Keyed by the history version, not the count: editing a past workout keeps the count (#53).
-        let k = "\(store.historyVersion)|\(store.settings.lastTime)|\(store.active?.name ?? "")"
+        // Read on every pass, so the screen also draws again when only history changes (its version isn't observed).
+        _ = (store.finished.count, store.customExercises.count)
+        let k = "\(store.historyVersion)|\(store.settings.lastTime)|\(store.active?.name ?? "")|\(store.active?.start.timeIntervalSinceReferenceDate ?? 0)"
         if k != key { entries = [:]; key = k }
         let id = name.lowercased()
         if let e = entries[id] { return e }
@@ -50,12 +52,33 @@ final class LiveHistoryCache {
         return out
     }
 
-    /// The set logged so far that holds this workout's record for the exercise (at most one),
-    /// with the set it beat. Same rule as the Summary and History (`RecordIndex.evaluate`).
-    static func records(_ ex: ExerciseEntry, prior: RecordIndex.ExerciseRecords?, type: LogType)
-        -> (ids: Set<UUID>, beaten: [UUID: SetEntry]) {
-        guard let e = RecordIndex.evaluate(ex.sets, type: type, prior: prior) else { return ([], [:]) }
-        return ([e.set.id], [e.set.id: e.previous.set])
+    /// The set as the list shows it: its own values, else last time's same set, else the set above as shown
+    /// (so a set added after planned ones repeats them). Logging saves these.
+    static func shown(_ ex: ExerciseEntry, _ i: Int, last: [SetEntry]) -> SetEntry {
+        var s = ex.sets[i]
+        guard !s.done else { return s }
+        var sug = suggestion(ex, index: i, last: last)
+        if i > 0 {
+            let above = shown(ex, i - 1, last: last)
+            if sug.weightKg == nil { sug.weightKg = above.weightKg }
+            if sug.reps == nil { sug.reps = above.reps }
+            if sug.seconds == nil { sug.seconds = above.seconds }
+            if sug.distanceM == nil { sug.distanceM = above.distanceM }
+        }
+        if s.weightKg == nil { s.weightKg = sug.weightKg }
+        if s.reps == nil { s.reps = sug.reps }
+        if s.seconds == nil { s.seconds = sug.seconds }
+        if s.distanceM == nil { s.distanceM = sug.distanceM }
+        return s
+    }
+
+    /// The sets logged so far that hold a record, at most one per exercise. An exercise listed twice is
+    /// one, as in the summary and History, so the count stays the same after Finish.
+    func records(_ w: Workout, store: Store) -> Set<UUID> {
+        Set(RecordIndex.sessions(of: w, key: Store.exerciseKeys(store.customExercises)).compactMap { _, e in
+            let h = entry(e.name, store: store)
+            return RecordIndex.evaluate(e.sets, type: h.prior?.type ?? h.type, prior: h.prior)?.set.id
+        })
     }
 }
 
@@ -136,7 +159,7 @@ struct MoreDots: View {
     }
 }
 
-/// The barbell, the name (up to two lines), its note, the menu; "Last time" over the right column.
+/// The barbell, the name, its note, the menu; "Last time" over the right column.
 struct ExerciseHeaderRow: View, Equatable {
     let m: ExerciseHeaderModel
     let onMenu: () -> Void
@@ -152,10 +175,9 @@ struct ExerciseHeaderRow: View, Equatable {
                         .font(.display(21, .bold))
                         .tracking(-0.5)
                         .foregroundStyle(Color.tallyInk)
-                        .lineLimit(2)
                         .accessibilityAddTraits(.isHeader)
                     if !m.note.isEmpty {
-                        Text(m.note).font(.text(14)).foregroundStyle(Color.tallyMuted).lineLimit(2)
+                        Text(m.note).font(.text(14)).foregroundStyle(Color.tallyMuted)
                     }
                 }
                 Spacer(minLength: 4)
@@ -225,18 +247,9 @@ struct SetRow: View, Equatable {
     static func == (a: Self, b: Self) -> Bool { a.m == b.m }
 
     var body: some View {
-        // With large text the values have the line to themselves; the rest goes under them.
-        let large = ScreenFit.isLarge
-        VStack(alignment: .leading, spacing: 0) {
-            line(large: large)
-            if large {
-                VStack(alignment: .leading, spacing: 4) {
-                    if m.pr || m.rpe != nil { HStack(spacing: 0) { marks } }
-                    lastTime
-                }
-                .padding(.leading, 48)
-                .padding(.bottom, 10)
-            }
+        Group {
+            // With large text, or long values, those have the line to themselves; the rest goes under them.
+            if ScreenFit.isLarge { stacked } else { ViewThatFits(in: .horizontal) { inline; stacked } }
         }
         .buttonStyle(RowPressStyle())
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
@@ -248,48 +261,45 @@ struct SetRow: View, Equatable {
         }
     }
 
+    private var inline: some View {
+        HStack(spacing: 0) {
+            // Each at its own width: they fit, and none may wrap to leave another more room.
+            log
+            values.fixedSize()
+            Spacer(minLength: 8)
+            HStack(spacing: 0) { marks; lastTime }.fixedSize()
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) { log; values; Spacer(minLength: 8) }
+            VStack(alignment: .leading, spacing: 4) {
+                if m.pr || m.rpe != nil { HStack(spacing: 0) { marks } }
+                lastTime
+            }
+            .padding(.leading, 48)
+            .padding(.bottom, 10)
+        }
+    }
+
     private var lastTime: some View {
         Text(m.last)
             .font(.text(14).monospacedDigit())
             .foregroundStyle(Color.tallyMuted)
-            .lineLimit(ScreenFit.isLarge ? 2 : 1)
             .padding(.trailing, 8)
             .accessibilityLabel("Last time \(m.last)")
     }
 
-    private func line(large: Bool) -> some View {
-        HStack(spacing: 0) {
-            Button(action: onCircle) {
-                circle.frame(width: 44, height: 52).contentShape(Rectangle())
-            }
-            .accessibilityLabel(m.a11y)
-            .accessibilityHint(m.done ? "Opens it to correct" : "Logs this set")
-            HStack(spacing: 0) {
-                ForEach(Array(m.parts.enumerated()), id: \.offset) { i, p in
-                    if let f = p.field {
-                        Button { onField(f) } label: {
-                            Text(p.text).frame(minWidth: i == 0 ? 0 : 44, minHeight: 52, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Edit \(p.text)")
-                    } else {
-                        Text(p.text).accessibilityHidden(true)
-                    }
-                }
-            }
-            .font(.strong(18).monospacedDigit())
-            .foregroundStyle(Color.tallyInk)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .padding(.leading, 4)
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            if !large {
-                marks
-                lastTime
-            }
+    private var log: some View {
+        Button(action: onCircle) {
+            circle.frame(width: 44, height: 52).contentShape(Rectangle())
         }
+        .accessibilityLabel(m.a11y)
+        .accessibilityHint(m.done ? "Opens it to correct" : "Logs this set")
     }
+
+    private var values: some View { SetValues(parts: m.parts, onField: onField).padding(.leading, 4) }
 
     @ViewBuilder
     private var marks: some View {
@@ -318,6 +328,84 @@ struct SetRow: View, Equatable {
             Circle().fill(.clear)
                 .overlay { Circle().strokeBorder(m.current ? Color.tallyPeachRing : Color.tallyTodoRing, lineWidth: 2) }
                 .frame(width: 24, height: 24)
+        }
+    }
+}
+
+/// The values of a set, each a button. A value that doesn't fit beside the one before goes on the next line.
+struct SetValues: View {
+    let parts: [SetPart]
+    /// Said after "Edit 135 lb".
+    var suffix = ""
+    let onField: (FieldKind) -> Void
+
+    var body: some View {
+        FlowRow {
+            ForEach(Array(parts.enumerated()), id: \.offset) { i, p in
+                if let f = p.field {
+                    HStack(spacing: 0) {
+                        if i > 0, parts[i - 1].field == nil {
+                            Text(parts[i - 1].text).accessibilityHidden(true).allowsHitTesting(false)
+                        }
+                        Button { onField(f) } label: {
+                            Text(p.text)
+                                .multilineTextAlignment(.leading)
+                                .frame(minWidth: i == 0 ? 0 : 44, minHeight: 52, alignment: .leading)
+                                .contentShape(Reach())
+                        }
+                        .accessibilityLabel("Edit \(p.text)\(suffix)")
+                    }
+                }
+            }
+        }
+        .font(.strong(18).monospacedDigit())
+        .foregroundStyle(Color.tallyInk)
+    }
+
+    /// A short value's target runs on over the "×" after it, to 44 pt.
+    private struct Reach: Shape {
+        func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY, width: max(44, r.width), height: r.height)) }
+    }
+}
+
+/// Side by side, and on to the next line when the width runs out.
+struct FlowRow: Layout {
+    var spacing: CGFloat = 0
+
+    private struct Line { var items: [(index: Int, size: CGSize, proposal: ProposedViewSize)] = []; var width: CGFloat = 0, height: CGFloat = 0 }
+
+    private func lines(_ width: CGFloat, _ subviews: Subviews) -> [Line] {
+        var out = [Line()]
+        for i in subviews.indices {
+            var size = subviews[i].sizeThatFits(.unspecified)
+            // Its own width when it fits: given back the size it measured, a text can still end in "…".
+            // Half a point over is only rounding.
+            let fits = size.width <= width + 0.5
+            let proposal: ProposedViewSize = fits ? .unspecified : ProposedViewSize(width: width, height: nil)
+            if !fits { size = subviews[i].sizeThatFits(proposal) }
+            if !out[out.count - 1].items.isEmpty, out[out.count - 1].width + spacing + size.width > width + 0.5 { out.append(Line()) }
+            let n = out.count - 1
+            out[n].width += size.width + (out[n].items.isEmpty ? 0 : spacing)
+            out[n].height = max(out[n].height, size.height)
+            out[n].items.append((i, size, proposal))
+        }
+        return out
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let l = lines(proposal.width ?? .infinity, subviews)
+        return CGSize(width: l.map(\.width).max() ?? 0, height: l.reduce(0) { $0 + $1.height })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in lines(bounds.width, subviews) {
+            var x = bounds.minX
+            for (i, size, proposal) in line.items {
+                subviews[i].place(at: CGPoint(x: x, y: y + line.height / 2), anchor: .leading, proposal: proposal)
+                x += size.width + spacing
+            }
+            y += line.height
         }
     }
 }
@@ -528,32 +616,58 @@ struct UndoItem: Equatable {
 struct UndoToast: View {
     let item: UndoItem
     let undo: () -> Void
+    let close: () -> Void
 
-    var body: some View { UndoBar(message: item.message, undo: undo) }
+    var body: some View { UndoBar(message: item.message, undo: undo, close: close) }
 }
 
 struct UndoBar: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let message: String
     let undo: () -> Void
+    let close: () -> Void
+
+    /// Says it once, then waits for as long as the bar stands: 5 seconds, counted only without VoiceOver. With it
+    /// the bar stays until it is closed. False when the bar went before.
+    static func timeUp(_ message: String, second: Duration = .seconds(1),
+                       voiceOver: () -> Bool = { UIAccessibility.isVoiceOverRunning }) async -> Bool {
+        Speech.say("\(message). Undo available.")
+        var left = 5
+        while left > 0 {
+            try? await Task.sleep(for: second)
+            if Task.isCancelled { return false }
+            left = voiceOver() ? 5 : left - 1
+        }
+        return true
+    }
 
     var body: some View {
         HStack(spacing: 12) {
+            // Whole, but only so large: at the largest text a long name would fill the screen.
             Text(message)
-                .font(.text(17))
+                .font(.bounded(17, .regular))
                 .foregroundStyle(Color.tallyInk)
-                .lineLimit(ScreenFit.isLarge ? 3 : 1)
-                .minimumScaleFactor(0.8)
+                // A name can have any length.
+                .lineLimit(ScreenFit.isLarge ? 5 : 3)
+                .accessibilityLabel(message)
             Spacer(minLength: 8)
             Button(action: undo) {
                 Text("Undo")
                     .font(.strong(17))
                     .foregroundStyle(Color.tallyAccent)
                     .fixedSize()
-                    .frame(minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(RowPressStyle())
+            if voiceOver {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.strong(15)).foregroundStyle(Color.tallyAccent)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close")
+            }
         }
+        .buttonStyle(RowPressStyle())
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .frame(minHeight: 64)
@@ -612,12 +726,5 @@ extension Store {
         }
         guard !active!.exercises[i].sets.contains(where: { $0.id == set.id }) else { return }
         active!.exercises[i].sets.insert(set, at: min(max(0, index), active!.exercises[i].sets.count))
-    }
-
-    /// Moves the exercise one place later.
-    func moveDown(_ exID: UUID) {
-        guard let i = active?.exercises.firstIndex(where: { $0.id == exID }),
-              i + 1 < active!.exercises.count else { return }
-        active!.exercises.swapAt(i, i + 1)
     }
 }

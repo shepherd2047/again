@@ -9,6 +9,7 @@ struct HistoryView: View {
     @State private var day: Date?
     @State private var days = HistoryDays()
     @State private var pickingMonth = false
+    @State private var showsDamaged = false
     /// "Upper Body deleted", for two seconds.
     @State private var deleted: String?
     /// Too narrow for seven 44 pt days: the week is shown until a month is asked for.
@@ -40,6 +41,10 @@ struct HistoryView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ScreenTitle(text: "History").padding(.top, 12)
+                        if store.damaged.count > 0 {
+                            SheetRow(title: store.damaged.title, leads: true, inset: 10) { showsDamaged = true }
+                                .padding(.top, 12)
+                        }
                         if days.days.isEmpty {
                             emptyState
                         } else {
@@ -53,6 +58,7 @@ struct HistoryView: View {
                     .padding(.bottom, 16)
                 }
                 .scrollIndicators(.hidden)
+                .scrollsToTop()
             }
             // The bars under the list go away while a workout is open. A taller list would slide down when it is
             // at its end, and stay there on the way back (F10), so it keeps the height it had.
@@ -91,6 +97,7 @@ struct HistoryView: View {
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width <= 350 } action: { isNarrow = $0 }
+        .sheet(isPresented: $showsDamaged) { DamagedSheet() }
         .sheet(isPresented: $pickingMonth) {
             MonthSheet(month: month) { m, today in
                 month = m

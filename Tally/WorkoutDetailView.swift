@@ -265,11 +265,9 @@ struct HistorySetRow: View {
 
     var body: some View {
         let split = !comparable && onField == nil && type == .weightReps && (set.weightKg ?? 0) > 0 && set.reps != nil
-        // With large text the right side goes under the values, or it would be cut to "1…".
-        let large = ScreenFit.isLarge
-        VStack(alignment: .leading, spacing: 0) {
-            line(split, right: !large)
-            if large { right(split).padding(.leading, 48).padding(.bottom, 10) }
+        Group {
+            // With large text, or long values, the right side goes under them.
+            if ScreenFit.isLarge { stacked(split) } else { ViewThatFits(in: .horizontal) { inline(split); stacked(split) } }
         }
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         // In the editor the space around the values opens the last one, as a bigger target.
@@ -278,52 +276,49 @@ struct HistorySetRow: View {
         .accessibilityElement(children: onField == nil ? .combine : .contain)
     }
 
+    private func inline(_ split: Bool) -> some View {
+        HStack(spacing: 0) {
+            index
+            values(split).fixedSize()
+            Spacer(minLength: 8)
+            right(split).fixedSize()
+        }
+        .frame(minHeight: 52)
+    }
+
+    private func stacked(_ split: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) { index; values(split); Spacer(minLength: 8) }.frame(minHeight: 52)
+            right(split).padding(.leading, 48).padding(.bottom, 10)
+        }
+    }
+
     private func right(_ split: Bool) -> some View {
         Text([rpe ? set.rpe.map { "RPE \(Fmt.number($0))" } : nil, trailing(split)].compactMap { $0 }.joined(separator: "  ·  "))
             .font(.text(14).monospacedDigit())
             .foregroundStyle(Color.tallyMuted)
-            .lineLimit(ScreenFit.isLarge ? 2 : 1)
-            .minimumScaleFactor(0.8)
             .padding(.trailing, 8)
             .accessibilityLabel(comparable ? "Last time \(trailing(false) ?? "none")" : trailing(split) ?? "")
     }
 
-    private func line(_ split: Bool, right showsRight: Bool) -> some View {
-        HStack(spacing: 0) {
-            Text("\(number)")
-                .font(.bounded(17, .bold).monospacedDigit())
-                .lineLimit(1)
-                .foregroundStyle(Color.tallyMuted)
-                .frame(width: 44)
-                .padding(.trailing, 4)
-            Group {
-                if let onField {
-                    HStack(spacing: 0) {
-                        ForEach(Array(SetPart.parts(set, type, unit).enumerated()), id: \.offset) { _, p in
-                            if let f = p.field {
-                                Button { onField(f) } label: {
-                                    Text(p.text).frame(minHeight: 52).contentShape(Rectangle())
-                                }
-                                .buttonStyle(RowPressStyle())
-                                .accessibilityLabel("Edit \(p.text), set \(number)")
-                            } else {
-                                Text(p.text).accessibilityHidden(true)
-                            }
-                        }
-                    }
-                } else {
-                    Text(split ? SetPart.parts(set, type, unit)[0].text : Lift.text(set, type, unit))
-                }
-            }
-            .font(.strong(18).monospacedDigit())
-            .foregroundStyle(Color.tallyInk)
+    private var index: some View {
+        Text("\(number)")
+            .font(.bounded(17, .bold).monospacedDigit())
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            if showsRight { right(split) }
+            .foregroundStyle(Color.tallyMuted)
+            .frame(width: 44)
+            .padding(.trailing, 4)
+    }
+
+    @ViewBuilder
+    private func values(_ split: Bool) -> some View {
+        if let onField {
+            SetValues(parts: SetPart.parts(set, type, unit), suffix: ", set \(number)", onField: onField).buttonStyle(RowPressStyle())
+        } else {
+            Text(split ? SetPart.parts(set, type, unit)[0].text : Lift.text(set, type, unit))
+                .font(.strong(18).monospacedDigit())
+                .foregroundStyle(Color.tallyInk)
         }
-        .frame(minHeight: 52)
     }
 
     private func trailing(_ split: Bool) -> String? {
@@ -341,19 +336,22 @@ private struct RecordBar: View {
 
     var body: some View {
         let max = RecordIndex.loaded(type) ? RecordIndex.e1RM(set) : nil
-        HStack(spacing: 8) {
+        PairStack(spacing: 8) {
             Text("PR").font(.text(14.5, .regular)).foregroundStyle(Color.tallyInk)
                 .padding(.horizontal, 9)
-                .frame(height: 24)
+                .frame(minHeight: 24)
                 .background(Color.tallyPeach, in: Capsule())
                 .accessibilityLabel("Personal record")
-            Spacer(minLength: 0)
-            Text([set.rpe.map { "RPE \(Fmt.number($0))" }, max.map { "Est. \(Fmt.grouped(unit.fromKg($0))) \(unit.rawValue)" }]
-                .compactMap { $0 }.joined(separator: " · "))
-                .font(.text(17, .regular).monospacedDigit())
-                .foregroundStyle(Color.tallyInk)
+            if !ScreenFit.isLarge { Spacer(minLength: 0) }
+            let facts = [set.rpe.map { "RPE \(Fmt.number($0))" }, max.map { "Est. \(Fmt.grouped(unit.fromKg($0))) \(unit.rawValue)" }].compactMap { $0 }
+            if !facts.isEmpty {
+                Text(facts.joined(separator: " · "))
+                    .font(.text(17, .regular).monospacedDigit())
+                    .foregroundStyle(Color.tallyInk)
+            }
         }
         .padding(.horizontal, 14)
+        .padding(.vertical, ScreenFit.isLarge ? 10 : 0)
         .frame(minHeight: 44)
         .background(Color.tallySoft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .padding(.top, 6)

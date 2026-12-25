@@ -11,10 +11,9 @@ struct RecentSession: Identifiable {
 extension Store {
     /// The latest finished workouts, newest first. Sample workouts are left out when there are real ones.
     func recentSessions(limit: Int = 20) -> [RecentSession] {
-        let hasReal = finished.contains { $0.sample != true }
         let key = Self.exerciseKeys(customExercises)
         var out: [RecentSession] = []
-        for w in historyNewestFirst where !(hasReal && w.sample == true) {
+        for w in stats.counted.reversed() {
             var seen = Set<String>()
             let names = w.exercises
                 .filter { $0.sets.contains(where: \.done) && seen.insert(key($0.name)).inserted }

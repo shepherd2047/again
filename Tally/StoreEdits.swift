@@ -47,14 +47,15 @@ extension Store {
         return await changeCustomExercises(when: { self.existingExercise(new.name) == nil }) { $0.append(new) }
     }
 
-    /// The logged sets of this exercise in the latest workout before this one (never a later one),
-    /// following the "last time" setting.
+    /// "Last time", the one definition for the live workout, the summary, History and the editor: the
+    /// logged sets of this exercise in the latest workout that counts before this one (never a later
+    /// one), following the setting. An exercise listed twice in that workout is one, in the order logged.
     func earlierSets(_ name: String, before w: Workout) -> [SetEntry] {
         guard let sessions = records.records(exerciseKey(name))?.sessions else { return [] }
         let match = sessions.last { s in
             guard s.date < w.start, s.workoutID != w.id else { return false }
             guard settings.lastTime == .sameName else { return true }
-            return workout(s.workoutID)?.name.caseInsensitiveCompare(w.name) == .orderedSame
+            return s.workoutName.caseInsensitiveCompare(w.name) == .orderedSame
         }
         return match?.sets ?? []
     }

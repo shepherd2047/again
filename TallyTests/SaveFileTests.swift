@@ -65,17 +65,21 @@ final class SaveFileTests: XCTestCase {
         XCTAssertEqual(s.finished[1].name, "Futuristic")
         XCTAssertNil(s.active)
         // Settings this build cannot read fall back to defaults; the history above survives.
-        XCTAssertEqual(s.settings, Settings())
+        XCTAssertEqual(s.settings.unit, .kg)
+        XCTAssertEqual(s.settings.restSeconds, 90)
+        XCTAssertEqual(s.settings.appearance, .system)
+        XCTAssertFalse(s.settings.isWhole, "what stands in the file is kept")
         XCTAssertEqual(s.templates.map(\.name), ["No items", "Old"])
         XCTAssertEqual(s.templates[1].items.first?.sets, 3)
         XCTAssertEqual(s.customExercises, [])
     }
 
-    /// A file that is not ours (a workout without a start) still fails, so Store sets it aside
-    /// instead of guessing.
-    func testWorkoutWithoutStartFails() {
-        let data = Data(#"{"finished":[{"name":"x","exercises":[]}]}"#.utf8)
-        XCTAssertThrowsError(try decode(data))
+    /// A file that is not ours still fails as a whole, so Store sets it aside instead of guessing.
+    /// One damaged workout does not (see DamagedWorkoutTests).
+    func testBrokenStructureFails() {
+        for text in [#"{"finished":{"name":"x"}}"#, #"{"finished":null}"#, #"{"finished":"x"}"#, "[]"] {
+            XCTAssertThrowsError(try decode(Data(text.utf8)), text)
+        }
     }
 
     // MARK: Round trips

@@ -29,7 +29,9 @@ scripts/           cloud build helpers (the cloud build is switched off)
 - Build: `xcodebuild -project Tally.xcodeproj -scheme Tally -destination 'generic/platform=iOS Simulator' build`.
 - Install on the iPhone from the Mac only. Free signing expires after 7 days; run it again from Xcode. Never delete the app to fix a signing problem: that deletes the workouts.
 - Never install a build older than the one on the phone: an older build does not know the newer save file.
-- Debug launch arguments (search the code for `-demo`): `-demoData`, `-atlas <page>`, `-tab workout|history|progress`, `-appearance light|dark|system`, `-window 320x568`, `-failSaves <n>`, `-failReads <n>` and others. **`-noSeed`, `-demoData` and `-atlas` replace the saved data: never use them on a phone with real workouts.**
+- Debug launch arguments (search the code for `-demo`): `-demoData`, `-noSeed`, `-atlas <page>`, `-tab workout|history|progress`, `-appearance light|dark|system`, `-window 320x568`. To see failures: `-failSaves <n>`, `-failWrites <n>`, `-failReads <n>`, `-corruptFile`, `-newerFile`, `-damagedWorkouts <n>`, `-damagedTemplates <n>`, `-damagedExercises <n>`, `-damagedLive`.
+- A run with any such argument uses its own save file (`Application Support/Demo/`), so it never touches the real workouts. A first launch without arguments starts empty, in Debug too.
+- `Settings` and custom exercises keep damaged values and write them back. Whoever adds editing of a custom exercise must clear its `raw` there.
 
 ## Still open
 

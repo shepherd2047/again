@@ -35,6 +35,7 @@ struct StartView: View {
                 .padding(.bottom, 16)
             }
             .scrollIndicators(.hidden)
+            .scrollsToTop()
             .dialBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: PreviewItem.self) { TemplatePreview(item: $0) }
@@ -93,7 +94,7 @@ struct StartView: View {
         } label: {
             HStack(spacing: 17) {
                 if !live { Image(systemName: "play.fill").font(.system(size: 14)) }
-                Text(store.active.map { "Resume · \($0.name)" } ?? "Start empty workout").font(.display(17, .bold)).lineLimit(3)
+                Text(store.active.map { "Resume · \($0.name)" } ?? "Start empty workout").font(.display(17, .bold))
             }
             .foregroundStyle(Color.tallyOnKnob)
             .padding(.horizontal, 16)

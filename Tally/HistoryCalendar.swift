@@ -88,6 +88,8 @@ struct MonthCalendar: View {
             ScrollView(.horizontal) { grid.frame(width: 7 * 46) }.scrollIndicators(.hidden)
         } else {
             grid
+                // Seven 44 pt days on a 320 pt screen need part of its margins.
+                .padding(.horizontal, week == nil ? 0 : -10)
                 .contentShape(Rectangle())
                 .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
                     guard abs(v.translation.width) > max(40, abs(v.translation.height)) else { return }

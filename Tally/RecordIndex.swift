@@ -48,6 +48,7 @@ struct RecordIndex: Sendable {
     /// One exercise in one workout.
     struct SessionFacts: Equatable, Sendable {
         var workoutID: UUID
+        var workoutName: String
         var date: Date
         /// Done sets, in the order logged (an exercise added twice is merged).
         var sets: [SetEntry]
@@ -83,10 +84,7 @@ struct RecordIndex: Sendable {
     ///   - key: identity of an exercise by name (`ExerciseKey`).
     static func build(_ finished: [Workout], type: (String) -> LogType, key: (String) -> String) -> RecordIndex {
         var index = RecordIndex()
-        let hasReal = finished.contains { $0.sample != true }
-        let counted = finished
-            .filter { !hasReal || $0.sample != true }
-            .sorted { $0.start != $1.start ? $0.start < $1.start : $0.id.uuidString < $1.id.uuidString }
+        let counted = counted(finished)
         for w in counted {
             for (k, entry) in sessions(of: w, key: key) {
                 let t = index.byExercise[k]?.type ?? type(entry.name)
@@ -96,12 +94,21 @@ struct RecordIndex: Sendable {
                 }
                 var r = prior ?? ExerciseRecords(key: k, name: entry.name, type: t)
                 r.name = entry.name
-                add(entry.sets, type: t, workoutID: w.id, date: w.start, to: &r)
+                add(entry.sets, type: t, workout: w, to: &r)
                 index.byExercise[k] = r
             }
         }
         index.newestFirst = counted.reversed().map(\.id)
         return index
+    }
+
+    /// The workouts that records and statistics count, oldest first: all of them, or only the real ones
+    /// once there is one. History itself lists every workout.
+    static func counted(_ finished: [Workout]) -> [Workout] {
+        let hasReal = finished.contains { $0.sample != true }
+        return finished
+            .filter { !hasReal || $0.sample != true }
+            .sorted { $0.start != $1.start ? $0.start < $1.start : $0.id.uuidString < $1.id.uuidString }
     }
 
     /// Done sets per exercise key in one workout, in the order the exercises first appear.
@@ -162,13 +169,13 @@ struct RecordIndex: Sendable {
 
     static func loaded(_ type: LogType) -> Bool { type == .weightReps || type == .weightedBodyweight }
 
-    private static func add(_ sets: [SetEntry], type: LogType, workoutID: UUID, date: Date, to r: inout ExerciseRecords) {
+    private static func add(_ sets: [SetEntry], type: LogType, workout: Workout, to r: inout ExerciseRecords) {
         func better(_ old: Best?, _ v: Double, _ s: SetEntry) -> Best? {
             guard v > (old?.value ?? -.infinity) else { return old }
-            return Best(value: v, set: s, workoutID: workoutID, date: date)
+            return Best(value: v, set: s, workoutID: workout.id, date: workout.start)
         }
-        var facts = SessionFacts(workoutID: workoutID, date: date, sets: sets, bestE1RM: nil, topWeightKg: nil,
-                                 volumeKg: Lift.volume(sets, type), bestScore: nil)
+        var facts = SessionFacts(workoutID: workout.id, workoutName: workout.name, date: workout.start, sets: sets,
+                                 bestE1RM: nil, topWeightKg: nil, volumeKg: Lift.volume(sets, type), bestScore: nil)
         for s in sets {
             if let v = Lift.score(s, type) {
                 facts.bestScore = max(facts.bestScore ?? v, v)

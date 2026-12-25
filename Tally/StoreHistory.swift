@@ -1,15 +1,28 @@
 import Foundation
 
-/// Derived facts about finished workouts, rebuilt whenever `finished` changes.
+/// Derived facts about the finished workouts that count (`RecordIndex.counted`), made once per
+/// `Store.historyVersion`: an edit, a delete or clearing samples makes new ones.
 /// Records are not here: they come from `RecordIndex` (`Store.records`).
-struct HistoryStats {
+final class HistoryStats {
+    /// The workouts that count, oldest first.
+    let counted: [Workout]
     /// Lower-cased exercise name -> (workouts it appears in, last date, name as last written).
-    var usage: [String: (count: Int, last: Date, name: String)] = [:]
+    private(set) var usage: [String: (count: Int, last: Date, name: String)] = [:]
     /// `ExerciseKey` -> every workout with logged sets of it, oldest first.
-    var sessions: [String: [ExerciseSession]] = [:]
+    private(set) var sessions: [String: [ExerciseSession]] = [:]
+    /// Lower-cased workout name -> when it was last done.
+    private(set) var lastDoneByName: [String: Date] = [:]
+    /// Exercises with logged sets, most sessions first.
+    let trained: [TrainedExercise]
+
+    /// Sums over weeks and days also depend on today and the time zone: kept until either changes.
+    private var sums: [String: Any] = [:]
+    private var sumsDay = ""
 
     init(_ finished: [Workout], key: (String) -> String) {
-        for w in finished.sorted(by: { $0.start != $1.start ? $0.start < $1.start : $0.id.uuidString < $1.id.uuidString }) {
+        counted = RecordIndex.counted(finished)
+        for w in counted {
+            lastDoneByName[w.name.lowercased()] = w.start
             for (k, e) in RecordIndex.sessions(of: w, key: key) {
                 sessions[k, default: []].append(ExerciseSession(workoutID: w.id, date: w.start, sets: e.sets,
                                                                 exerciseName: e.name, workoutName: w.name))
@@ -21,6 +34,24 @@ struct HistoryStats {
                 usage[key] = ((u?.count ?? 0) + 1, w.start, name)
             }
         }
+        trained = sessions.compactMap { key, all in
+            all.last.map { TrainedExercise(id: key, name: $0.exerciseName, sessions: all.count, last: $0.date) }
+        }
+        .sorted { a, b in
+            if a.sessions != b.sessions { return a.sessions > b.sessions }
+            if a.last != b.last { return a.last > b.last }
+            return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+        }
+    }
+
+    /// `make`, worked out once for this name until the day or the time zone changes.
+    func sum<T>(_ name: String, _ make: () -> T) -> T {
+        let day = "\(Calendar.current.startOfDay(for: .now).timeIntervalSinceReferenceDate)|\(TimeZone.current.identifier)|\(Locale.current.identifier)"
+        if day != sumsDay { sums = [:]; sumsDay = day }
+        if let known = sums[name] as? T { return known }
+        let new = make()
+        sums[name] = new
+        return new
     }
 }
 
@@ -56,9 +87,9 @@ extension Calendar {
 
 extension Store {
     var stats: HistoryStats {
-        let f = finished  // registers observation even when the cache is warm
+        let f = finished, custom = customExercises  // register observation even when the cache is warm
         if let c = statsCache { return c }
-        let c = HistoryStats(f, key: Self.exerciseKeys(customExercises))
+        let c = HistoryStats(f, key: Self.exerciseKeys(custom))
         statsCache = c
         return c
     }
@@ -93,6 +124,7 @@ extension Store {
 
     // MARK: History queries
 
+    /// Every workout, samples too. Sorts each time: not while drawing.
     var historyNewestFirst: [Workout] { finished.sorted { $0.start > $1.start } }
 
     func workout(_ id: UUID) -> Workout? { finished.first { $0.id == id } }
@@ -107,15 +139,7 @@ extension Store {
         w.exercises.reduce(0) { $0 + Lift.volume($1.sets, logType($1.name)) }
     }
 
-    var thisWeekCount: Int {
-        let cal = Calendar.mondayFirst
-        let start = cal.startOfWeek(.now)
-        return finished.filter { $0.start >= start }.count
-    }
-
     // MARK: Exercises
-
-    func lastDone(_ name: String) -> Date? { stats.usage[name.lowercased()]?.last }
 
     /// Built-in, custom and any name found in history, most used first.
     var allExercises: [ExerciseInfo] {
@@ -139,13 +163,6 @@ extension Store {
     }
 
     // MARK: History mutations
-
-    @discardableResult
-    func saveTemplate(from w: Workout) -> Template {
-        let t = templateCopy(of: w)
-        templates.append(t)
-        return t
-    }
 
     /// The workout's exercises with their logged sets as a template, numbered when the name is taken.
     func templateCopy(of w: Workout) -> Template {

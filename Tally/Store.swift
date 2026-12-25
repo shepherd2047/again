@@ -20,7 +20,7 @@ final class Store {
     /// Why nothing can be saved in this run; nil when saving works.
     var readOnlyReason: String? {
         guard saveDisabled else { return nil }
-        return recovery == nil
+        return recovery == nil || recovery == .newer
             ? "Your data is from a newer version of the app. Nothing can be saved until you update it."
             : "Your saved workouts could not be opened. Nothing can be saved until they are."
     }
@@ -30,7 +30,16 @@ final class Store {
         case unreadable
         /// It was read but makes no sense. `kept` is where it was moved; nil when even that failed.
         case damaged(kept: URL?)
+        /// A newer app wrote it in a form this one can't read; it lies where it was.
+        case newer
     }
+    /// What the save file holds that can't be read: never shown or used, but written back unchanged with
+    /// every save and export.
+    private(set) var damaged = Damaged()
+    /// The last write failed, so the latest changes are only on screen. Stays until a write succeeds.
+    private(set) var notSaved = false
+    /// `retrySave` is under way.
+    private(set) var retrying = false
     /// The workout just finished, shown in the summary sheet.
     var summary: Workout?
     /// The question on screen about ending the live workout (not persisted).
@@ -54,6 +63,8 @@ final class Store {
         var apply: () -> Void = {}
         /// Something was still unsaved when the write began.
         var hadChanges = false
+        /// Its place among all writes, see `writeEnded`.
+        var number = 0
         /// Set on the writer; read only after the write is over.
         var error: Error?
         init(prepare: @escaping () -> CommitPlan?, done: CheckedContinuation<Bool, Never>) { self.prepare = prepare; self.done = done }
@@ -79,7 +90,9 @@ final class Store {
     /// Changes not yet handed to the writer.
     @ObservationIgnored private var needsSave = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
-    @ObservationIgnored private var reportedWriteFailure = false
+    /// Writes begun, and the latest one whose result is known.
+    @ObservationIgnored private var writes = 0
+    @ObservationIgnored private var lastResult = 0
     /// True while the save file exists but cannot be used: nothing is written until it can.
     @ObservationIgnored private var saveDisabled = false
     /// The save file exists but could not be read (phone not yet unlocked, I/O error). It is left
@@ -87,7 +100,7 @@ final class Store {
     /// becomes active.
     @ObservationIgnored private var readFailed = false
     /// Encodes and writes off the main thread, one snapshot at a time, in order.
-    private static let writer = DispatchQueue(label: "tally.store.writer", qos: .utility)
+    static let writer = DispatchQueue(label: "tally.store.writer", qos: .utility)
     private nonisolated static let log = Logger(subsystem: "app.tally", category: "store")
     @ObservationIgnored var statsCache: HistoryStats?
     /// Bumped with every change to `finished`, so caches keyed by `historyVersion` notice an edit as well as an add.
@@ -109,6 +122,13 @@ final class Store {
         var customExercises: [ExerciseInfo] = []
         /// Where the live workout stands. Version 2; nil in older files and without one.
         var live: LiveState?
+        var damaged = Damaged()
+        /// Nothing in it is damaged, not even a detail the user isn't told about.
+        var isWhole: Bool { damaged == Damaged() && settings.isWhole && customExercises.allSatisfy { $0.raw == nil } }
+
+        private enum CodingKeys: String, CodingKey {
+            case schemaVersion, finished, active, settings, templates, customExercises, live
+        }
 
         init(finished: [Workout], active: Workout?, settings: Settings,
              templates: [Template], customExercises: [ExerciseInfo], live: LiveState? = nil) {
@@ -122,13 +142,51 @@ final class Store {
             schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 0
             // Every build has written this key, even when empty: without it the file is damaged, and
             // reading it as an empty history would let the next save write that.
-            finished = try c.decode([Workout].self, forKey: .finished)
-            active = try c.decodeIfPresent(Workout.self, forKey: .active)
+            // One by one: a damaged workout must not cost the others (data rule 1).
+            finished = Array(try c.decode([SavedEntry<Workout>].self, forKey: .finished), damaged: &damaged.workouts)
+            switch try c.decodeIfPresent(SavedEntry<Workout>.self, forKey: .active) {
+            case .fine(let w): active = w
+            case .damaged(let raw): damaged.live = raw
+            case nil: break
+            }
             settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
-            templates = try c.decodeIfPresent([Template].self, forKey: .templates) ?? []
-            customExercises = try c.decodeIfPresent([ExerciseInfo].self, forKey: .customExercises) ?? []
+            templates = try Self.list(c, .templates, &damaged.templates)
+            customExercises = try Self.list(c, .customExercises, &damaged.exercises)
             // A place that can't be read is only a place: never a reason to refuse the file.
             live = try? c.decodeIfPresent(LiveState.self, forKey: .live)
+        }
+
+        /// Templates or exercises. When they aren't a list, that is one damaged entry: no reason to keep
+        /// the history from the user, as it is when `finished` itself is missing.
+        private static func list<T: Decodable>(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys,
+                                               _ damaged: inout [JSONValue]) throws -> [T] {
+            if let all = c.lenient([SavedEntry<T>].self, key) { return Array(all, damaged: &damaged) }
+            if let raw = try c.decodeIfPresent(JSONValue.self, forKey: key) { damaged.append(raw) }
+            return []
+        }
+
+        private static func write<T: Encodable>(_ fine: [T], _ damaged: [JSONValue], to all: inout UnkeyedEncodingContainer) throws {
+            for v in fine { try all.encode(v) }
+            for raw in damaged { try all.encode(raw) }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(schemaVersion, forKey: .schemaVersion)
+            var all = c.nestedUnkeyedContainer(forKey: .finished)
+            try Self.write(finished, damaged.workouts, to: &all)
+            if let active {
+                try c.encode(active, forKey: .active)
+                if let live = damaged.live { try all.encode(live) }
+            } else {
+                try c.encodeIfPresent(damaged.live, forKey: .active)
+            }
+            try c.encode(settings, forKey: .settings)
+            all = c.nestedUnkeyedContainer(forKey: .templates)
+            try Self.write(templates, damaged.templates, to: &all)
+            all = c.nestedUnkeyedContainer(forKey: .customExercises)
+            try Self.write(customExercises, damaged.exercises, to: &all)
+            try c.encodeIfPresent(live, forKey: .live)
         }
     }
 
@@ -143,7 +201,7 @@ final class Store {
 
     init(file: SaveFile = .standard) {
         #if DEBUG
-        self.file = Self.corruptDemo() ?? file
+        self.file = SaveFile.broken(ProcessInfo.processInfo.arguments) ?? file
         #else
         self.file = file
         #endif
@@ -158,7 +216,11 @@ final class Store {
         // A launch before the phone's first unlock cannot read the file; try again once it can.
         for name in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.retryLoad() }
+                MainActor.assumeIsolated {
+                    self?.retryLoad()
+                    // The app can stay in memory for days, and each of them needs its copy.
+                    self?.backUp()
+                }
             }
         }
     }
@@ -178,6 +240,7 @@ final class Store {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-failSaves"), i + 1 < args.count { failCommits = Int(args[i + 1]) ?? 0 }
+        if let i = args.firstIndex(of: "-failWrites"), i + 1 < args.count { failWrites = Int(args[i + 1]) ?? 0 }
         if let i = args.firstIndex(of: "-failReads"), i + 1 < args.count, failReads < 0 { failReads = Int(args[i + 1]) ?? 0 }
         if args.contains("-noSeed") {
             try? FileManager.default.removeItem(at: file.url)
@@ -206,7 +269,8 @@ final class Store {
         switch found {
         case .missing:
             #if DEBUG
-            seed()
+            // Only a demo run: made-up workouts never go into the real file unasked.
+            if SaveFile.isDemo(args) { seed() }
             #endif
         case .loaded(let snap):
             adopt(snap)
@@ -215,18 +279,20 @@ final class Store {
                 workoutMinimized = true
             }
             changed = false
-            // A daily copy of the file just read, kept for a week (#48). Off the main thread.
-            Self.writer.async {
-                do { try file.backUpIfNeeded() } catch {
-                    Self.log.error("backup failed: \(String(describing: error), privacy: .public)")
-                }
+            if !snap.isWhole {
+                Self.log.error("damaged data kept as it is, \(snap.damaged.count) whole entries")
             }
+            backUp()
         case .newer(let snap, let version):
             // Written by a newer build: writing it back would drop what this build doesn't know.
             Self.log.error("save file version \(version) is newer than \(SaveFile.currentVersion)")
-            if let snap { adopt(snap) }
             saveDisabled = true
             changed = false
+            guard let snap else {
+                recovery = .newer
+                break
+            }
+            adopt(snap)
             storageProblem = "Your workout data was saved by a newer version of the app. It is shown here, but nothing you change will be saved until you update the app."
         case .unreadable(let error):
             // The file is probably fine (file protection, memory): leave it alone; `retryLoad` tries again.
@@ -246,9 +312,20 @@ final class Store {
         #if DEBUG
         demoArguments(args)
         // Screenshot and demo flags may have changed the state just loaded.
-        if args.dropFirst().contains(where: { $0.hasPrefix("-") }) { changed = true }
+        if SaveFile.isDemo(args) { changed = true }
+        if args.contains("-addSampleData"), !hasSampleData { addSampleData() }
         #endif
-        if ProcessInfo.processInfo.arguments.contains("-addSampleData"), !hasSampleData { addSampleData(); changed = true }
+    }
+
+    /// A daily copy of the file, the newest kept (#48). Off the main thread, in turn with the writes.
+    private func backUp() {
+        guard !saveDisabled else { return }
+        let file = file
+        Self.writer.async {
+            do { try file.backUpIfNeeded() } catch {
+                Self.log.error("backup failed: \(String(describing: error), privacy: .public)")
+            }
+        }
     }
 
     /// Loads again after a read failure. On success the file's contents replace whatever is on
@@ -286,6 +363,7 @@ final class Store {
     }
 
     private func adopt(_ snap: Snapshot) {
+        damaged = snap.damaged
         finished = snap.finished
         active = snap.active
         settings = snap.settings
@@ -337,44 +415,63 @@ final class Store {
         // Copying the snapshot is cheap (copy-on-write arrays); the encode is the slow part.
         let snap = snapshot
         let file = file
-        let work: @Sendable () -> Void = { [weak self] in
+        writes += 1
+        let number = writes
+        var fails = false
+        #if DEBUG
+        if failWrites > 0 { failWrites -= 1; fails = true }
+        #endif
+        let work: @Sendable () -> Void = { [weak self, fails] in
+            var failed = false
             do {
+                if fails { throw CocoaError(.fileWriteOutOfSpace) }
                 try file.write(snap)
             } catch {
                 Self.log.error("save failed: \(String(describing: error), privacy: .public)")
-                Task { @MainActor [weak self] in self?.saveFailed() }
+                failed = true
             }
+            Task { @MainActor [weak self, failed] in self?.writeEnded(number, failed: failed) }
         }
         if wait { Self.writer.sync(execute: work) } else { Self.writer.async(execute: work) }
     }
 
-    /// A failed write stays pending and is retried with the next change; the user is told once.
-    private func saveFailed() {
+    /// A failed write stays pending and is tried again with the next change. `notSaved` shows it until
+    /// a write succeeds; the alert comes only with the first failure, so training isn't interrupted each time.
+    private func writeEnded(_ number: Int, failed: Bool) {
+        // Every write holds all there is, so an older one that reports late says nothing any more.
+        guard number > lastResult else { return }
+        lastResult = number
+        guard failed else {
+            if notSaved { notSaved = false }
+            return
+        }
         needsSave = true
+        guard !notSaved else { return }
+        notSaved = true
         // The ending sheet reports its own failure.
-        guard ending == nil else { return }
-        guard !reportedWriteFailure else { return }
-        reportedWriteFailure = true
-        storageProblem = "Your latest changes could not be saved. Check that the phone has free space."
+        if ending == nil { storageProblem = Self.writeProblem }
+    }
+
+    private static let writeProblem = "Your latest changes could not be saved. Check that the phone has free space."
+
+    /// Writes everything now, whatever is pending, and says so when it fails again.
+    func retrySave() async {
+        guard !retrying else { return }
+        retrying = true
+        let ok = await commit { CommitPlan(next: self.snapshot) {} }
+        retrying = false
+        if !ok { storageProblem = Self.writeProblem }
     }
 
     #if DEBUG
     /// Makes the next writes of `commit` fail (-failSaves 1), to look at the failure sheet.
     @ObservationIgnored var failCommits = 0
+    /// The same for the ordinary writes in between (-failWrites 2), to look at "not saved".
+    @ObservationIgnored var failWrites = 0
     /// Makes the writes of `commit` take this long, so a test can change things meanwhile.
     @ObservationIgnored var commitDelay: TimeInterval = 0
     /// Makes the next reads of the save file fail (-failReads 3), to look at E12. Below zero: not set yet.
     @ObservationIgnored var failReads = -1
-
-    /// -corruptFile runs on a damaged file in a folder of its own; the app's file is not touched.
-    private static func corruptDemo() -> SaveFile? {
-        guard ProcessInfo.processInfo.arguments.contains("-corruptFile") else { return nil }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("corrupt-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let file = SaveFile(directory: dir)
-        try? Data("not a save file".utf8).write(to: file.url)
-        return file
-    }
     #endif
 
     /// Writes a whole new state and reports whether it is on disk. Only then memory gets the same
@@ -400,6 +497,8 @@ final class Store {
         pendingCommit = c
         c.apply = plan.apply
         c.hadChanges = needsSave
+        writes += 1
+        c.number = writes
         // The plan holds every pending change, so the coalesced save has nothing left to do.
         saveTask?.cancel()
         saveTask = nil
@@ -434,7 +533,7 @@ final class Store {
             Self.log.error("commit failed: \(String(describing: error), privacy: .public)")
             if c.hadChanges { needsSave = true }
         } else {
-            reportedWriteFailure = false
+            writeEnded(c.number, failed: false)
             publish(c.apply)
         }
         c.done.resume(returning: c.error == nil)
@@ -452,9 +551,11 @@ final class Store {
 
     /// Everything that is saved, as it stands.
     var snapshot: Snapshot {
-        Snapshot(finished: finished, active: active, settings: settings,
-                 templates: templates, customExercises: customExercises,
-                 live: active == nil ? nil : LiveState(exerciseID: selectedExerciseID, set: pickedSet, rest: rest.saved))
+        var s = Snapshot(finished: finished, active: active, settings: settings,
+                         templates: templates, customExercises: customExercises,
+                         live: active == nil ? nil : LiveState(exerciseID: selectedExerciseID, set: pickedSet, rest: rest.saved))
+        s.damaged = damaged
+        return s
     }
 
     /// Changes history, templates or settings, disk first. False when the write failed: nothing changed.
@@ -494,16 +595,9 @@ final class Store {
         exercise(exID)?.sets.first { $0.id == setID }
     }
 
-    /// Sets of the same exercise in the most recent finished workout.
+    /// "Last time" for an exercise of the live workout: the same answer History gives once it is finished.
     func lastSets(for name: String) -> [SetEntry] {
-        let onlyName = settings.lastTime == .sameName ? active?.name : nil
-        for w in finished.sorted(by: { $0.start > $1.start }) {
-            if let onlyName, w.name.caseInsensitiveCompare(onlyName) != .orderedSame { continue }
-            if let e = w.exercises.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
-                return e.sets
-            }
-        }
-        return []
+        active.map { earlierSets(name, before: $0) } ?? []
     }
 
     /// Placeholder values for a set: last session's same set, else the set above.
@@ -573,17 +667,22 @@ final class Store {
         return nowDone
     }
 
+    /// One more set with the values the last one shows. Never its mark, time or RPE.
     func addSet(_ exID: UUID) {
-        updateExercise(exID) { ex in
-            let last = ex.sets.last
-            ex.sets.append(SetEntry(weightKg: last?.weightKg, reps: last?.reps))
+        guard let ex = exercise(exID) else { return }
+        var new = SetEntry()
+        if let i = ex.sets.indices.last {
+            let above = LiveHistoryCache.shown(ex, i, last: lastSets(for: ex.name))
+            for f in logType(ex.name).fields {
+                switch f {
+                case .weight: new.weightKg = above.weightKg
+                case .reps: new.reps = above.reps
+                case .seconds: new.seconds = above.seconds
+                case .distance: new.distanceM = above.distanceM
+                }
+            }
         }
-    }
-
-    /// Moves the exercise one place earlier (left in the strip).
-    func moveUp(_ exID: UUID) {
-        guard let i = active?.exercises.firstIndex(where: { $0.id == exID }), i > 0 else { return }
-        active!.exercises.swapAt(i, i - 1)
+        updateExercise(exID) { $0.sets.append(new) }
     }
 
     func removeExercise(_ exID: UUID) {
@@ -602,19 +701,10 @@ final class Store {
         return w.exercises.first { $0.sets.contains(where: \.isToDo) } ?? w.exercises.first
     }
 
-    /// The exercise to go to next. Among the others with sets left, the one under way that is
-    /// furthest behind (fewest sets logged; ties go to the next in order, wrapping round). That
-    /// gives A → B → A for a superset and A → B → C → A for a circuit. With none under way,
-    /// the next exercise in order with sets left (straight sets).
+    /// The exercise to go to next: the first after this one with sets left, in list order, wrapping round.
     func upNext(after id: UUID?, in w: Workout) -> UUID? {
-        guard let id, let i = w.exercises.firstIndex(where: { $0.id == id }), w.exercises.count > 1 else { return nil }
-        let n = w.exercises.count
-        let others = (1..<n).map { w.exercises[(i + $0) % n] }.filter { $0.sets.contains(where: \.isToDo) }
-        let started = others.filter { $0.sets.contains(where: \.done) }
-        if let behind = started.min(by: { $0.sets.filter(\.done).count < $1.sets.filter(\.done).count }) {
-            return behind.id
-        }
-        return others.first?.id
+        guard let id, let i = w.exercises.firstIndex(where: { $0.id == id }) else { return nil }
+        return (w.exercises[(i + 1)...] + w.exercises[..<i]).first { $0.sets.contains(where: \.isToDo) }?.id
     }
 
     /// The set to do next: the one picked, else the first left in the exercise being worked on.
@@ -625,7 +715,7 @@ final class Store {
     }
 
     /// The exercise being worked on: the selected one while it has sets left, else the one to
-    /// do next (`upNext`: A → B → A for supersets), else the first with sets left.
+    /// do next (`upNext`), else the first with sets left.
     func focusExercise(_ w: Workout) -> ExerciseEntry? {
         let sel = currentExercise(in: w)
         if let sel, sel.sets.contains(where: \.isToDo) { return sel }
@@ -711,12 +801,6 @@ final class Store {
 
     func repeatWorkout(_ w: Workout) {
         beginOrAsk(name: w.name, items: w.exercises.map { ($0.name, $0.sets.count) })
-    }
-
-    /// Removes a workout that was just finished (from the summary sheet).
-    func discardFinished(_ id: UUID) {
-        finished.removeAll { $0.id == id }
-        summary = nil
     }
 
     /// Changes the templates, disk first. `when` is asked once it is this change's turn; false when it

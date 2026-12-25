@@ -62,6 +62,7 @@ final class FinishTests: XCTestCase {
     }
 
     func testRealWriteErrorIsReported() async throws {
+        Store.writer.sync {}  // The daily copy made on opening.
         try FileManager.default.removeItem(at: dir)
         let failed = await store.finish()
         XCTAssertNil(failed)
@@ -79,7 +80,13 @@ final class FinishTests: XCTestCase {
     }
 
     /// Lets queued writes land. No flush: that would hide a change that nobody saves.
-    private func landed() async throws { try await Task.sleep(for: .milliseconds(200)) }
+    private func landed() async throws {
+        // A finished write can start the next one: let each round reach the end of the queue.
+        for _ in 0..<4 {
+            try await Task.sleep(for: .milliseconds(50))
+            Store.writer.sync {}
+        }
+    }
 
     func testChangeWhileFinishingNeverBringsTheWorkoutBack() async throws {
         let task = await during { await self.store.finish() != nil }

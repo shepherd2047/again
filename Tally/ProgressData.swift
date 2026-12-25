@@ -302,21 +302,11 @@ struct TrainedExercise: Identifiable, Equatable {
 
 extension Store {
     /// Exercises with logged sets, most sessions first.
-    var trainedExercises: [TrainedExercise] {
-        stats.sessions.compactMap { key, all in
-            all.last.map { TrainedExercise(id: key, name: $0.exerciseName, sessions: all.count, last: $0.date) }
-        }
-        .sorted { a, b in
-            if a.sessions != b.sessions { return a.sessions > b.sessions }
-            if a.last != b.last { return a.last > b.last }
-            return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
-        }
-    }
+    var trainedExercises: [TrainedExercise] { stats.trained }
 
     /// The first exercise of the newest workout with logged sets: what Progress opens on.
     var latestExercise: String? {
-        finished.filter { $0.doneSetCount > 0 }.max { $0.start < $1.start }?
-            .exercises.first { $0.sets.contains(where: \.done) }?.name
+        stats.counted.last { $0.doneSetCount > 0 }?.exercises.first { $0.sets.contains(where: \.done) }?.name
     }
 
     /// Every time the exercise was done, oldest first.

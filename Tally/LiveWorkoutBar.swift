@@ -5,26 +5,31 @@ import SwiftUI
 /// minute after (the haptic still fires from `RestTimer`, whichever tab is open).
 struct LiveWorkoutBar: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let w = store.active {
             Button { store.resumeWorkout() } label: {
-                HStack(spacing: 10) {
+                PairStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(w.name.isEmpty ? "Workout" : w.name)
-                            .font(.text(17))
+                            // The bar stands over the page: its text and a long name only grow so far.
+                            .font(.bounded(17, .regular))
                             .foregroundStyle(Color.tallyInk)
-                            .lineLimit(1)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                            .accessibilityLabel(w.name.isEmpty ? "Workout" : w.name)
                             .frame(minHeight: 21)
                         TimelineView(.periodic(from: w.start, by: 1)) { ctx in
                             Text(status(w, now: ctx.date))
-                                .font(.text(14).monospacedDigit())
+                                .font(.bounded(14, .medium).monospacedDigit())
                                 .foregroundStyle(Color.tallyMuted)
-                                .lineLimit(1)
+                                .multilineTextAlignment(.leading)
                                 .frame(minHeight: 19)
+                                .accessibilityLabel(spoken(w, now: ctx.date))
                         }
                     }
-                    Spacer(minLength: 8)
+                    if !ScreenFit.isLarge { Spacer(minLength: 8) }
                     Text("Resume").font(.strong(17)).foregroundStyle(Color.tallyAccent).fixedSize()
                 }
                 .padding(.horizontal, 14)
@@ -37,6 +42,13 @@ struct LiveWorkoutBar: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Back to the workout")
         }
+    }
+
+    /// The same without what changes every second.
+    private func spoken(_ w: Workout, now: Date) -> String {
+        let rest = store.rest
+        let time = "Workout time, \(Fmt.spoken(now.timeIntervalSince(w.start)))"
+        return rest.isActive ? "\(time), \(rest.isPaused ? "rest paused" : "resting")" : rest.finishedRecently(at: now) ? "\(time), rest over" : time
     }
 
     private func status(_ w: Workout, now: Date) -> String {

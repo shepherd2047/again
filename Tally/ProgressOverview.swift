@@ -44,7 +44,7 @@ struct ProgressOverview: View {
     private func thisWeek(_ workouts: Int) -> some View {
         let goal = max(1, store.settings.weeklyGoal)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            PairStack {
                 SectionLabel(text: "This week")
                 Button { open(.week) } label: {
                     HStack(spacing: 5) {
@@ -130,8 +130,7 @@ private struct WeekFigure: View {
             .font(.display(33, .bold).monospacedDigit())
             .tracking(-1.32)
             .foregroundStyle(Color.tallyInk)
-            .lineLimit(ScreenFit.isLarge ? 2 : 1)
-            .minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(minHeight: 41)
     }
 }
@@ -153,7 +152,8 @@ private struct WeekBars: View {
                         .frame(width: 26, height: CGFloat(w.workouts) * unit)
                     if dates {
                         Text(w.start.formatted(.dateTime.month(.defaultDigits).day()))
-                            .font(.text(14).monospacedDigit())
+                            // Like a chart's axis, only so large: six dates share the width.
+                            .font(Page.isNarrow ? .system(size: 14, weight: .medium).monospacedDigit() : .bounded(14, .medium).monospacedDigit())
                             .foregroundStyle(Color.tallyMuted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -268,43 +268,50 @@ struct RecordRow: Identifiable {
 extension Store {
     /// One summary per Monday-start week, oldest first, ending with the current week.
     func weekSummaries(_ weeks: Int) -> [WeekSummary] {
-        let cal = Calendar.mondayFirst
-        let thisWeek = cal.startOfWeek(.now)
-        var out = (0..<weeks).map { i in
-            WeekSummary(start: cal.date(byAdding: .weekOfYear, value: i - weeks + 1, to: thisWeek) ?? thisWeek)
+        let stats = stats
+        return stats.sum("weeks \(weeks)") {
+            let cal = Calendar.mondayFirst
+            let thisWeek = cal.startOfWeek(.now)
+            var out = (0..<weeks).map { i in
+                WeekSummary(start: cal.date(byAdding: .weekOfYear, value: i - weeks + 1, to: thisWeek) ?? thisWeek)
+            }
+            for w in stats.counted {
+                guard let diff = cal.dateComponents([.weekOfYear], from: cal.startOfWeek(w.start), to: thisWeek).weekOfYear,
+                      diff >= 0, diff < weeks else { continue }
+                let i = weeks - 1 - diff
+                out[i].workouts += 1
+                out[i].sets += w.doneSetCount
+                out[i].volumeKg += volumeKg(w)
+            }
+            return out
         }
-        for w in finished {
-            guard let diff = cal.dateComponents([.weekOfYear], from: cal.startOfWeek(w.start), to: thisWeek).weekOfYear,
-                  diff >= 0, diff < weeks else { continue }
-            let i = weeks - 1 - diff
-            out[i].workouts += 1
-            out[i].sets += w.exercises.reduce(0) { $0 + $1.sets.filter(\.done).count }
-            out[i].volumeKg += volumeKg(w)
-        }
-        return out
     }
 
     /// Done sets per body part over the last `days` calendar days, today included, most first.
     func bodyPartSets(days: Int) -> [(part: BodyPart, sets: Int)] {
-        let since = Calendar.current.date(byAdding: .day, value: 1 - days, to: Calendar.current.startOfDay(for: .now)) ?? .distantPast
-        var tally: [BodyPart: Int] = [:]
-        for w in finished where w.start >= since {
-            for e in w.exercises {
-                let n = e.sets.filter(\.done).count
-                if n > 0 { tally[info(e.name)?.bodyPart ?? .other, default: 0] += n }
+        let stats = stats
+        return stats.sum("body parts \(days)") {
+            let since = Calendar.current.date(byAdding: .day, value: 1 - days, to: Calendar.current.startOfDay(for: .now)) ?? .distantPast
+            var tally: [BodyPart: Int] = [:]
+            for w in stats.counted where w.start >= since {
+                for e in w.exercises {
+                    let n = e.sets.filter(\.done).count
+                    if n > 0 { tally[info(e.name)?.bodyPart ?? .other, default: 0] += n }
+                }
             }
+            // Ties break by name so equal rows don't swap places between launches.
+            return tally.map { (part: $0.key, sets: $0.value) }
+                .sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.part.rawValue < $1.part.rawValue }
         }
-        // Ties break by name so equal rows don't swap places between launches.
-        return tally.map { ($0.key, $0.value) }
-            .sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.part.rawValue < $1.part.rawValue }
     }
 
     /// The newest record-setting sets, newest first.
     func recentRecords(limit: Int) -> [RecordRow] {
+        let index = records
         var rows: [RecordRow] = []
-        for w in historyNewestFirst {
-            for e in records.events(w.id) {
-                rows.append(RecordRow(workoutID: w.id, name: e.name, date: w.start, entry: e.set, type: logType(e.name)))
+        for id in index.newestFirst {
+            for e in index.events(id) {
+                rows.append(RecordRow(workoutID: id, name: e.name, date: e.date, entry: e.set, type: logType(e.name)))
             }
             if rows.count >= limit { break }
         }
