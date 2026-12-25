@@ -635,7 +635,7 @@ struct UndoBar: View {
     /// Says it once, then waits for as long as the bar stands: 5 seconds, counted only without VoiceOver. With it
     /// the bar stays until it is closed. False when the bar went before.
     static func timeUp(_ message: String, second: Duration = .seconds(1),
-                       voiceOver: () -> Bool = { UIAccessibility.isVoiceOverRunning }) async -> Bool {
+                       voiceOver: @MainActor () -> Bool = { UIAccessibility.isVoiceOverRunning }) async -> Bool {
         Speech.say("\(message). Undo available.")
         var left = 5
         while left > 0 {
