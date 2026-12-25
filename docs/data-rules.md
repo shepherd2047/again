@@ -47,6 +47,25 @@ https://claude.ai/artifact/6BDq8xL9sZz9Jp43Q9rJn9
     CI is off). Times are stored as absolute `Date`s and grouped by day or week only when read.
     A scheme used to install on the phone never carries destructive flags such as `-noSeed`.
 
+## Importing timestamps
+
+A CSV timestamp without an offset does not say which instant it means. The app has no importer
+yet. One that is added reads every timestamp through `CSVImportDateParser`, never a
+`DateFormatter` or `Calendar.current`, and wires it in like this:
+
+1. Parse with `CSVImportDateParser(sourceTimeZone: nil)` first. Rows that fail with
+   `sourceTimeZoneRequired` mean the file needs a zone.
+2. Ask the user which time zone the file was recorded in. The phone's zone may be offered as a
+   suggestion, but the user has to confirm it before anything is read with it. The choice belongs
+   to that one file: don't store it as a default for the next.
+3. Make a new parser with that zone and build the preview from it. Show the zone in the preview,
+   and rebuild the preview if the user changes it.
+4. Show every row that fails, with its reason (`invalidDate`, `nonexistentLocalTime`,
+   `ambiguousLocalTime`), and how many there are. Never guess an instant, fall back to now, or
+   drop a row silently.
+
+One zone per file is assumed. Rows recorded while travelling need an explicit offset in the file.
+
 ## Review procedure
 
 For a PR number from the coordinator:
