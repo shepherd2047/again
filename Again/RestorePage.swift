@@ -146,7 +146,7 @@ struct RestoreSheet: View {
                 : "\(missing) workouts you have now are not in this backup.",
             "Workouts, templates and your own exercises are replaced by the backup’s. Settings stay as they are.",
         ]
-        if s.active != nil || s.damaged.live != nil { lines.append("The unfinished workout in this backup is not brought back.") }
+        if s.active != nil { lines.append("The unfinished workout in this backup is not brought back.") }
         return lines.joined(separator: "\n\n")
     }
 

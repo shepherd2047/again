@@ -64,6 +64,7 @@ struct WorkoutView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: store.rest.isActive)
         .animation(.easeInOut(duration: 0.2), value: undo)
+        .onChange(of: store.renamed) { if let r = store.renamed { undo?.follow(r) } }
         .task(id: undo?.id) {
             if let u = undo, await UndoBar.timeUp(u.message), undo?.id == u.id { undo = nil }
         }

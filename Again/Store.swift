@@ -691,8 +691,10 @@ final class Store {
             let before = self.snapshot
             var next = Snapshot(finished: backup.finished, active: nil, settings: self.settings,
                                 templates: backup.templates, customExercises: backup.customExercises)
-            next.damaged = Damaged(workouts: backup.damaged.workouts, templates: backup.damaged.templates,
-                                   exercises: backup.damaged.exercises)
+            // There is no live workout after a restore, so an unreadable one goes among the workouts, as
+            // Snapshot.encode puts it: left out, restoring a safety copy would lose it.
+            next.damaged = Damaged(workouts: backup.damaged.workouts + [backup.damaged.live].compactMap { $0 },
+                                   templates: backup.damaged.templates, exercises: backup.damaged.exercises)
             var plan = CommitPlan(next: next) {
                 // A workout started during the write stays.
                 if self.active == nil {

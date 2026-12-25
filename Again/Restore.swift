@@ -101,6 +101,8 @@ extension SaveFile {
         let data = try JSONEncoder().encode(snap)
         try data.write(to: url, options: .atomic)
         do {
+            // The bytes on disk are the ones written, and they decode to everything that went in.
+            guard try Data(contentsOf: url) == data else { throw RestoreError.safetyCopyWrong }
             let back = try Self.read(url)
             guard back.finished.count == snap.finished.count, back.templates.count == snap.templates.count,
                   back.customExercises.count == snap.customExercises.count,

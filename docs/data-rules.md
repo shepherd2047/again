@@ -66,11 +66,13 @@ reads old copies where they are.
   workouts, the live one and templates. Nothing else in them changes. Refused when the new name is
   another exercise's, or already stands for something else in history: two histories can't be pulled
   apart again. Entries the app can't read keep the old name.
+  An own exercise named exactly like a built-in one hides both names once removed.
 - **Remove** never touches a workout or template. An exercise used anywhere (damaged entries too) is
   only `hidden` (save version 3): its log type decides how old sets read. Unused, it is deleted.
 - **Restore** first writes everything, as it is, to `Backups/before-restore-<time>.json` and reads it
   back; then one write puts the backup's workouts, templates, own exercises and damaged entries in
-  place. Settings stay. Not with a workout open or in a read-only run. The daily backups and their
+  place. Settings stay. A backup's unreadable live
+  workout is kept among the unreadable ones. Not with a workout open or in a read-only run. The daily backups and their
   pruning ignore these copies; the newest 3 are kept. Restoring one of them undoes a restore.
 
 ## Review procedure
