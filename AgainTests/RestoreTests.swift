@@ -155,6 +155,95 @@ final class RestoreTests: XCTestCase {
         XCTAssertEqual(kept, was)
     }
 
+    func testAnUnreadableLiveWorkoutSurvivesRestoreAndUndo() async throws {
+        let live = #"{"name":"no start live"}"#
+        try Data(#"{"schemaVersion":3,"finished":[],"active":\#(live),"settings":{}}"#.utf8).write(to: file.url)
+        store = Store(file: file)
+        Store.writer.sync {}
+        let entry = try XCTUnwrap(store.damaged.live)
+
+        let first = await store.restore(older())
+        XCTAssertEqual(first, .restored)
+        let copy = try XCTUnwrap(file.safetyCopies().first)
+        XCTAssertEqual(try SaveFile.read(copy).damaged.live, entry)
+
+        let undone = await store.restore(try SaveFile.read(copy))
+        XCTAssertEqual(undone, .restored)
+        XCTAssertEqual(store.damaged.workouts, [entry])
+        XCTAssertEqual(try onDisk().damaged.workouts, [entry])
+        // Another launch and save keep it.
+        store = Store(file: file)
+        store.settings.weeklyGoal = 5
+        store.flushSave()
+        XCTAssertEqual(try onDisk().damaged.workouts, [entry])
+    }
+
+    func testDamagedSettingsStayThroughARestore() async throws {
+        try Data(#"{"schemaVersion":3,"finished":[],"settings":{"weeklyGoal":"lots"}}"#.utf8).write(to: file.url)
+        store = Store(file: file)
+        Store.writer.sync {}
+        XCTAssertFalse(store.settings.isWhole)
+        let result = await store.restore(older())
+        XCTAssertEqual(result, .restored)
+        XCTAssertFalse(try onDisk().settings.isWhole)
+        XCTAssertTrue(String(decoding: try Data(contentsOf: file.url), as: UTF8.self).contains(#""lots""#))
+    }
+
+    func testSampleWorkoutsInABackupComeBackAsTheyAre() async throws {
+        try current()
+        var backup = older()
+        backup.finished[0].sample = true
+        let source = try put(try JSONEncoder().encode(backup), "again-2025-03-02.json")
+        let result = await store.restore(try SaveFile.read(source))
+        XCTAssertEqual(result, .restored)
+        XCTAssertEqual(try onDisk().finished, backup.finished)
+        XCTAssertEqual(store.finished, backup.finished)
+    }
+
+    func testRestorePrunesToThreeSafetyCopies() async throws {
+        try current()
+        for i in 0..<4 { _ = try file.writeSafetyCopy(older(), now: .now.addingTimeInterval(-100 + Double(i))) }
+        let newestOld = file.safetyCopies().prefix(2).map(\.lastPathComponent)
+        let result = await store.restore(older(20))
+        XCTAssertEqual(result, .restored)
+        let after = file.safetyCopies()
+        XCTAssertEqual(after.count, SaveFile.safetyCopiesKept)
+        XCTAssertEqual(after.dropFirst().map(\.lastPathComponent), newestOld)
+        XCTAssertEqual(try SaveFile.read(after[0]).finished.count, history.count)
+    }
+
+    /// A copy that reads back as something else than what went in is removed, and the write stops.
+    func testASafetyCopyThatReadsBackWrongIsRefused() throws {
+        try current()
+        var snap = store.snapshot
+        // Written among the workouts and read back as one: not what went in.
+        let workout = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(history[0]))
+        snap.damaged.workouts = [workout]
+        XCTAssertThrowsError(try file.writeSafetyCopy(snap)) {
+            XCTAssertEqual($0 as? SaveFile.RestoreError, .safetyCopyWrong)
+        }
+        XCTAssertTrue(file.safetyCopies().isEmpty)
+    }
+
+    func testARenameQueuedBehindARestoreAppliesToTheRestoredData() async throws {
+        try current()
+        var backup = older()
+        backup.customExercises = [ExerciseInfo(name: "Now Exercise")]
+        backup.finished[0].exercises.append(ExerciseEntry(name: "Now Exercise", sets: []))
+        store.commitDelay = 0.2
+        let restoring = Task { await store.restore(backup) }
+        try await Task.sleep(for: .milliseconds(50))
+        let renaming = Task { await store.renameExercise("Now Exercise", to: "Later Name", defaults: UserDefaults(suiteName: dir.lastPathComponent)!) }
+        let result = await restoring.value
+        let renamed = await renaming.value
+        XCTAssertEqual(result, .restored)
+        XCTAssertTrue(renamed)
+        let s = try onDisk()
+        XCTAssertEqual(s.customExercises.map(\.name), ["Later Name"])
+        XCTAssertEqual(s.finished.count, backup.finished.count)
+        XCTAssertEqual(s.finished[0].exercises.last?.name, "Later Name")
+    }
+
     func testAFailedSafetyCopyChangesNothing() async throws {
         try current()
         let data = try Data(contentsOf: file.url)

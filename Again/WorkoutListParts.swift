@@ -602,9 +602,9 @@ struct RestSheet: View {
 
 struct UndoItem: Equatable {
     let id = UUID()
-    let message: String
+    var message: String
     /// The exercise as it was before the change.
-    let exercise: ExerciseEntry
+    var exercise: ExerciseEntry
     /// Where it was, when the whole exercise went.
     let index: Int?
     /// The set that went, and where it was, when only one set went. Undo puts back just that set,
@@ -615,6 +615,13 @@ struct UndoItem: Equatable {
     var reopened: SetEntry? = nil
     /// The rest that stopped with it.
     var rest: RestTimer.Saved? = nil
+
+    /// After one of the owner's exercises was renamed: Undo must not bring the old name back.
+    mutating func follow(_ r: Renamed) {
+        guard Store.ownNames(one: exercise.name) == r.from else { return }
+        message = message.replacingOccurrences(of: exercise.name, with: r.to)
+        exercise.name = r.to
+    }
 }
 
 /// "Removed Squat · Undo", for five seconds above the bar.

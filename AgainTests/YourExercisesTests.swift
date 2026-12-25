@@ -393,4 +393,31 @@ final class YourExercisesTests: XCTestCase {
         XCTAssertEqual(s.finished, history)
         XCTAssertEqual(s.customExercises, [hidden])
     }
+
+    /// The same letters written as one code point or two are one name.
+    func testAccentedNamesMatchInEitherUnicodeForm() async throws {
+        let composed = "D\u{00E9}velopp\u{00E9}", split = "De\u{0301}veloppe\u{0301}"
+        var w = Workout(name: "W", start: .now)
+        w.exercises = [ExerciseEntry(name: composed, sets: []), ExerciseEntry(name: " " + split.uppercased(), sets: [])]
+        try file.write(Store.Snapshot(finished: [w], active: nil, settings: Settings(), templates: [],
+                                      customExercises: [ExerciseInfo(name: split), ExerciseInfo(name: "Other")]))
+        store = Store(file: file)
+        Store.writer.sync {}
+        XCTAssertNotNil(store.renameProblem("Other", to: composed, used: store.namesInUse(besides: "Other")))
+        let done = await store.renameExercise(composed, to: "Bench Throw", defaults: UserDefaults(suiteName: dir.lastPathComponent)!)
+        XCTAssertTrue(done)
+        XCTAssertEqual(try onDisk().finished[0].exercises.map(\.name), ["Bench Throw", "Bench Throw"])
+    }
+
+    func testUndoAfterARenameUsesTheNewName() async throws {
+        try load()
+        let entry = ExerciseEntry(name: press, sets: [SetEntry()])
+        var item = UndoItem(message: "\(press) removed", exercise: entry, index: 0)
+        let done = await store.renameExercise(press, to: "Slow Press", defaults: UserDefaults(suiteName: dir.lastPathComponent)!)
+        XCTAssertTrue(done)
+        item.follow(try XCTUnwrap(store.renamed))
+        XCTAssertEqual(item.exercise.name, "Slow Press")
+        XCTAssertEqual(item.message, "Slow Press removed")
+        XCTAssertEqual(item.exercise.id, entry.id)
+    }
 }
