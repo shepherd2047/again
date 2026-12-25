@@ -20,6 +20,7 @@ struct StartView: View {
                         .frame(maxWidth: Page.isNarrow ? 266 : 332)
                         .frame(maxWidth: .infinity)
                         .frame(height: Page.isNarrow ? 197 : 246)
+                        .background(Color.againFigurePanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                         .padding(.top, 6)
                         .padding(.bottom, 16)
                         .accessibilityHidden(true)

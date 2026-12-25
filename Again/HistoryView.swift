@@ -143,6 +143,7 @@ struct HistoryView: View {
                 .scaledToFit()
                 .frame(width: 180, height: 178)
                 .frame(maxWidth: .infinity)
+                .background(Color.againFigurePanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .accessibilityHidden(true)
             title("Your first workout").padding(.top, 20).padding(.bottom, 10)
             note("Finish a workout to see your sets and dates here.")

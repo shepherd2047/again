@@ -143,18 +143,18 @@ struct MonthCalendar: View {
         return Button { day = on ? nil : cal.startOfDay(for: d) } label: {
             Text(d.formatted(.dateTime.day()))
                 .font(.bounded(17).monospacedDigit())
-                .foregroundStyle(on ? Color.againOnKnob : future ? Color.againDisabled : Color.againInk)
+                .foregroundStyle(on ? Color.againOnAccent : future ? Color.againDisabled : Color.againInk)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
                 .overlay(alignment: .bottom) {
                     HStack(spacing: 2) {
                         ForEach(0..<min(count, 2), id: \.self) { _ in
-                            Circle().fill(on ? Color.againOnKnob : Color.againPeachBorder).frame(width: 3.5, height: 3.5)
+                            Circle().fill(on ? Color.againOnAccent : Color.againPeachBorder).frame(width: 3.5, height: 3.5)
                         }
                     }
                     .padding(.bottom, 5)
                 }
-                .background { if on { Capsule().fill(Color.againFill) } }
+                .background { if on { Capsule().fill(Color.againFillMark) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -214,10 +214,10 @@ struct MonthSheet: View {
         return Button { pick(m, false); dismiss() } label: {
             Text(m.formatted(.dateTime.month(.abbreviated)))
                 .font(.bounded(15))
-                .foregroundStyle(on ? Color.againOnKnob : future ? Color.againDisabled : Color.againMuted)
+                .foregroundStyle(on ? Color.againOnAccent : future ? Color.againDisabled : Color.againMuted)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
-                .background { if on { Capsule().fill(Color.againFill) } }
+                .background { if on { Capsule().fill(Color.againFillMark) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

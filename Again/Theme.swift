@@ -22,38 +22,56 @@ extension Color {
         dynamic(UIColor(hex: light, alpha: alpha), UIColor(hex: dark, alpha: alpha))
     }
 
-    static let againBackground = dynamic(0xFFFFFF, 0x111327)
-    static let againInk = dynamic(0x101447, 0xF6F6FF)
+    /// Dark is "Soft dusk". Content of a sheet is at the elevated level: there the two surfaces are a step lighter.
+    private static func surface(_ light: UInt32, dark: UInt32, sheet: UInt32) -> Color {
+        Color(UIColor { traits in
+            guard traits.userInterfaceStyle == .dark else { return UIColor(hex: light) }
+            return UIColor(hex: traits.userInterfaceLevel == .elevated ? sheet : dark)
+        })
+    }
+
+    static let againBackground = surface(0xFFFFFF, dark: 0x25293A, sheet: 0x343950)
+    static let againInk = dynamic(0x101447, 0xF7F7FC)
     /// Secondary text.
-    static let againMuted = dynamic(0x515778, 0xC0C3DF)
-    /// Blue text and icons you press. In the dark it is too light to put white on: fills use `againFill`.
-    static let againAccent = dynamic(0x2037DE, 0xAEBAFF)
-    /// Text on `againAccent`.
-    static let againOnAccent = dynamic(0xFFFFFF, 0x151833)
-    /// Blue under white text: the primary button, the selected segment, ticks of logged sets.
-    static let againFill = dynamic(0x2037DE, 0x354EE2)
-    /// Text on `againFill`.
+    static let againMuted = dynamic(0x515778, 0xC3C7DB)
+    /// Blue text and icons you press. In the dark it is too light to put white on: buttons use `againFill`.
+    static let againAccent = dynamic(0x2037DE, 0xB9C4FF)
+    /// Text and ticks on `againAccent` and `againFillMark`.
+    static let againOnAccent = dynamic(0xFFFFFF, 0x1D2142)
+    /// Blue under white text: the primary button.
+    static let againFill = dynamic(0x2037DE, 0x4C63F2)
+    /// Text on `againFill` and `againDestructive`.
     static let againOnKnob = Color.white
+    /// Blue that marks something by itself: the selected segment or day, the tick of a logged set.
+    static let againFillMark = dynamic(0x2037DE, 0xB9C4FF)
     /// Lavender: icon discs, the rest bar, statistics, secondary buttons.
-    static let againSoft = dynamic(0xEEEEFF, 0x242946)
+    static let againSoft = surface(0xEEEEFF, dark: 0x343950, sheet: 0x444A66)
     /// Sheets.
     static let againSheet = againBackground
     /// Row separators.
-    static let againHairline = dynamic(0xE4E5F2, 0x383B57)
+    static let againHairline = dynamic(0xE4E5F2, 0x454B66)
     /// Field borders.
-    static let againFieldBorder = againHairline
-    static let againTickMinor = dynamic(0xC9CBE0, 0x5A5E82)
-    static let againTickMajor = dynamic(0x8387A6, 0x9A9EC0)
+    static let againFieldBorder = dynamic(0xE4E5F2, 0x959DC4)
+    static let againTickMinor = dynamic(0xC9CBE0, 0x8389AC)
+    static let againTickMajor = dynamic(0x8387A6, 0xB4BAD6)
     /// Apricot: the current set and the PM badge, with its text, border and empty ring.
-    static let againPeach = dynamic(0xFFEBDE, 0x43291F)
-    static let againPeachInk = dynamic(0x8C421F, 0xFFCAA9)
-    static let againPeachBorder = dynamic(0xAB4A16, 0xFFB17F)
-    static let againPeachRing = againPeachBorder
+    static let againPeach = dynamic(0xFFEBDE, 0xFFCBA6)
+    static let againPeachInk = dynamic(0x8C421F, 0x2A1A10)
+    static let againPeachBorder = dynamic(0xAB4A16, 0xFFCBA6)
+    static let againPeachRing = dynamic(0xAB4A16, 0x6B4029)
+    /// Ink and secondary text where they sit on apricot: dark in both appearances.
+    static let againOnPeach = dynamic(0x101447, 0x2A1A10)
+    static let againPeachMuted = dynamic(0x515778, 0x6B4029)
+    /// The "PR" tag on the apricot row: in the dark its two colours swap, to stand out.
+    static let againRowTag = dynamic(0xFFEBDE, 0x2A1A10)
+    static let againRowTagInk = dynamic(0x8C421F, 0xFFCBA6)
     /// The empty ring of a set still to do.
     static let againTodoRing = againMuted
-    static let againError = dynamic(0xB52636, 0xFF9B9B)
-    static let againDestructive = dynamic(0xB52636, 0xAE2439)
-    static let againDisabled = againMuted
+    static let againError = dynamic(0xB52636, 0xFFA8AE)
+    static let againDestructive = dynamic(0xB52636, 0xD9364C)
+    static let againDisabled = dynamic(0x515778, 0x9DA3C4)
+    /// Behind the figures, in the dark only.
+    static let againFigurePanel = dynamic(.clear, UIColor(hex: 0xECEDFF))
 }
 
 /// Flat stand-ins for the parts that draw their own gradients (load drawings, fades under pinned bars).

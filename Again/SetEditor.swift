@@ -347,7 +347,7 @@ struct LoadedBar: View {
                 let x = 60 + pitch * (CGFloat(plates.count - 1) / 2 - CGFloat(i))
                 let w = min(17, pitch * 0.85), h = max(24, 71 * p.height / 98)
                 for center in [x, 320 - x] {
-                    ctx.fill(block(center - w / 2, 38 - h / 2, w, h), with: .color(.againFill))
+                    ctx.fill(block(center - w / 2, 38 - h / 2, w, h), with: .color(.againAccent))
                 }
             }
         }

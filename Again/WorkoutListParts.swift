@@ -286,7 +286,7 @@ struct SetRow: View, Equatable {
     private var lastTime: some View {
         Text(m.last)
             .font(.text(14).monospacedDigit())
-            .foregroundStyle(Color.againMuted)
+            .foregroundStyle(muted)
             .padding(.trailing, 8)
             .accessibilityLabel("Last time \(m.last)")
     }
@@ -299,17 +299,21 @@ struct SetRow: View, Equatable {
         .accessibilityHint(m.done ? "Opens it to correct" : "Logs this set")
     }
 
-    private var values: some View { SetValues(parts: m.parts, onField: onField).padding(.leading, 4) }
+    private var values: some View {
+        SetValues(parts: m.parts, onField: onField, ink: m.current ? .againOnPeach : .againInk).padding(.leading, 4)
+    }
+
+    private var muted: Color { m.current ? .againPeachMuted : .againMuted }
 
     @ViewBuilder
     private var marks: some View {
         if let r = m.rpe {
-            Text("RPE \(Fmt.number(r))").font(.text(12).monospacedDigit()).foregroundStyle(Color.againMuted)
+            Text("RPE \(Fmt.number(r))").font(.text(12).monospacedDigit()).foregroundStyle(muted)
                 .lineLimit(1)
                 .padding(.trailing, 8)
         }
         if m.pr {
-            PeachTag(text: "PR")
+            PeachTag(text: "PR", onRow: m.current)
                 .fixedSize()
                 .padding(.trailing, 8)
                 .accessibilityHidden(true)
@@ -321,9 +325,9 @@ struct SetRow: View, Equatable {
         if m.done {
             Image(systemName: "checkmark")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color.againOnKnob)
+                .foregroundStyle(Color.againOnAccent)
                 .frame(width: 24, height: 24)
-                .background(Color.againFill, in: Circle())
+                .background(Color.againFillMark, in: Circle())
         } else {
             Circle().fill(.clear)
                 .overlay { Circle().strokeBorder(m.current ? Color.againPeachRing : Color.againTodoRing, lineWidth: 2) }
@@ -338,6 +342,7 @@ struct SetValues: View {
     /// Said after "Edit 135 lb".
     var suffix = ""
     let onField: (FieldKind) -> Void
+    var ink = Color.againInk
 
     var body: some View {
         FlowRow {
@@ -359,7 +364,7 @@ struct SetValues: View {
             }
         }
         .font(.strong(18).monospacedDigit())
-        .foregroundStyle(Color.againInk)
+        .foregroundStyle(ink)
     }
 
     /// A short value's target runs on over the "×" after it, to 44 pt.

@@ -16,7 +16,8 @@ enum Surface {
     var fill: Color {
         switch self {
         case .raised, .well: .againSoft
-        case .knob, .cta: .againFill
+        case .knob: .againFillMark
+        case .cta: .againFill
         }
     }
 }

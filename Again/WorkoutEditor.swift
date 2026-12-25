@@ -336,7 +336,7 @@ private struct DetailsPanel: View {
             }
             .padding(.horizontal, 15)
             .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
-            .overlay { shape.strokeBorder(wrong ? Color.againError : on ? Color.againAccent : Color.againHairline, lineWidth: wrong || on ? 2 : 1) }
+            .overlay { shape.strokeBorder(wrong ? Color.againError : on ? Color.againAccent : Color.againFieldBorder, lineWidth: wrong || on ? 2 : 1) }
             .contentShape(shape)
         }
         .buttonStyle(RowPressStyle())

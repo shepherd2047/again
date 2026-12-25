@@ -158,7 +158,7 @@ struct ProgressTab: View {
                 if let gain = t.gain {
                     Text(gain)
                         .font(.display(28, .bold).monospacedDigit())
-                        .foregroundStyle(Color.againInk)
+                        .foregroundStyle(Color.againOnPeach)
                         .padding(.horizontal, 9)
                         .frame(minHeight: 39)
                         .background(Color.againPeach, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

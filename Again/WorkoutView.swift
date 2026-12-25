@@ -386,7 +386,7 @@ struct WorkoutView: View {
             .plainRow()
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button { open(.removeExercise(exID)) } label: { Label("Remove", systemImage: "trash") }
-                    .tint(.againError)
+                    .tint(.againDestructive)
             }
         case .set(let j, let records):
             if ex.sets[j].skipped == true, !ex.sets[j].done {
@@ -431,7 +431,7 @@ struct WorkoutView: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 // A logged set is asked about; one to do just goes, with Undo.
                 Button { if s.done { open(.deleteSet(SetRef(exID: exID, setID: s.id))) } else { removeSet(exID, s.id) } } label: { Label("Delete", systemImage: "trash") }
-                    .tint(.againError)
+                    .tint(.againDestructive)
             }
     }
 

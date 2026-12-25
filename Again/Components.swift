@@ -56,7 +56,7 @@ struct BigButton: View {
         Button(action: action) {
             Text(title)
                 .font(.display(17, .bold))
-                .foregroundStyle(!enabled ? Color.againMuted : fill == .accent ? Dial.ctaLabel : fill == .destructive ? .white : Color.againAccent)
+                .foregroundStyle(!enabled ? Color.againDisabled : fill == .accent ? Dial.ctaLabel : fill == .destructive ? .white : Color.againAccent)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -97,6 +97,12 @@ struct NameField: View {
     @Binding var text: String
     var error: String?
     var focus: FocusState<Bool>.Binding
+    @Environment(\.colorScheme) private var scheme
+
+    /// Light keeps the system's placeholder colour.
+    private var placeholder: Text {
+        scheme == .dark ? Text(prompt).foregroundStyle(Color.againDisabled) : Text(prompt)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -104,7 +110,7 @@ struct NameField: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.text(14)).foregroundStyle(Color.againMuted).accessibilityHidden(true)
-                TextField(label, text: $text, prompt: error == nil ? Text(prompt) : Text("—").foregroundStyle(Color.againError), axis: .vertical)
+                TextField(label, text: $text, prompt: error == nil ? placeholder : Text("—").foregroundStyle(Color.againError), axis: .vertical)
                     .font(.strong(17))
                     .foregroundStyle(Color.againInk)
                     .lineLimit(1...(ScreenFit.isLarge ? 8 : 4))
@@ -120,7 +126,7 @@ struct NameField: View {
             .padding(.horizontal, 15)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
-            .overlay { shape.strokeBorder(error != nil ? Color.againError : on ? Color.againAccent : Color.againHairline, lineWidth: on || error != nil ? 2 : 1) }
+            .overlay { shape.strokeBorder(error != nil ? Color.againError : on ? Color.againAccent : Color.againFieldBorder, lineWidth: on || error != nil ? 2 : 1) }
             .contentShape(shape)
             .onTapGesture { focus.wrappedValue = true }
             if let error { Text(error).font(.text(17)).foregroundStyle(Color.againError).frame(minHeight: 24).padding(.bottom, 8) }
@@ -262,15 +268,17 @@ struct SheetTextButton: View {
 /// "PR", "+1": what got better, on apricot.
 struct PeachTag: View {
     let text: String
+    /// On the apricot row, where in the dark it swaps its two colours to stand out.
+    var onRow = false
     var body: some View {
         Text(text)
             .font(.text(12, .bold).monospacedDigit())
-            .foregroundStyle(Color.againPeachInk)
+            .foregroundStyle(onRow ? Color.againRowTagInk : .againPeachInk)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 8)
             .frame(minHeight: 22)
-            .background(Color.againPeach, in: Capsule())
+            .background(onRow ? Color.againRowTag : .againPeach, in: Capsule())
     }
 }
 
@@ -310,7 +318,7 @@ struct CapsuleSegments<T: Hashable>: View {
                         .font(.text(15, .semibold).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(on ? Color.againOnKnob : Color.againMuted)
+                        .foregroundStyle(on ? Color.againOnAccent : Color.againMuted)
                         .frame(maxWidth: .infinity)
                         .frame(height: height)
                         .background { if on { Color.clear.knob(Capsule()) } }

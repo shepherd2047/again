@@ -9,6 +9,7 @@ struct SummarySheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let workout: Workout
+    @Environment(\.colorScheme) private var scheme
     private enum Panel: String, Identifiable {
         case discard, discardFailed, saveFailed
         var id: String { rawValue }
@@ -33,7 +34,11 @@ struct SummarySheet: View {
                     Image("FigureRest")
                         .resizable()
                         .scaledToFit()
+                        // In the dark the figure stands on a panel, a little in from its edges.
+                        .padding(.horizontal, scheme == .dark ? 12 : 0)
+                        .padding(.vertical, scheme == .dark ? 10 : 0)
                         .frame(maxWidth: .infinity, maxHeight: Page.isNarrow ? 132 : 166)
+                        .background(Color.againFigurePanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                         .padding(.top, 4)
                         .accessibilityHidden(true)
                     let gain = store.repGain(workout)
@@ -155,7 +160,7 @@ struct SummarySheet: View {
                 if more > 0 {
                     Text("+\(more)")
                         .font(.display(28, .bold).monospacedDigit())
-                        .foregroundStyle(Color.againInk)
+                        .foregroundStyle(Color.againOnPeach)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3)
                         .background(Color.againPeach, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

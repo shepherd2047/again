@@ -337,7 +337,7 @@ private struct RecordBar: View {
     var body: some View {
         let max = RecordIndex.loaded(type) ? RecordIndex.e1RM(set) : nil
         PairStack(spacing: 8) {
-            Text("PR").font(.text(14.5, .regular)).foregroundStyle(Color.againInk)
+            Text("PR").font(.text(14.5, .regular)).foregroundStyle(Color.againOnPeach)
                 .padding(.horizontal, 9)
                 .frame(minHeight: 24)
                 .background(Color.againPeach, in: Capsule())
