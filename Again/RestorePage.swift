@@ -28,6 +28,8 @@ struct RestorePage: View {
                         note("Reading backups…")
                     }
                 }
+                // Also with only a line of text in it, which would otherwise be centred.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Page.margin)
                 .padding(.bottom, 24)
             }
