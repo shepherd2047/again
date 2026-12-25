@@ -23,11 +23,24 @@ struct BarbellPicture: View {
         let side: CGFloat
     }
 
+    /// The size of a full-height plate and of the sleeve, in a drawing this high.
+    private static func sizes(_ h: CGFloat) -> (tall: CGFloat, bore: CGFloat) {
+        let tall = max(20, min(h - 2, 160))
+        return (tall, min(22, tall * 0.2))
+    }
+
+    /// The empty space above the drawing (and the same below it): over the largest plate or the collar.
+    static func air(around plates: [Double], _ unit: WeightUnit, height h: CGFloat) -> CGFloat {
+        let (tall, bore) = sizes(h)
+        let largest = BarbellLoad.plates(unit).filter { plates.contains($0.weight) }.map(\.diameter).max() ?? 0
+        return max(0, (h - max(bore * 1.9, tall * largest)) / 2)
+    }
+
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height, cy = h / 2
             let end: CGFloat = 4, sleeve = w * 0.31, collar: CGFloat = 10
-            let tall = max(20, min(h - 2, 160)), bore = min(22, tall * 0.2), shaft = bore * 0.54
+            let (tall, bore) = Self.sizes(h), shaft = bore * 0.54
             let inner = end + sleeve + collar, span = w - 2 * inner
             ZStack {
                 // The shaft with its knurling.

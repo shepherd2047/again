@@ -580,15 +580,19 @@ func localNumbers(_ text: String, _ locale: Locale = .current) -> String {
 /// The heights of the panel's zones, by the room inside the safe areas.
 struct PanelMetrics: Equatable {
     var margin, gap, tiles, rack, key: CGFloat
+    /// Air above the header, and between it and the tiles on top of the gap.
+    var top, under: CGFloat
     /// Nil: Save is the last key of the side column.
     var save: CGFloat?
     var caption: Bool
     var value: CGFloat
 
+    /// How far into the bottom safe area Save reaches, past the usual 4 pt.
+    static let low: CGFloat = 14
     static let header: CGFloat = 48, info: CGFloat = 48, strip: CGFloat = 48, keyGap: CGFloat = 6
-    static let tall = PanelMetrics(margin: 10, gap: 10, tiles: 76, rack: 66, key: 52, save: 56, caption: true, value: 38)
-    static let mid = PanelMetrics(margin: 10, gap: 8, tiles: 70, rack: 60, key: 50, save: 52, caption: false, value: 38)
-    static let compact = PanelMetrics(margin: 6, gap: 6, tiles: 64, rack: 52, key: 48, save: nil, caption: false, value: 32)
+    static let tall = PanelMetrics(margin: 10, gap: 10, tiles: 76, rack: 66, key: 52, top: 15, under: 10, save: 56, caption: true, value: 38)
+    static let mid = PanelMetrics(margin: 10, gap: 8, tiles: 70, rack: 60, key: 50, top: 12, under: 8, save: 52, caption: false, value: 38)
+    static let compact = PanelMetrics(margin: 6, gap: 6, tiles: 64, rack: 52, key: 48, top: 4, under: 4, save: nil, caption: false, value: 32)
 
     /// Two rows of cells, for the kinds without plates.
     var cellRow: CGFloat { key >= 52 ? 52 : 48 }
@@ -599,7 +603,7 @@ struct PanelMetrics: Equatable {
         let zones = [Self.header, tiles, Self.info, rack, Self.strip, key * 4 + Self.keyGap * 3]
             + (caption ? [22] : []) + (save.map { [$0] } ?? [])
         // A gap under each zone, and the stage's own.
-        return height - zones.reduce(0, +) - gap * CGFloat(zones.count + 1)
+        return height - zones.reduce(0, +) - gap * CGFloat(zones.count + 1) - top - under
     }
 
     /// The drawing is 24 less than the stage (the bar button), and at least 56. A very tall drawing has

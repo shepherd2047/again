@@ -52,7 +52,9 @@ struct EditSetSheet: View {
             if big {
                 scrolled
             } else {
-                fixed(PanelMetrics.fitting(height: g.size.height), width: g.size.width)
+                // With a home indicator, Save may sit lower, and the panel gets that room.
+                let low: CGFloat = g.safeAreaInsets.bottom > 20 ? PanelMetrics.low : 0
+                fixed(PanelMetrics.fitting(height: g.size.height + low), width: g.size.width, low: low)
             }
         }
         .background(Color.againSheet)
@@ -72,9 +74,9 @@ struct EditSetSheet: View {
 
     // MARK: Layouts
 
-    private func fixed(_ m: PanelMetrics, width: CGFloat) -> some View {
+    private func fixed(_ m: PanelMetrics, width: CGFloat, low: CGFloat) -> some View {
         VStack(spacing: m.gap) {
-            header
+            header(above: m.top, below: m.under)
             tiles(m).frame(height: m.tiles)
             infoRow.frame(height: PanelMetrics.info)
             stage.frame(maxHeight: .infinity)
@@ -89,14 +91,14 @@ struct EditSetSheet: View {
             if let save = m.save { saveButton(height: save, label: panel.saveLabel) }
         }
         .padding(.horizontal, m.margin)
-        .padding(.bottom, m.save == nil ? m.gap : 4)
+        .padding(.bottom, m.save == nil ? m.gap : 4 - low)
     }
 
     /// Accessibility text sizes: one column that scrolls, with Save held at the bottom.
     private var scrolled: some View {
         ScrollView {
             VStack(spacing: 12) {
-                header
+                header(above: PanelMetrics.tall.top, below: 0)
                 tiles(nil)
                 infoRow
                 stage.frame(height: 170)
@@ -126,7 +128,7 @@ struct EditSetSheet: View {
 
     // MARK: Header
 
-    private var header: some View {
+    private func header(above: CGFloat, below: CGFloat) -> some View {
         let top = HStack(spacing: 4) {
             Button { dismiss() } label: {
                 Text("Cancel").font(font(17, .regular)).foregroundStyle(Color.againAccent)
@@ -151,6 +153,8 @@ struct EditSetSheet: View {
             top.frame(minHeight: PanelMetrics.header)
             if big { title }
         }
+        .padding(.top, above)
+        .padding(.bottom, below)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height > 60 { dismiss() } })
     }
@@ -317,29 +321,39 @@ struct EditSetSheet: View {
     private var stage: some View {
         Group {
             if panel.kind == .barbell {
-                VStack(spacing: 0) {
-                    BarbellPicture(plates: panel.plates, unit: panel.unit, faded: panel.unloadable && panel.settled) { i in
-                        takeOff(at: i)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(barLabel)
-                    .accessibilityActions {
-                        if let last = panel.plates.last {
-                            Button("Take off \(Fmt.number(last)) \(unitWords)") { takeOff(at: nil) }
+                GeometryReader { g in
+                    let button: CGFloat = big ? 64 : 24
+                    let room = max(0, g.size.height - button)
+                    // Small plates leave air above and below the drawing: the bar button moves up
+                    // into the lower part, so both sit in the middle together.
+                    let air = max(0, BarbellPicture.air(around: panel.plates, panel.unit, height: room) - 6)
+                    VStack(spacing: 0) {
+                        BarbellPicture(plates: panel.plates, unit: panel.unit, faded: panel.unloadable && panel.settled) { i in
+                            takeOff(at: i)
                         }
-                    }
-                    barMenu {
-                        HStack(spacing: 4) {
-                            Text("\(localNumbers(Fmt.number(panel.bar))) \(panel.unit.rawValue) bar")
-                            Image(systemName: "chevron.down").imageScale(.small)
+                        .frame(height: room)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(barLabel)
+                        .accessibilityActions {
+                            if let last = panel.plates.last {
+                                Button("Take off \(Fmt.number(last)) \(unitWords)") { takeOff(at: nil) }
+                            }
                         }
-                        .font(font(14))
-                        .foregroundStyle(Color.againAccent)
-                        .frame(minWidth: 112, minHeight: big ? 64 : 24)
-                        // 48 pt to touch, reaching up under the bar.
-                        .padding(.top, 24)
-                        .contentShape(Rectangle())
-                        .padding(.top, -24)
+                        barMenu {
+                            HStack(spacing: 4) {
+                                Text("\(localNumbers(Fmt.number(panel.bar))) \(panel.unit.rawValue) bar")
+                                Image(systemName: "chevron.down").imageScale(.small)
+                            }
+                            .font(font(14))
+                            .foregroundStyle(Color.againAccent)
+                            .frame(minWidth: 112, minHeight: button)
+                            // 48 pt to touch, reaching up under the bar.
+                            .padding(.top, 24)
+                            .contentShape(Rectangle())
+                            .padding(.top, -24)
+                        }
+                        .offset(y: -air)
+                        .animation(calm ? nil : .easeOut(duration: 0.25), value: air)
                     }
                 }
             } else {
