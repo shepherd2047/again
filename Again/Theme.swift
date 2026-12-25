@@ -70,6 +70,22 @@ extension Color {
     static let againError = dynamic(0xB52636, 0xFFA8AE)
     static let againDestructive = dynamic(0xB52636, 0xD9364C)
     static let againDisabled = dynamic(0x515778, 0x9DA3C4)
+    /// Keys while the second value of a set is selected.
+    static let againPeachKey = dynamic(0xFFEBDE, 0x6A5258)
+    static let againPeachKeyInk = dynamic(0x8C421F, 0xF7F7FC)
+    /// Plates and their numbers, heaviest first. The last four are pale and get an edge.
+    static let againPlates: [(fill: Color, text: Color)] = [
+        (dynamic(0x2037DE, 0xB9C4FF), dynamic(0xFFFFFF, 0x1D2142)),
+        (dynamic(0x5667EA, 0x8B9BFA), dynamic(0xFFFFFF, 0x161A38)),
+        (dynamic(0x101447, 0xF7F7FC), dynamic(0xFFFFFF, 0x1D2142)),
+        (dynamic(0x6B73A6, 0x8389AC), dynamic(0xFFFFFF, 0x111327)),
+        (dynamic(0xB9C0EE, 0xC9CDE6), dynamic(0x101447, 0x1D2142)),
+        (dynamic(0xFFBF94, 0xFFCBA6), dynamic(0x3A1C08, 0x2A1A10)),
+        (dynamic(0xFFDCC4, 0xE7A57C), dynamic(0x3A1C08, 0x2A1A10)),
+        (dynamic(0xFFF0E6, 0xC98D6C), dynamic(0x3A1C08, 0x1C0F08)),
+    ]
+    /// The steel of a bar, top to bottom.
+    static let againSteel = [dynamic(0xC3C6D6, 0x9298B5), dynamic(0xEEF0F7, 0xD4D8EA), dynamic(0x7D819B, 0x646A8A)]
     /// Behind the figures, in the dark only.
     static let againFigurePanel = dynamic(.clear, UIColor(hex: 0xECEDFF))
 }

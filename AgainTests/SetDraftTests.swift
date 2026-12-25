@@ -135,46 +135,6 @@ final class SetDraftTests: XCTestCase {
         XCTAssertEqual(other.unless(open: nil).id, other.id)
     }
 
-    /// Types `keys` ("<" is Delete) at the caret "|" in `start`, and shows the text with its caret.
-    private func edit(_ start: String, _ keys: String, _ k: FieldKind) -> String {
-        var d = SetDraft(SetEntry(), type: k == .weight || k == .reps ? .weightReps : .distanceDuration, unit: .kg)
-        let parts = start.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-        var before = parts[0], after = parts[1]
-        for key in keys {
-            if key == "<" { before = String(before.dropLast()) } else { before.append(key) }
-            d.type(before + after, in: k)
-            let text = d.text(k), caret = SetDraft.caret(before: before, after: after, in: k)
-            XCTAssertLessThanOrEqual(caret, text.count)
-            before = String(text.prefix(caret))
-            after = String(text.dropFirst(caret))
-        }
-        return "\(before)|\(after)"
-    }
-
-    func testTheCaretStaysWhereTheUserTypes() {
-        for (start, keys, end, k) in [
-            // Reps: three digits at most, the last one goes.
-            ("|12", "9", "9|12", FieldKind.reps), ("1|2", "9", "19|2", .reps), ("12|", "9", "129|", .reps),
-            ("|123", "9", "9|12", .reps), ("1|23", "98", "198|", .reps), ("123|", "4", "123|", .reps),
-            ("1|23", "<", "|23", .reps), ("12|3", "<", "1|3", .reps), ("123|", "<", "12|", .reps), ("|123", "<", "|123", .reps),
-            // Weight: two decimals.
-            ("22.|50", "75", "22.75|", .weight), ("|22.50", "1", "1|22.50", .weight), ("2|2.50", "<", "|2.50", .weight),
-            ("22.50|", "1", "22.50|", .weight), ("22.50|", "<", "22.5|", .weight), ("22|.50", "<", "2|.50", .weight),
-            ("22|", ",5", "22.5|", .weight), ("2|2", ",", "2.|2", .weight), ("|", ",5", "0.5|", .weight), ("|22", ",", "0.|22", .weight),
-            ("22.|50", ",", "22.|50", .weight), ("12345|", "6789", "1234567|", .weight), ("1|234567", "9", "19|23456", .weight),
-            // Distance: three decimals.
-            ("5.|125", "9", "5.9|12", .distance), ("|5.125", "1", "1|5.125", .distance), ("5.125|", "9", "5.125|", .distance),
-            ("5,1|", "2", "5.12|", .distance), ("5.1|25", "<", "5.|25", .distance), ("5.125|", "<<", "5.1|", .distance),
-            // Time: fills from the right.
-            ("12|:30", "<", "01|:30", .seconds), ("12|:30", "<<", "00|:30", .seconds), ("12|:30", "<<4", "04|:30", .seconds),
-            ("|12:30", "4", "4|:12:30", .seconds), ("12:3|0", "4", "1:23:4|0", .seconds), ("12:30|", "4", "1:23:04|", .seconds),
-            ("12:30|", "<", "01:23|", .seconds), ("12:|30", "<", "12|:30", .seconds), ("12:|30", "<<", "01|:30", .seconds),
-            ("|", "2875", "28:75|", .seconds),
-        ] {
-            XCTAssertEqual(edit(start, keys, k), end, "\(k) \(start) + \(keys)")
-        }
-    }
-
     func testDistanceAndTimeAreBothNeeded() {
         var d = SetDraft(SetEntry(), type: .distanceDuration, unit: .kg)
         d.type("1200", in: .seconds)

@@ -123,11 +123,11 @@ struct WorkoutView: View {
 
     // MARK: Actions
 
-    /// The circle: logs a set still to do. On a logged one it opens "Edit set" to correct it;
+    /// The circle: logs a set still to do. On a logged one it opens "Edit set" on its first value;
     /// a second tap never logs twice or takes the set back.
     private func tapCircle(_ exID: UUID, _ setID: UUID) {
         if store.set(exID, setID)?.done == true {
-            let field = store.logType(ex: exID).fields.last ?? .reps
+            let field = store.logType(ex: exID).fields.first ?? .reps
             editing = SetEditTarget(exID: exID, setID: setID, field: field).unless(open: editing)
         } else {
             log(exID, setID)
@@ -176,13 +176,12 @@ struct WorkoutView: View {
             let unit = store.settings.unit
             let type = store.logType(ex.name)
             let last = history.entry(ex.name, store: store).last
-            let lastSet = i < last.count && last[i].done ? last[i] : nil
-            EditSetSheet(title: "\(ex.name) · Set \(i + 1) of \(ex.sets.count)",
+            EditSetSheet(name: ex.name, position: "Set \(i + 1) of \(ex.sets.count)",
                          draft: SetDraft(shown(ex, i, last: last), type: type, unit: unit),
-                         lastTime: lastSet.map { "Last time · \(Lift.text($0, type, unit))" },
-                         load: type.usesWeight ? LoadGraphic.kind(equipment: store.info(ex.name)?.equipment, type: type)
-                             .map { ($0, lastSet?.weightKg) } : nil,
-                         firstField: t.field) { d in
+                         kind: PanelKind(equipment: store.info(ex.name)?.equipment, type: type),
+                         exerciseKey: store.exerciseKey(ex.name), field: t.field,
+                         lastSet: i > 0 && ex.sets[i - 1].done ? ex.sets[i - 1] : nil,
+                         lastTime: i < last.count && last[i].done ? last[i] : nil) { d in
                 // Values only: a logged set stays logged, one to do stays to do, and the rest runs on.
                 store.updateSet(t.exID, t.setID) { d.apply(to: &$0) }
                 store.flushSave(wait: false)

@@ -154,10 +154,11 @@ struct WorkoutEditor: View {
     private func setSheet(_ t: SetTarget) -> some View {
         if let e = edit.workout.exercises.first(where: { $0.id == t.exID }) {
             let number = t.isNew ? e.sets.count + 1 : (e.sets.firstIndex { $0.id == t.set.id } ?? 0) + 1
-            EditSetSheet(title: "\(e.name) · Set \(number)",
-                         draft: SetDraft(t.set, type: store.logType(e.name), unit: store.settings.unit),
-                         lastTime: nil, load: nil, firstField: t.field,
-                         note: "Changes apply to this workout only.",
+            let type = store.logType(e.name)
+            EditSetSheet(name: e.name, position: "Set \(number)",
+                         draft: SetDraft(t.set, type: type, unit: store.settings.unit),
+                         kind: PanelKind(equipment: store.info(e.name)?.equipment, type: type),
+                         exerciseKey: store.exerciseKey(e.name), field: t.field, finished: true,
                          onRemove: t.isNew ? nil : { asking = t }) { d in
                 removed = nil
                 if t.isNew { edit.add(d, as: t.set, in: t.exID) } else { edit.apply(d, to: t.set.id, in: t.exID) }
