@@ -111,7 +111,7 @@ final class Store {
     /// or removed, or a custom exercise changed). Key caches by this, never by `finished.count`.
     var historyVersion: Int { finishedVersion &* 31 &+ customVersion }
 
-    /// The whole save file (`tally.json`). Internal so tests can read and write it.
+    /// The whole save file (`again.json`). Internal so tests can read and write it.
     struct Snapshot: Codable {
         /// See `SaveFile.currentVersion`. Files from before versioning have none and read as 0.
         var schemaVersion = SaveFile.currentVersion
@@ -228,6 +228,8 @@ final class Store {
     // MARK: Persistence
 
     private func load() {
+        // Before anything reads or writes: an older build's file gets the current name.
+        file.carryOver()
         loading = true
         // Only write after loading when loading itself changed something (first run, demo data).
         // A file that was read fine is left alone; one that could not be read is never overwritten.

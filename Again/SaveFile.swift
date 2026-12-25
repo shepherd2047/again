@@ -16,10 +16,12 @@ struct SaveFile: Sendable {
     static let currentVersion = 2
     /// Daily copies of the save file kept in `Backups/`.
     static let backupsKept = 7
+    static let fileName = "again.json"
+    static let backupPrefix = "again-"
+    static let unreadablePrefix = "again-unreadable-"
 
     let directory: URL
 
-    var url: URL { directory.appendingPathComponent("tally.json") }
     var backupsDirectory: URL { directory.appendingPathComponent("Backups", isDirectory: true) }
 
     /// The app's own file in Application Support. A run with demo flags has another one next to it.
@@ -67,7 +69,7 @@ struct SaveFile: Sendable {
             let snap = try Self.decode(data, from: version)
             return .loaded(snap)
         } catch {
-            let aside = directory.appendingPathComponent("tally-unreadable-\(Self.stamp(now)).json")
+            let aside = directory.appendingPathComponent("\(Self.unreadablePrefix)\(Self.stamp(now)).json")
             do {
                 try fm.moveItem(at: url, to: aside)
                 return .corrupt(error, movedTo: aside)
@@ -77,10 +79,26 @@ struct SaveFile: Sendable {
         }
     }
 
-    /// The newest file that `load` moved aside, if any.
+    /// The newest file that `load` moved aside, if any, under either name.
     func setAside() -> URL? {
-        let all = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        return all.filter { $0.lastPathComponent.hasPrefix("tally-unreadable-") }.max { $0.lastPathComponent < $1.lastPathComponent }
+        Self.newestFirst(contents(of: directory), Self.unreadablePrefix, LegacyNames.unreadablePrefix).first
+    }
+
+    func contents(of folder: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    }
+
+    /// The files that start with either prefix, by the date after it, newest first. Of two with the same
+    /// date, the one under the current name comes first.
+    private static func newestFirst(_ all: [URL], _ prefix: String, _ oldPrefix: String) -> [URL] {
+        all.compactMap { url -> (date: String, current: Int, url: URL)? in
+            let name = url.lastPathComponent
+            if name.hasPrefix(prefix) { return (String(name.dropFirst(prefix.count)), 1, url) }
+            if name.hasPrefix(oldPrefix) { return (String(name.dropFirst(oldPrefix.count)), 0, url) }
+            return nil
+        }
+        .sorted { ($0.date, $0.current) > ($1.date, $1.current) }
+        .map(\.url)
     }
 
     /// Moves a file set aside back to its place, to read it again. Never over another file.
@@ -101,15 +119,19 @@ struct SaveFile: Sendable {
         try JSONEncoder().encode(snap).write(to: url, options: .atomic)
     }
 
-    /// Copies the current file to `Backups/tally-<day>.json` once a day and keeps the newest
+    /// Copies the current file to `Backups/again-<day>.json` once a day and keeps the newest
     /// `backupsKept`, and while the file is damaged also the newest undamaged one. Call only while the file is known to be good, off the main thread.
     func backUpIfNeeded(now: Date = .now) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path) else { return }
         try fm.createDirectory(at: backupsDirectory, withIntermediateDirectories: true)
-        let today = backupsDirectory.appendingPathComponent("tally-\(Self.day(now)).json")
+        let name = "\(Self.day(now)).json"
+        let today = backupsDirectory.appendingPathComponent(Self.backupPrefix + name)
         // Only with a new copy: the rest can mean reading every backup, and leaving the app waits for it.
-        guard !fm.fileExists(atPath: today.path) else { return }
+        // A copy made today under the old name is today's copy too.
+        guard !fm.fileExists(atPath: today.path),
+              !fm.fileExists(atPath: backupsDirectory.appendingPathComponent(LegacyNames.backupPrefix + name).path)
+        else { return }
         try fm.copyItem(at: url, to: today)
         let all = try backups()
         guard all.count > Self.backupsKept else { return }
@@ -133,13 +155,13 @@ struct SaveFile: Sendable {
         return snap.schemaVersion <= currentVersion && snap.isWhole
     }
 
-    /// Daily backups, newest first.
+    /// Daily backups under either name, newest first.
     func backups() throws -> [URL] {
         let fm = FileManager.default
         guard fm.fileExists(atPath: backupsDirectory.path) else { return [] }
-        return try fm.contentsOfDirectory(at: backupsDirectory, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix("tally-") && $0.pathExtension == "json" }
-            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+        let all = try fm.contentsOfDirectory(at: backupsDirectory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        return Self.newestFirst(all, Self.backupPrefix, LegacyNames.backupPrefix)
     }
 
     private struct Header: Decodable { var schemaVersion: Int? }

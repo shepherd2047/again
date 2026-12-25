@@ -1,7 +1,7 @@
 import XCTest
 @testable import Again
 
-/// The save file (`tally.json`) must keep reading what earlier builds wrote, and must survive
+/// The save file (`again.json`) must keep reading what earlier builds wrote, and must survive
 /// a round trip unchanged. See docs/data-rules.md.
 final class SaveFileTests: XCTestCase {
     private func fixture(_ name: String) throws -> Data {

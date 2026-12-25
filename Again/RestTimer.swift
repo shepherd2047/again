@@ -25,6 +25,15 @@ final class RestTimer {
     var question: ReminderQuestion?
 
     private static let notificationID = "again.rest"
+    /// Everything a cancelled rest takes back, also a reminder an older build scheduled.
+    static let reminderIDs = [notificationID, LegacyNames.restNotification]
+
+    /// A reminder left by an older build would ring on top of this one's, or after its rest was stopped.
+    init() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [LegacyNames.restNotification])
+        center.removeDeliveredNotifications(withIdentifiers: [LegacyNames.restNotification])
+    }
 
     var isActive: Bool { anchor != nil }
     var isPaused: Bool { pausedRemaining != nil }
@@ -218,6 +227,6 @@ final class RestTimer {
     }
 
     private func cancelNotification() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Self.reminderIDs)
     }
 }

@@ -314,17 +314,17 @@ final class DamagedWorkoutTests: XCTestCase {
     /// A copy that can't be read just now may be the good one, so it stays. A folder in its place fails to read.
     func testABackupThatCannotBeReadIsNotDeleted() throws {
         try write([noStart])
-        try FileManager.default.createDirectory(at: file.backupsDirectory.appendingPathComponent("tally-2020-01-01.json"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: file.backupsDirectory.appendingPathComponent("again-2020-01-01.json"), withIntermediateDirectories: true)
         for i in 0..<9 { try file.backUpIfNeeded(now: date(i)) }
         XCTAssertEqual(try file.backups().count, 8)
-        XCTAssertEqual(try file.backups().last?.lastPathComponent, "tally-2020-01-01.json")
+        XCTAssertEqual(try file.backups().last?.lastPathComponent, "again-2020-01-01.json")
     }
 
     /// Without a new copy nothing is looked at: an eighth put there stays until the next day.
     func testBackupsAreCheckedOnlyWithANewCopy() throws {
         try write([good])
         for i in 0..<7 { try file.backUpIfNeeded(now: date(i)) }
-        try Data("old".utf8).write(to: file.backupsDirectory.appendingPathComponent("tally-2020-01-01.json"))
+        try Data("old".utf8).write(to: file.backupsDirectory.appendingPathComponent("again-2020-01-01.json"))
         try file.backUpIfNeeded(now: date(6))
         XCTAssertEqual(try file.backups().count, 8)
         try file.backUpIfNeeded(now: date(7))

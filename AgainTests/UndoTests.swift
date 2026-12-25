@@ -3,7 +3,7 @@ import XCTest
 
 /// Undo after removing a set puts back that set only (#49).
 ///
-/// These use the app's own Store, so they write the test host's tally.json on the simulator.
+/// These use the app's own Store, so they write the test host's again.json on the simulator.
 /// Each test sets up its own workout and puts back what was there.
 @MainActor
 final class UndoTests: XCTestCase {

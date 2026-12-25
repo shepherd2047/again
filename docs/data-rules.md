@@ -8,6 +8,19 @@ from Strong. Losing or corrupting it is the one bug we cannot ship.
 Full audit, with the problem list and the record-index design:
 https://claude.ai/artifact/6BDq8xL9sZz9Jp43Q9rJn9
 
+## The rename to Again
+
+The save file is `again.json`, its daily copies `Backups/again-<day>.json`. Earlier builds used other
+names (spelled only in `Again/LegacyNames.swift`); the app renames the old save file at launch and
+reads old copies where they are.
+
+- **Never install an older build after this one.** It does not know `again.json`, would open empty,
+  and what it then saves stays out of sight once the newer build is back.
+- **Before the first install of this build, export a copy from the iPhone** (Settings, export) and keep
+  it off the phone.
+- When both the old save file and `again.json` exist, `again.json` is used and the old one is left
+  alone. The app cannot export it; get it with Xcode (Devices, Download Container).
+
 ## The rules
 
 1. **Never write over a file you could not read.** If decoding fails, move the file aside under
