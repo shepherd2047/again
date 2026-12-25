@@ -32,8 +32,9 @@ struct CSVImportDateParser {
 
         guard let year = Int(year), let month = Int(month), let day = Int(day),
               let h = Int(hour ?? "00"), let m = Int(minute ?? "00"), let s = Int(second ?? "00"),
-              // Before 1970 zone history is unreliable, and before 1582 the calendar turns Julian.
-              year >= 1970 else { throw Failure.invalidDate }
+              // Without an offset, zone history before 1970 is unreliable. An offset needs no zone,
+              // but 1583 is the first full Gregorian year; before it the calendar turns Julian.
+              year >= (offset == nil ? 1970 : 1583) else { throw Failure.invalidDate }
 
         // The wall-clock reading as if it were UTC. Calendar rolls impossible values over
         // (Feb 30 becomes Mar 1), so they have to survive the round trip.

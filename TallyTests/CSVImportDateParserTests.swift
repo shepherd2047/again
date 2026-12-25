@@ -78,6 +78,14 @@ final class CSVImportDateParserTests: XCTestCase {
                        1_704_067_200)
     }
 
+    func testYearLimitDependsOnAnExplicitOffset() throws {
+        let before = try unspecified.parse("1969-12-31T23:30Z")
+        XCTAssertEqual(before, try unspecified.parse("1970-01-01T00:30+01:00"))
+        XCTAssertEqual(before.timeIntervalSince1970, -1800)
+        assertFailure(.invalidDate, pacific, "1969-12-31 23:30")
+        assertFailure(.invalidDate, unspecified, "1582-12-31T23:30Z")
+    }
+
     private func parser(_ identifier: String) -> CSVImportDateParser {
         CSVImportDateParser(sourceTimeZone: TimeZone(identifier: identifier)!)
     }

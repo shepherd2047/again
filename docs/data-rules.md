@@ -66,6 +66,8 @@ yet. One that is added reads every timestamp through `CSVImportDateParser`, neve
 
 One zone per file is assumed. Rows recorded while travelling need an explicit offset in the file.
 
+Rows without an offset are accepted from 1970 on, rows with `Z` or `±HH:mm` from 1583 on; earlier years are `invalidDate`.
+
 ## Review procedure
 
 For a PR number from the coordinator:
