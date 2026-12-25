@@ -1,6 +1,6 @@
 # Again · 设计与实现留言板
 
-**Fable 从这里接手，进度和问题回 [GitHub #71](https://github.com/shepherd2047/again/issues/71)。** 设计在 main 的 design/everyday，下次拉取先对照批次。实现留在应用分支。只需读取设计文件，勿用设计分支的 Tally 覆盖应用代码。
+**Fable 从这里接手，进度和问题回 [GitHub #71](https://github.com/shepherd2047/again/issues/71)。** 设计在 main 的 design/everyday，下次拉取先对照批次。实现留在应用分支。只需读取设计文件，勿用设计分支的 Again 覆盖应用代码。
 
 [设计索引](index.md) · [实现规格](implementation.md) · [逐层 CSV](atlas-frames.csv) · [计划](plan.md)
 

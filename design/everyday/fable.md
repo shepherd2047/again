@@ -14,7 +14,7 @@
 
 ![休息中纠正已记录组](everyday-correction.png)
 
-从 [WorkoutView.swift](../../Tally/WorkoutView.swift) 的 tapSet、log、saveEdit、cancelEdit 和 [RestTimer.swift](../../Tally/RestTimer.swift) 开始。按动作 ID 和组 ID 找记录。沿用现有数据格式。
+从 [WorkoutView.swift](../../Again/WorkoutView.swift) 的 tapSet、log、saveEdit、cancelEdit 和 [RestTimer.swift](../../Again/RestTimer.swift) 开始。按动作 ID 和组 ID 找记录。沿用现有数据格式。
 
 1. 按[训练语义稿](everyday-training-clarifications.png)区分完成圈和数字。点未完成圈记录屏幕所示值，推进当前组。仅在设置允许时启动一次休息。点数字只编辑对应字段。
 2. 复现上图。卧推第 3 组已完成，135 lb × 6。当前组是划船第 1 组。点 6，输入 0，原记录仍是 6，显示错误并禁用 Save。空值作为草稿保留。取消或下滑关闭恢复原值。
@@ -25,7 +25,7 @@
 
 ![同日两练与长列表](everyday-history-day.png)
 
-[历史详情](../../Tally/WorkoutDetailView.swift)以训练 ID 打开。主稿选中日期后保留完整月历，左右箭头切月。仅在窄屏收为周视图时，左右箭头切周。点月份可回到月历。两个点表示多次，读屏报实际场次。当天按开始时间倒序排列。选择 18:15 后，07:10 的训练独立保留。
+[历史详情](../../Again/WorkoutDetailView.swift)以训练 ID 打开。主稿选中日期后保留完整月历，左右箭头切月。仅在窄屏收为周视图时，左右箭头切周。点月份可回到月历。两个点表示多次，读屏报实际场次。当天按开始时间倒序排列。选择 18:15 后，07:10 的训练独立保留。
 
 动作名允许换行。第 1–9 组和第 10–20 组是同一列表的两个滚动位置。标题随滚动固定，范围按可见完整行更新。返回时恢复原日期和列表锚点。Show all workouts 清除日期筛选。
 

@@ -52,8 +52,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Tally.xcodeproj \
-            -scheme Tally \
+            -project Again.xcodeproj \
+            -scheme Again \
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \

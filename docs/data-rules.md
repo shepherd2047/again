@@ -20,7 +20,7 @@ https://claude.ai/artifact/6BDq8xL9sZz9Jp43Q9rJn9
 3. **Any change to what is written bumps `SaveFile.currentVersion`.** That includes a new key,
    even an optional one: an older build drops keys it doesn't know when it saves, so a newer
    version is what sends it read-only instead. Each bump needs a migration step in
-   `SaveFile.decode`, an old-file fixture in `TallyTests/Fixtures`, and a round-trip test on
+   `SaveFile.decode`, an old-file fixture in `AgainTests/Fixtures`, and a round-trip test on
    `SyntheticHistory` (2+ years).
 4. **Only `Store` writes the file.** It uses the coalesced save and flushes right after the
    moments that matter: a logged set, a finished workout, a delete. Views never write files.
@@ -43,7 +43,7 @@ https://claude.ai/artifact/6BDq8xL9sZz9Jp43Q9rJn9
 11. **Foreign data is marked and idempotent.** Sample workouts carry `sample`. Imports carry a
     source marker and stable ids, show a preview before writing, and are de-duplicated. Clearing
     removes only marked data.
-12. **Every data PR has unit tests** in `TallyTests` and passes `xcodebuild test` locally (GitHub
+12. **Every data PR has unit tests** in `AgainTests` and passes `xcodebuild test` locally (GitHub
     CI is off). Times are stored as absolute `Date`s and grouped by day or week only when read.
     A scheme used to install on the phone never carries destructive flags such as `-noSeed`.
 
@@ -58,7 +58,7 @@ For a PR number from the coordinator:
 ## Running the tests
 
 ```bash
-xcodebuild test -project Tally.xcodeproj -scheme Tally \
+xcodebuild test -project Again.xcodeproj -scheme Again \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -derivedDataPath build
 ```
 

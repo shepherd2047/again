@@ -17,7 +17,7 @@
 
 对照 claude/everyday-app 的 5295f01。先读该分支 docs/data-rules.md。只移植设计，保留 Store 的合并写入、关键动作立即刷新、SaveFile 版本检查、备份及只读保护。新增持久化字段按应用分支规则升级版本，补旧档迁移、缺键和未知枚举兜底、合成数据往返测试。文件读取失败或版本过高时该次运行保持只读，E12 的重试仅重读，不能擅自解除只读。解码失败时保留隔离副本。
 
-历史编辑用 WorkoutEdit 只回写改过的字段；旧记录缺配重或距离时，不因编辑名称而强制补值。新输入的校验见 L01–08。统一用 ExerciseKey.of、RecordIndex、Lift 和现有日志校验函数。撤销只恢复删掉的项，不覆盖其他修改。数据改动补 TallyTests 并在本地执行应用测试。所有插图、日期和训练均为演示。
+历史编辑用 WorkoutEdit 只回写改过的字段；旧记录缺配重或距离时，不因编辑名称而强制补值。新输入的校验见 L01–08。统一用 ExerciseKey.of、RecordIndex、Lift 和现有日志校验函数。撤销只恢复删掉的项，不覆盖其他修改。数据改动补 AgainTests 并在本地执行应用测试。所有插图、日期和训练均为演示。
 
 ## 共同规格
 
@@ -54,7 +54,7 @@
 
 ## 01　首页与模板 T01–12
 
-涉及 TallyApp.swift、StartView.swift、TemplatePreview.swift、TemplateEditor.swift、StoreSuggest.swift。
+涉及 AgainApp.swift、StartView.swift、TemplatePreview.swift、TemplateEditor.swift、StoreSuggest.swift。
 
 - 根导航 Train / History / Progress 各持独立路径。Dashboard 内容并入 P07、P10，旧 dashboard 路由重定向 P07。训练全屏覆盖，收起后允许回 T03；原先按 active 强制显示 WorkoutView 的逻辑要拆开。Settings → S01。
 - T01 空白开始 → W01；无模板 T02 两个创建入口都进 T06。有活动训练 T03 主按钮恢复原训练，禁止新建副本。模板名 → T04，右侧播放直接开始 W02。有未结束训练一律先 E06。模板复制动作、组数和建议值，分配新的训练、动作和组 ID。
