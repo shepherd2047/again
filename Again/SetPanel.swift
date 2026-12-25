@@ -156,7 +156,7 @@ struct EditSetSheet: View {
     }
 
     private var title: some View {
-        VStack(spacing: 1) {
+        VStack(alignment: big ? .leading : .center, spacing: 1) {
             Text(name).font(font(17)).foregroundStyle(Color.againInk)
                 .lineLimit(big ? nil : 1).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
