@@ -141,12 +141,13 @@ extension Store {
 
     // MARK: Exercises
 
-    /// Built-in, custom and any name found in history, most used first.
+    /// Built-in, custom and any name found in history, most used first. Removed ones are left out.
     var allExercises: [ExerciseInfo] {
         var seen = Set<String>()
         var list: [ExerciseInfo] = []
-        for e in customExercises + Library.builtIn where seen.insert(e.id).inserted { list.append(e) }
-        for (key, u) in stats.usage where seen.insert(key).inserted {
+        for e in customExercises + Library.builtIn where seen.insert(e.id).inserted && !e.isHidden { list.append(e) }
+        let hidden = hiddenKeys, key = Self.exerciseKeys(customExercises)
+        for (name, u) in stats.usage where seen.insert(name).inserted && !hidden.contains(key(u.name)) {
             list.append(ExerciseInfo(name: u.name))
         }
         let usage = stats.usage
@@ -311,6 +312,7 @@ extension Store {
         }
         if args.contains("-demoProgress") { seedProgressDemo() }
         demoSummary(args)
+        demoYourData(args)
     }
     #endif
 }

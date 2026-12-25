@@ -10,10 +10,47 @@ struct SettingsSheet: View {
     @State private var opened = 0
     /// The samples were there when Settings opened or were added here, and are gone now.
     @State private var clearedSamples = false
+    @State private var path: [Subpage] = []
+
+    private enum Subpage: Hashable { case exercises, restore }
 
     var body: some View {
+        NavigationStack(path: $path) {
+            list
+                .dialBackground()
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Subpage.self) { page in
+                    switch page {
+                    case .exercises: YourExercisesPage()
+                    case .restore: RestorePage()
+                    }
+                }
+        }
+        .calmMotion()
+        .presentationBackground(Color.againBackground)
+        .sheet(item: $panel) { SettingsPanel(page: $0).id(opened) }
+        .onChange(of: store.hasSampleData) { _, has in
+            clearedSamples = !has
+            if !has { UIAccessibility.post(notification: .announcement, argument: "Sample workouts cleared") }
+        }
+        // The confirmation goes after a while; the row above it already says "Add".
+        .task(id: clearedSamples) {
+            guard clearedSamples else { return }
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 60 : 5))
+            if !Task.isCancelled { withAnimation { clearedSamples = false } }
+        }
+        #if DEBUG
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-yourExercises") { path = [.exercises] }
+            if args.contains("-restorePage") { path = [.restore] }
+        }
+        #endif
+    }
+
+    private var list: some View {
         let s = store.settings
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             HStack {
                 Spacer()
                 SheetTextButton(title: "Done") { dismiss() }
@@ -30,10 +67,12 @@ struct SettingsSheet: View {
                     row("Weight unit", s.unit.rawValue, .unit)
                     row("Rest timer", SettingsPanel.restText(s.restSeconds), .rest)
                     row("Last time", SettingsPanel.lastTimeText(s.lastTime), .lastTime)
+                    pageRow("Your exercises", "\(store.customExercises.count { !$0.isHidden })", .exercises)
                     section("App")
                     row("Appearance", SettingsPanel.appearanceText(s.appearance), .appearance)
                     section("Your data")
                     row("Export all workouts", "JSON", .export)
+                    pageRow("Restore from a backup", "", .restore)
                     if store.hasSampleData {
                         Button { open(.clearSamples) } label: { SettingLabel(title: "Clear sample data…", destructive: true) }
                             .buttonStyle(RowPressStyle())
@@ -60,20 +99,11 @@ struct SettingsSheet: View {
             }
             .scrollIndicators(.hidden)
         }
-        .dialBackground()
-        .calmMotion()
-        .presentationBackground(Color.againBackground)
-        .sheet(item: $panel) { SettingsPanel(page: $0).id(opened) }
-        .onChange(of: store.hasSampleData) { _, has in
-            clearedSamples = !has
-            if !has { UIAccessibility.post(notification: .announcement, argument: "Sample workouts cleared") }
-        }
-        // The confirmation goes after a while; the row above it already says "Add".
-        .task(id: clearedSamples) {
-            guard clearedSamples else { return }
-            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 60 : 5))
-            if !Task.isCancelled { withAnimation { clearedSamples = false } }
-        }
+    }
+
+    private func pageRow(_ title: String, _ value: String, _ page: Subpage) -> some View {
+        Button { path.append(page) } label: { SettingLabel(title: title, value: value) }
+            .buttonStyle(RowPressStyle())
     }
 
     private func open(_ page: SettingsPanel.Page) {

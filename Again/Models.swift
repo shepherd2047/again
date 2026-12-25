@@ -277,13 +277,16 @@ struct ExerciseInfo: Codable, Identifiable, Equatable, Hashable {
     var primaryMuscles: [String]?
     var secondaryMuscles: [String]?
     var cues: [String]?
+    /// Removed by the owner while still used somewhere: kept for its log type, offered nowhere. Nil
+    /// otherwise. (Save file version 3.)
+    var hidden: Bool?
     /// The entry as it stands in the file when a detail of it can't be read; written back instead of the
-    /// rest. The app can't change an exercise yet: whoever adds that must clear this.
+    /// rest. So a change must be made in it too: only `rename` and `setHidden` do.
     private(set) var raw: JSONValue?
     var id: String { name.lowercased() }
 
     private enum CodingKeys: String, CodingKey {
-        case name, bodyPart, equipment, logType, aliases, primaryMuscles, secondaryMuscles, cues
+        case name, bodyPart, equipment, logType, aliases, primaryMuscles, secondaryMuscles, cues, hidden
     }
 
     var type: LogType { logType ?? .weightReps }
@@ -307,6 +310,7 @@ struct ExerciseInfo: Codable, Identifiable, Equatable, Hashable {
         primaryMuscles = detail(.primaryMuscles)
         secondaryMuscles = detail(.secondaryMuscles)
         cues = detail(.cues)
+        hidden = detail(.hidden)
         if bad { raw = try JSONValue(from: decoder) }
     }
 
@@ -321,6 +325,26 @@ struct ExerciseInfo: Codable, Identifiable, Equatable, Hashable {
         try c.encodeIfPresent(primaryMuscles, forKey: .primaryMuscles)
         try c.encodeIfPresent(secondaryMuscles, forKey: .secondaryMuscles)
         try c.encodeIfPresent(cues, forKey: .cues)
+        try c.encodeIfPresent(hidden, forKey: .hidden)
+    }
+
+    var isHidden: Bool { hidden == true }
+
+    /// The new name, also inside `raw`, whose other keys stay exactly as they are.
+    mutating func rename(to new: String) {
+        name = new
+        setRaw(.name, .string(new))
+    }
+
+    mutating func setHidden(_ on: Bool) {
+        hidden = on ? true : nil
+        setRaw(.hidden, on ? .bool(true) : nil)
+    }
+
+    private mutating func setRaw(_ key: CodingKeys, _ value: JSONValue?) {
+        guard case .object(var o)? = raw else { return }
+        o[key.rawValue] = value
+        raw = .object(o)
     }
 
     func matches(_ query: String) -> Bool {

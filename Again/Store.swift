@@ -53,6 +53,9 @@ final class Store {
     /// What a disk-first change writes, and the same change in memory for once that is on disk.
     private struct CommitPlan {
         var next: Snapshot
+        /// Instead of just writing `next`: what else has to happen around that write, on the writer.
+        /// `main` writes it.
+        var around: (@Sendable (_ main: () throws -> Void) throws -> Void)? = nil
         var apply: () -> Void
     }
 
@@ -512,13 +515,16 @@ final class Store {
         #else
         let delay: TimeInterval = 0
         #endif
-        let file = file, next = plan.next
+        let file = file, next = plan.next, around = plan.around
         // Somebody is waiting for this one: ahead of the background priority of the rest.
         Self.writer.async(qos: .userInitiated, flags: .enforceQoS) { [fails] in
             if delay > 0 { Thread.sleep(forTimeInterval: delay) }
-            do {
+            let main = { () throws -> Void in
                 if fails { throw CocoaError(.fileWriteOutOfSpace) }
                 try file.write(next)
+            }
+            do {
+                if let around { try around(main) } else { try main() }
             } catch {
                 c.error = error
             }
@@ -585,6 +591,134 @@ final class Store {
             return true
         }
         return await change { edit(&$0.settings) }
+    }
+
+    // MARK: Your exercises and restore
+
+    /// The last rename, for what holds an exercise's name in view state.
+    private(set) var renamed: Renamed?
+
+    /// Renames one of the owner's exercises everywhere in one write. Checked again when its turn comes.
+    /// False when nothing changed: the write failed, or the name can't be used by then.
+    func renameExercise(_ old: String, to new: String, defaults: UserDefaults = .standard) async -> Bool {
+        let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let current = ownExercise(old) else { return false }
+        if current.name == new { return true }
+        var move: (from: String, to: String)?
+        let ok = await commit {
+            guard let e = self.ownExercise(old), self.renameProblem(e.name, to: new, used: self.namesInUse(besides: e.name)) == nil
+            else { return nil }
+            move = (self.exerciseKey(e.name), ExerciseKey.of(new, custom: [new.lowercased()]))
+            let was = e.name
+            var next = self.snapshot
+            Self.rename(&next, was, to: new)
+            return CommitPlan(next: next) {
+                // On what is in memory now: something else may have changed during the write.
+                var now = self.snapshot
+                let mine = Self.means(was, now.customExercises)
+                Self.rename(&now, was, to: new)
+                self.take(now)
+                // The question about replacing the live workout holds names too.
+                if case .replace(let name, var items)? = self.ending {
+                    for i in items.indices where mine(items[i].exerciseName) { items[i].exerciseName = new }
+                    self.ending = .replace(name: name, items: items)
+                }
+                if let move { self.renamed = Renamed(from: move.from, to: new, number: (self.renamed?.number ?? 0) + 1) }
+            }
+        }
+        if ok, let move, move.from != move.to {
+            for unit in WeightUnit.allCases {
+                let from = BarChoice.key(move.from, unit), to = BarChoice.key(move.to, unit)
+                if let bar = defaults.object(forKey: from) { defaults.set(bar, forKey: to) } else { defaults.removeObject(forKey: to) }
+                defaults.removeObject(forKey: from)
+            }
+        }
+        return ok
+    }
+
+    /// Takes one of the owner's exercises out of use. Unused it is deleted; used anywhere it is only
+    /// hidden, because its log type decides how its sets read. No workout or template changes.
+    func removeExercise(named name: String) async -> Bool {
+        await commit {
+            guard self.ownExercise(name) != nil else { return nil }
+            var next = self.snapshot
+            Self.remove(&next, name)
+            let n = Self.ownNames(one: name)
+            let kept = next.customExercises.contains { Self.ownNames(one: $0.name) == n }
+            return CommitPlan(next: next) {
+                var now = self.snapshot
+                // Used by now (during the write) means hidden, not deleted; that change is saved after.
+                if kept || Self.isUsed(name, in: now) {
+                    for i in now.customExercises.indices where Self.ownNames(one: now.customExercises[i].name) == n {
+                        now.customExercises[i].setHidden(true)
+                    }
+                } else {
+                    now.customExercises.removeAll { Self.ownNames(one: $0.name) == n }
+                }
+                self.take(now)
+            }
+        }
+    }
+
+    func bringBackExercise(named name: String) async -> Bool {
+        await changeCustomExercises(when: { self.ownExercise(name) != nil }) { all in
+            for i in all.indices where Self.ownNames(one: all[i].name) == Self.ownNames(one: name) { all[i].setHidden(false) }
+        }
+    }
+
+    /// Puts a change of names or exercises into memory.
+    private func take(_ s: Snapshot) {
+        if finished != s.finished { finished = s.finished }
+        if active != s.active { active = s.active }
+        if templates != s.templates { templates = s.templates }
+        if customExercises != s.customExercises { customExercises = s.customExercises }
+    }
+
+    enum RestoreResult: Equatable { case restored, failed, refused(String) }
+
+    /// Why a restore can't be done now; nil when it can.
+    var restoreRefusal: String? {
+        readOnlyReason ?? (active != nil ? "Finish or discard your current workout first." : nil)
+    }
+
+    /// Replaces workouts, templates and own exercises with the backup's; settings stay. A safety copy of
+    /// everything as it is now is written and read back first, or nothing happens.
+    func restore(_ backup: Snapshot) async -> RestoreResult {
+        if let why = restoreRefusal { return .refused(why) }
+        let file = file
+        let ok = await commit {
+            guard self.restoreRefusal == nil else { return nil }
+            let before = self.snapshot
+            var next = Snapshot(finished: backup.finished, active: nil, settings: self.settings,
+                                templates: backup.templates, customExercises: backup.customExercises)
+            next.damaged = Damaged(workouts: backup.damaged.workouts, templates: backup.damaged.templates,
+                                   exercises: backup.damaged.exercises)
+            var plan = CommitPlan(next: next) {
+                // A workout started during the write stays.
+                if self.active == nil {
+                    self.selectedExerciseID = nil
+                    self.pickedSet = nil
+                    self.rest.skip()
+                }
+                self.ending = nil
+                self.damaged = next.damaged
+                self.finished = next.finished
+                self.templates = next.templates
+                self.customExercises = next.customExercises
+            }
+            plan.around = { main in
+                let copy = try file.writeSafetyCopy(before)
+                do { try main() } catch {
+                    // Nothing changed, so this copy holds nothing new; kept, retries would push out real ones.
+                    try? FileManager.default.removeItem(at: copy)
+                    throw error
+                }
+                file.pruneSafetyCopies(keeping: copy)
+            }
+            return plan
+        }
+        if ok { return .restored }
+        return restoreRefusal.map { .refused($0) } ?? .failed
     }
 
     // MARK: Lookup

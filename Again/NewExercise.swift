@@ -77,7 +77,7 @@ struct NewExerciseView: View {
             .scrollDismissesKeyboard(.interactively)
             VStack(spacing: 10) {
                 BigButton(title: "Create exercise", enabled: !trimmed.isEmpty && taken == nil && !busy, action: create)
-                if let taken {
+                if let taken, !taken.isHidden {
                     BigButton(title: "Use existing exercise", fill: .ink) { onDone(taken.name, false); dismiss() }
                 }
             }
@@ -117,6 +117,7 @@ struct NewExerciseView: View {
     }
 
     private func message(_ e: ExerciseInfo) -> String {
+        if e.isHidden { return Store.removedMessage(e.name) }
         // An alias has another name: say which exercise it is.
         let same = e.name.lowercased().filter { !$0.isWhitespace } == trimmed.lowercased().filter { !$0.isWhitespace }
         return same ? "\(e.name) already exists." : "\(trimmed) already exists as \(e.name)."

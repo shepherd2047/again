@@ -11,12 +11,12 @@ struct RecentSession: Identifiable {
 extension Store {
     /// The latest finished workouts, newest first. Sample workouts are left out when there are real ones.
     func recentSessions(limit: Int = 20) -> [RecentSession] {
-        let key = Self.exerciseKeys(customExercises)
+        let key = Self.exerciseKeys(customExercises), hidden = hiddenKeys
         var out: [RecentSession] = []
         for w in stats.counted.reversed() {
             var seen = Set<String>()
             let names = w.exercises
-                .filter { $0.sets.contains(where: \.done) && seen.insert(key($0.name)).inserted }
+                .filter { $0.sets.contains(where: \.done) && !hidden.contains(key($0.name)) && seen.insert(key($0.name)).inserted }
                 .map(\.name)
             guard !names.isEmpty else { continue }
             out.append(RecentSession(workout: w, exercises: names))

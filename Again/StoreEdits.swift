@@ -30,7 +30,7 @@ extension Store {
             ?? all.first { ($0.aliases ?? []).contains { Self.nameKey($0) == k } }
     }
 
-    private static func nameKey(_ s: String) -> String {
+    nonisolated static func nameKey(_ s: String) -> String {
         s.lowercased().filter { !$0.isWhitespace }
     }
 

@@ -50,6 +50,10 @@ struct ProgressTab: View {
                 }
             }
         }
+        // The same exercise under its new name stays on the page.
+        .onChange(of: store.renamed) { _, renamed in
+            if let renamed, let c = chosen, c.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == renamed.from { chosen = renamed.to }
+        }
         .fullScreenCover(isPresented: $choosingExercise) {
             ProgressExercisePicker(current: name.map(store.exerciseKey)) { choose($0) }
         }

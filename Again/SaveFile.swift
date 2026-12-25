@@ -10,15 +10,20 @@ struct SaveFile: Sendable {
     /// - 0: files written before versioning (main up to December 2026). No `schemaVersion` key.
     /// - 1: same content, with `schemaVersion`.
     /// - 2: `skipped` on sets, and `live` (the place in the live workout and its rest).
+    /// - 3: `hidden` on the owner's exercises (removed, but still used).
     ///
     /// Damaged entries did not need a new version: they go back under the keys they came from, as they
     /// were. An older build finds in such a file what it found before, and still sets it aside whole.
-    static let currentVersion = 2
+    static let currentVersion = 3
     /// Daily copies of the save file kept in `Backups/`.
     static let backupsKept = 7
     static let fileName = "again.json"
     static let backupPrefix = "again-"
     static let unreadablePrefix = "again-unreadable-"
+    /// Copies of everything made just before a restore. Their own prefix, so the daily backups and their
+    /// pruning never see them.
+    static let safetyPrefix = "before-restore-"
+    static let safetyCopiesKept = 3
 
     let directory: URL
 
@@ -111,6 +116,7 @@ struct SaveFile: Sendable {
     static func decode(_ data: Data, from version: Int) throws -> Store.Snapshot {
         // 0 -> 1: nothing to change; version 1 only adds `schemaVersion`.
         // 1 -> 2: nothing to change; the new keys are optional and read as nil.
+        // 2 -> 3: the same; an exercise without `hidden` is not removed.
         try JSONDecoder().decode(Store.Snapshot.self, from: data)
     }
 
