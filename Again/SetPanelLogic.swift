@@ -354,7 +354,11 @@ struct SetPanelState {
     /// Takes off one of the drawn plates, the outermost without `index`.
     @discardableResult
     mutating func takeOff(at index: Int? = nil) -> String? {
+        // Just typed, and the bar still shows the plates of an earlier weight: the tap only brings
+        // the drawing up to date, so that no other plate comes off than the one seen.
+        let stale = kind == .barbell && !settled && !loaded
         interrupt()
+        guard !stale else { return nil }
         let on = drawn
         let i = index ?? on.count - 1
         guard on.indices.contains(i) else { return nil }
@@ -420,6 +424,8 @@ struct SetPanelState {
 
     mutating func step(_ k: FieldKind, by delta: Double) {
         let now = draft.text(k)
+        // Less than nothing is still nothing: an empty field stays empty, not 0.
+        if delta < 0, now.isEmpty { return settle() }
         let value: String
         switch k {
         case .weight: value = Fmt.number(max(0, (Double(now) ?? 0) + delta))

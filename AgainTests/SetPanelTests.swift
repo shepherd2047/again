@@ -98,6 +98,112 @@ final class SetPanelTests: XCTestCase {
         XCTAssertEqual(p.add(10), "From plates: +10 each side · 165")
     }
 
+    func testTakeOffRightAfterTypingOnlyShowsTheTypedWeight() {
+        var p = panel(SetEntry(weightKg: lb(135), reps: 8))
+        type("147", into: &p)
+        XCTAssertEqual(p.plates, [45], "what is still on the bar")
+        XCTAssertNil(p.takeOff(at: 0))
+        XCTAssertTrue(p.settled)
+        XCTAssertEqual(p.text(.weight), "147")
+        XCTAssertEqual(p.plates, [45, 5])
+        XCTAssertEqual(p.takeOff(), "−5 each side")
+        XCTAssertEqual(p.text(.weight), "135")
+
+        // Plates that already match what was typed come off at once.
+        var q = panel(SetEntry(weightKg: lb(135), reps: 8))
+        type("185", into: &q)
+        XCTAssertEqual(q.takeOff(), "−25 each side")
+        XCTAssertEqual(q.text(.weight), "135")
+    }
+
+    func testAStepDownLeavesAnEmptyFieldEmpty() {
+        var p = panel(SetEntry(weightKg: lb(25), reps: 10, done: true), .weightReps, .lb, .dumbbell)
+        type("<", into: &p)
+        p.step(.weight, by: -5)
+        XCTAssertEqual(p.text(.weight), "")
+        XCTAssertEqual(p.draft.problem?.message, "Enter a weight to save.")
+        p.step(.weight, by: 5)
+        XCTAssertEqual(p.text(.weight), "5")
+        p.select(.reps)
+        type("<", into: &p)
+        p.step(.reps, by: -1)
+        XCTAssertEqual(p.text(.reps), "")
+    }
+
+    func testABarChangeOnADoneSetChangesOnlyTheWeightShown() {
+        let set = SetEntry(weightKg: lb(135), reps: 8, rpe: 8, done: true)
+        var p = panel(set)
+        p.setBar(35)
+        XCTAssertEqual(p.text(.weight), "125")
+        var expected = set
+        expected.weightKg = lb(125)
+        XCTAssertEqual(applied(p, to: set), expected)
+
+        // A weight the plates don't make stays as it is, so nothing is written.
+        let odd = SetEntry(weightKg: lb(146), reps: 8, done: true)
+        var q = panel(odd)
+        q.setBar(35)
+        XCTAssertEqual(applied(q, to: odd), odd)
+    }
+
+    func testSaveKeepsWhetherTheSetIsDone() {
+        for done in [true, false] {
+            let set = SetEntry(weightKg: lb(135), reps: 8, done: done)
+            var p = panel(set)
+            p.add(10)
+            p.pick("6", in: .reps)
+            let saved = applied(p, to: set)
+            XCTAssertEqual(saved.done, done)
+            XCTAssertEqual(saved.weightKg, lb(155))
+            XCTAssertEqual(saved.reps, 6)
+            XCTAssertEqual(saved.loggedAt, set.loggedAt)
+        }
+    }
+
+    private func finishedBench() -> Workout {
+        var w = Workout(name: "Push", start: Date(timeIntervalSinceReferenceDate: 786_898_800))
+        w.exercises = [ExerciseEntry(name: "Bench press", sets: [SetEntry(weightKg: lb(135), reps: 8, done: true)])]
+        return w
+    }
+
+    /// Cancel drops the panel without handing its draft over.
+    func testCancelWritesNothing() {
+        let w = finishedBench()
+        let edit = WorkoutEdit(w)
+        var p = panel(w.exercises[0].sets[0])
+        p.add(45)
+        p.pick("3", in: .reps)
+        p.setBar(35)
+        XCTAssertFalse(edit.isChanged)
+        XCTAssertEqual(edit.result, w)
+    }
+
+    func testAddingASetFromThePanelInAFinishedWorkout() {
+        let w = finishedBench()
+        var edit = WorkoutEdit(w)
+        let ex = w.exercises[0].id
+        let new = edit.newSet(in: ex)
+        var p = panel(new)
+        XCTAssertNil(p.draft.problem, "starts from the set above")
+        p.add(10)
+        p.pick("5", in: .reps)
+        edit.add(p.draft, as: new, in: ex)
+        let sets = edit.result.exercises[0].sets
+        XCTAssertEqual(sets.count, 2)
+        XCTAssertEqual(sets[0], w.exercises[0].sets[0])
+        XCTAssertEqual(sets[1].weightKg, lb(155))
+        XCTAssertEqual(sets[1].reps, 5)
+        XCTAssertTrue(sets[1].done)
+
+        // Applying the panel again changes that set and adds none.
+        var again = panel(sets[1])
+        again.pick("4", in: .reps)
+        edit.apply(again.draft, to: sets[1].id, in: ex)
+        XCTAssertEqual(edit.result.exercises[0].sets.count, 2)
+        XCTAssertEqual(edit.result.exercises[0].sets[1].reps, 4)
+        XCTAssertEqual(edit.result.exercises[0].sets[1].weightKg, lb(155))
+    }
+
     // 5
     func testKeys() {
         var p = panel(SetEntry(weightKg: lb(135), reps: 8))
