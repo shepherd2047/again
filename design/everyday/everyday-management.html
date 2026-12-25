@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Again · Workout and data management</title>
+<style>
+:root{--ink:#101447;--muted:#515778;--blue:#2037de;--lavender:#efeeff;--peach:#ffebde;--divider:#e9e9f4;--danger:#aa3441;--contrast:#8387a6}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#ececfa;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{display:grid;grid-template-columns:repeat(5,390px);gap:22px;width:max-content;margin:auto}
+h1{font-size:18px;letter-spacing:-.28px;margin:0 0 12px}
+.phone{position:relative;height:844px;border-radius:29px;background:#fff;overflow:hidden}
+.status{display:flex;justify-content:space-between;align-items:center;height:43px;padding:6px 23px 0;font-size:14px;font-weight:650}
+.status svg{width:69px;height:16px;display:block}
+.app{padding:0 22px}
+.topline{height:54px;display:flex;align-items:center;justify-content:space-between;color:var(--blue);font-weight:650;font-size:15px}
+.topline span:first-child{font-size:18px}
+.title{font-size:33px;font-weight:750;letter-spacing:-1.1px;margin:5px 0 23px}
+.muted{color:var(--muted);font-size:15px;line-height:1.5}
+.exercise{display:flex;align-items:center;gap:10px;margin:23px 0 12px}
+.exercise h2{margin:0;font-size:21px;letter-spacing:-.35px}
+.icon{width:32px;height:32px;display:grid;place-items:center;background:var(--lavender);border-radius:16px;color:var(--blue);flex:none}
+.icon svg{width:19px;height:19px;display:block}
+.labels{display:grid;grid-template-columns:36px 1fr 116px;color:var(--muted);font-size:12px;margin:10px 0 5px;padding:0 9px}
+.previous{text-align:right}
+.row{min-height:46px;display:grid;grid-template-columns:36px 1fr 116px;align-items:center;padding:6px 9px;font-variant-numeric:tabular-nums;font-size:16px;font-weight:650}
+.row .previous{font-size:13px;color:var(--muted);font-weight:500}
+.check{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;font-size:13px;font-weight:800;color:white;background:var(--blue)}
+.check.empty{background:white;border:2px solid var(--contrast)}
+.add{margin:10px 0 17px;font-size:15px;color:var(--blue);font-weight:650}
+.veil{position:absolute;inset:43px 0 0;background:#1618393c}
+.sheet{position:absolute;bottom:0;left:0;right:0;background:white;border-radius:24px 24px 0 0;padding:12px 22px 36px}
+.grabber{width:42px;height:4px;border-radius:3px;background:#d9dae8;margin:0 auto 19px}
+.sheet h2{margin:9px 0 10px;font-size:25px;letter-spacing:-.5px}
+.sheet p{margin:0 0 19px}
+.button{min-height:50px;padding:9px 13px;border-radius:25px;background:var(--blue);color:white;display:grid;place-items:center;font-size:16px;font-weight:700;margin-top:12px}
+.quiet{background:var(--lavender);color:var(--blue)}
+.danger{background:var(--danger)}
+.indicator{position:absolute;bottom:11px;left:139px;width:112px;height:4px;border-radius:2px;background:#101020}
+.order-head{display:flex;justify-content:space-between;align-items:baseline}
+.order-head span{color:var(--blue);font-weight:650;font-size:16px}
+.order{min-height:67px;display:grid;grid-template-columns:31px 1fr 26px;align-items:center;gap:9px;padding:8px 12px;border-radius:12px}
+.order.moved{background:var(--peach)}
+.order strong{font-size:17px}
+.order small{display:block;font-size:13px;margin-top:3px;color:var(--muted)}
+.order .position{font-size:15px;font-weight:700;color:var(--blue)}
+.order .grip{width:19px;height:14px;display:block;background:repeating-linear-gradient(to bottom,var(--contrast) 0 2px,transparent 2px 6px);border-radius:2px}
+.toast{position:absolute;left:17px;right:17px;bottom:44px;min-height:70px;background:var(--lavender);border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
+.toast small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.toast .undo{min-height:44px;padding:0 10px;display:grid;place-items:center;background:white;border-radius:22px;color:var(--blue);font-size:15px;font-weight:750}
+.setting-group{padding:13px 0;border-top:1px solid var(--divider)}
+.setting-group:first-of-type{border-top:0}
+.setting-group h2{margin:0 0 9px;font-size:14px;color:var(--blue)}
+.setting{display:flex;justify-content:space-between;align-items:center;min-height:39px;gap:8px;font-size:15px;font-weight:600}
+.setting span:last-child{font-weight:500;color:var(--muted);font-size:14px;text-align:right}
+.setting.export{color:var(--blue);font-weight:700}
+.scope{color:var(--muted);font-size:13px;line-height:1.4;margin:4px 0 9px}
+.native{background:#f5f5f7;color:#202026}
+.native h2{font-size:22px;letter-spacing:-.25px}
+.native .order-head span{color:#0060d1;font-size:16px}
+.json{display:flex;align-items:center;gap:11px;background:white;border-radius:13px;padding:12px;margin:4px 0 19px}
+.json strong{font-size:14px;color:#202026}
+.json small{display:block;font-size:12px;color:#60606d;margin-top:4px}
+.file-icon{width:35px;height:41px;display:grid;place-items:center;background:#e9efff;border-radius:7px;color:#1a59b0;font-weight:800;font-size:10px;flex:none}
+.share-apps{display:flex;justify-content:space-around;text-align:center;padding:2px 0 20px;font-size:12px}
+.share-apps span{display:grid;place-items:center;gap:5px}
+.share-apps b{display:grid;place-items:center;width:41px;height:41px;border-radius:11px;background:#e1edff;color:#1764c8;font-size:21px}
+.share-apps span:nth-child(2) b{background:#dcf4e3;color:#137746}
+.share-apps span:nth-child(3) b{background:#e5e9ff;color:#463abd}
+.system-row{display:flex;justify-content:space-between;align-items:center;background:white;border-radius:12px;padding:13px 11px;font-size:15px;margin-bottom:3px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="status" viewBox="0 0 69 16"><path d="M1 13h3V9H1zm5 0h3V6H6zm5 0h3V3h-3zm5 0h3V1h-3zM24 6q7-7 14 0l-2 2q-5-5-10 0zm4 4q3-3 6 0l-3 3z" fill="#101447"/><rect x="42" y="3" width="22" height="10" rx="3" fill="#101447"/><rect x="66" y="6" width="2" height="4" rx="1" fill="#101447"/></symbol>
+<symbol id="dumbbell" viewBox="0 0 24 24"><path d="M4 9v6m3-9v12m0-6h10m0-6v12m3-9v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+</defs></svg>
+<main>
+<section><h1>Workout · Reorder exercises</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="app"><div class="topline"><span>⌄</span><span>24:08</span><span>Finish</span></div><div class="title">Upper Body</div>
+<div class="exercise"><span class="icon"><svg><use href="#dumbbell"/></svg></span><h2>Barbell Row</h2></div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time</span></div>
+<div class="row"><span class="check">✓</span><span>95 lb × 8</span><span class="previous">95 lb × 8</span></div>
+<div class="row"><span class="check empty"></span><span>95 lb × 8</span><span class="previous">95 lb × 8</span></div>
+<div class="add">＋ Add set</div>
+<div class="exercise"><span class="icon"><svg><use href="#dumbbell"/></svg></span><h2>Bench Press</h2></div>
+<div class="row"><span class="check">✓</span><span>135 lb × 5</span><span class="previous">135 lb × 5</span></div></div>
+<div class="veil"></div><div class="sheet"><div class="grabber"></div><div class="order-head"><h2>Reorder exercises</h2><span>Done</span></div>
+<p class="muted">Drag the handles to change the order.</p>
+<div class="order moved"><span class="position">1</span><div><strong>Barbell Row</strong><small>1 of 2 sets logged · was 2nd</small></div><span class="grip"></span></div>
+<div class="order"><span class="position">2</span><div><strong>Bench Press</strong><small>3 of 3 sets logged</small></div><span class="grip"></span></div>
+
+</div><div class="indicator"></div></div></section>
+<section><h1>Workout · Remove exercise</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="app"><div class="topline"><span>⌄</span><span>24:08</span><span>Finish</span></div><div class="title">Upper Body</div>
+<div class="exercise"><span class="icon"><svg><use href="#dumbbell"/></svg></span><h2>Barbell Row</h2></div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time</span></div>
+<div class="row"><span class="check">✓</span><span>95 lb × 8</span><span class="previous">95 lb × 8</span></div>
+<div class="row"><span class="check empty"></span><span>95 lb × 8</span><span class="previous">95 lb × 8</span></div>
+<div class="add">＋ Add set</div>
+<div class="exercise"><span class="icon"><svg><use href="#dumbbell"/></svg></span><h2>Bench Press</h2></div>
+<div class="row"><span class="check">✓</span><span>135 lb × 5</span><span class="previous">135 lb × 5</span></div></div>
+<div class="veil"></div><div class="sheet"><div class="grabber"></div><h2>Remove Barbell Row?</h2>
+<p class="muted">This removes Barbell Row from Upper Body, including 1 logged set and 1 unfinished set. You can undo right after.</p>
+<div class="button danger">Remove exercise</div><div class="button quiet">Keep exercise</div></div>
+<div class="indicator"></div></div></section>
+<section><h1>Workout · Exercise removed</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="app"><div class="topline"><span>⌄</span><span>24:10</span><span>Finish</span></div><div class="title">Upper Body</div>
+<div class="exercise"><span class="icon"><svg><use href="#dumbbell"/></svg></span><h2>Bench Press</h2></div>
+<div class="labels"><span>Set</span><span>This workout</span><span class="previous">Last time</span></div>
+<div class="row"><span class="check">✓</span><span>135 lb × 5</span><span class="previous">135 lb × 5</span></div>
+<div class="row"><span class="check">✓</span><span>135 lb × 5</span><span class="previous">135 lb × 5</span></div>
+<div class="row"><span class="check">✓</span><span>135 lb × 6</span><span class="previous">135 lb × 5</span></div>
+<div class="add">＋ Add set</div></div>
+<div class="toast"><div><strong>Removed Barbell Row</strong><small>Undo returns it to position 1 with both sets.</small></div><span class="undo">Undo</span></div>
+<div class="indicator"></div></div></section>
+<section><h1>Settings · Share JSON</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="app">
+<div class="topline"><span></span><span></span><span>Done</span></div><div class="title">Settings</div>
+<div class="setting-group"><h2>Workout</h2><div class="setting">Weight units<span>lb</span></div><div class="setting">Auto rest timer<span>1:30　›</span></div><div class="setting">Last time shows<span>Any workout　›</span></div></div>
+<div class="setting-group"><h2>Your data</h2><div class="setting export">Export workout data<span>JSON　↗</span></div><p class="scope">Workouts, templates, custom exercises and settings.</p><div class="setting">Add sample workouts<span>›</span></div></div></div>
+<div class="veil"></div>
+<div class="sheet native"><div class="grabber"></div><div class="order-head"><h2>Share</h2><span>Close</span></div>
+<div class="json"><span class="file-icon">JSON</span><div><strong>Again workouts 2026-12-12.json</strong><small>JSON document</small></div></div>
+<div class="share-apps"><span><b>◉</b>AirDrop</span><span><b>···</b>Messages</span><span><b>✉</b>Mail</span></div>
+<div class="system-row">Save to Files<span>›</span></div>
+</div><div class="indicator"></div></div></section>
+<section><h1>Settings · Export failed</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="app">
+<div class="topline"><span></span><span></span><span>Done</span></div><div class="title">Settings</div>
+<div class="setting-group"><h2>Workout</h2><div class="setting">Weight units<span>lb</span></div><div class="setting">Auto rest timer<span>1:30　›</span></div><div class="setting">Last time shows<span>Any workout　›</span></div></div>
+<div class="setting-group"><h2>Your data</h2><div class="setting export">Export workout data<span>JSON　↗</span></div><p class="scope">Workouts, templates, custom exercises and settings.</p><div class="setting">Add sample workouts<span>›</span></div></div></div>
+<div class="veil"></div><div class="sheet"><div class="grabber"></div><h2>Couldn’t create export</h2><p class="muted">Again couldn’t prepare the JSON file. Your workout data is still on this iPhone.</p><div class="button">Try again</div><div class="button quiet">Cancel</div></div><div class="indicator"></div>
+</div></section>
+</main>
+</body>
+</html>

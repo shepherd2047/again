@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Again · Navigation corrections</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#ececfa;color:#101447;font:16px Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;padding:24px}
+main {display:grid;grid-template-columns:repeat(3,390px);gap:24px;width:max-content;margin:auto}
+h1 {font-size:19px;margin:0 0 12px;letter-spacing:-.3px}
+.phone {position:relative;height:844px;border-radius:29px;background:#fff;overflow:hidden}
+.status {display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:650;height:43px;padding:6px 23px 0}
+.status svg {width:69px;height:16px;display:block}
+.head {height:98px;display:flex;justify-content:space-between;align-items:center;padding:0 22px}
+.head h2 {font-size:34px;letter-spacing:-1px;margin:0}
+.home-head {height:85px}
+.wordmark {display:block;width:150px;height:57px;background:url('art-4.png') -45px -60px/1200px auto no-repeat}
+.settings {display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;color:#2037de;font-size:14px;font-weight:650}
+.settings svg {width:19px;height:19px}
+.hero {height:246px;width:350px;margin:0 auto;background:url('art-4.png') -36px -118px/1200px auto no-repeat}
+.primary {margin:20px 22px 0;height:54px;border-radius:27px;background:#2037de;color:white;display:grid;place-items:center;font-size:17px;font-weight:700}
+.list {margin:29px 22px}
+.list h3,.content h3 {margin:0;font-size:22px;letter-spacing:-.45px}
+.item {padding:13px 0;display:flex;align-items:center;gap:13px}
+.icon {width:32px;height:32px;display:grid;place-items:center;background:#efeeff;border-radius:16px;color:#2037de;flex-shrink:0}
+.icon svg,.tabs svg {width:20px;height:20px;display:block}
+.strong {font-weight:700}
+.detail {color:#515778;font-size:14px;line-height:1.55}
+.play {margin-left:auto;color:#2037de;font-size:15px}
+.tabs {position:absolute;left:22px;right:22px;bottom:32px;display:flex;justify-content:space-around;text-align:center;color:#515778;font-size:13px}
+.tabs span {display:grid;justify-items:center;gap:5px;line-height:16px;min-width:65px}
+.tabs .active {color:#2037de;font-weight:650}
+.indicator {position:absolute;bottom:12px;left:139px;width:112px;height:4px;border-radius:2px;background:#101020}
+.segment {height:46px;margin:0 22px;background:#efeeff;border-radius:23px;padding:4px;display:grid;grid-template-columns:1fr 1fr;color:#515778;font-size:15px;font-weight:650;align-items:stretch}
+.segment span {display:grid;place-items:center;border-radius:20px}
+.segment .selected {background:#2037de;color:#fff}
+.content {padding:0 22px}
+.exercise {margin-top:23px;display:flex;align-items:center;gap:11px;font-size:18px;font-weight:700}
+.exercise b {margin-left:auto;color:#2037de}
+.ranges {margin-top:16px;display:flex;gap:19px;align-items:center;font-size:13px;color:#515778;height:24px}
+.ranges b {background:#efeeff;color:#2037de;padding:6px 10px;border-radius:12px}
+.kpi {font-size:32px;letter-spacing:-.9px;font-weight:750;margin-top:20px}
+.gain {display:inline-block;vertical-align:middle;margin-left:8px;background:#ffebde;color:#101447;font-size:13px;padding:5px 9px;border-radius:12px;letter-spacing:0}
+.chart {display:block;width:346px;height:161px;margin:15px 0 14px;overflow:visible}
+.recent {margin-top:8px}
+.recent h3 {font-size:19px}
+.metric-row {display:grid;grid-template-columns:1fr 1fr 1fr;padding:8px 0;border-bottom:1px solid #eeeef7;color:#515778;font-size:14px}
+.metric-row span:last-child {text-align:right;color:#101447;font-weight:650}
+.week {margin:24px 0 30px;position:relative}
+.week .kpi {margin-top:8px;font-size:27px}
+.week-art {position:absolute;right:5px;top:-2px;width:82px;height:110px;background:url('history-progress.png') -623px -90px/725px auto no-repeat}
+.week-art::after {content:"";position:absolute;left:0;top:6px;width:5px;height:17px;background:#fff}
+.goal {display:flex;gap:6px;margin-top:11px}
+.goal span {width:42px;height:7px;border-radius:4px;background:#2037de}
+.goal span:last-child {background:#efeeff}
+.frequency h3,.parts h3 {font-size:20px}
+.frequency ul {margin:10px 0 22px;padding:0;list-style:none;display:flex;justify-content:space-between}
+.frequency li {display:flex;flex-direction:column;justify-content:end;align-items:center;height:105px;font-size:10px;color:#515778;gap:5px}
+.frequency li i {display:block;width:28px;border-radius:6px;background:#c9cdf9}
+.frequency li:last-child i {background:#ffbb8b}
+.parts .metric-row {display:grid;grid-template-columns:57px 1fr 28px;gap:8px;align-items:center;font-size:13px}
+.parts .metric-row i {display:block;height:6px;background:#bbc3ff;border-radius:3px}
+.record {margin-top:16px;font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="status" viewBox="0 0 69 16"><path d="M1 13h3V9H1zm5 0h3V6H6zm5 0h3V3h-3zm5 0h3V1h-3zM24 6q7-7 14 0l-2 2q-5-5-10 0zm4 4q3-3 6 0l-3 3z" fill="#101447"/><rect x="42" y="3" width="22" height="10" rx="3" fill="#101447"/><rect x="66" y="6" width="2" height="4" rx="1" fill="#101447"/></symbol>
+<symbol id="dumbbell" viewBox="0 0 24 24"><path d="M4 9v6m3-9v12m0-6h10m0-6v12m3-9v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M7 19v-6m5 6V5m5 14V9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="progress" viewBox="0 0 24 24"><path d="m4 17 6-6 4 3 6-7m-4 0h4v4" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" fill="none" stroke-width="1.8"/><path d="M9 4h6l.7 2.1 2 .9 2.1-.7 2 3.4-1.5 1.7v1.2l1.5 1.7-2 3.4-2.1-.7-2 .9L15 20H9l-.7-2.1-2-.9-2.1.7-2-3.4 1.5-1.7v-1.2L2.2 9.7l2-3.4 2.1.7 2-.9z" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<main>
+<section><h1>Train · Settings entry</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="head home-head"><span class="wordmark" aria-label="Again"></span><span class="settings"><svg><use href="#settings"/></svg>Settings</span></div>
+<div class="hero" aria-hidden="true"></div>
+<div class="primary">▶　 Start empty workout</div>
+<div class="list"><h3>Templates</h3>
+<div class="item"><span class="icon"><svg><use href="#dumbbell"/></svg></span><div><div class="strong">Upper Body</div><div class="detail">6 exercises</div></div><span class="play">▶</span></div>
+<div class="item"><span class="icon"><svg><use href="#dumbbell"/></svg></span><div><div class="strong">Lower Body</div><div class="detail">5 exercises</div></div><span class="play">▶</span></div>
+<div class="item"><span class="icon"><svg><use href="#dumbbell"/></svg></span><div><div class="strong">Full Body</div><div class="detail">8 exercises</div></div><span class="play">▶</span></div>
+</div>
+<div class="tabs"><span class="active"><svg><use href="#dumbbell"/></svg>Train</span><span><svg><use href="#history"/></svg>History</span><span><svg><use href="#progress"/></svg>Progress</span></div><div class="indicator"></div>
+</div></section>
+<section><h1>Progress · Exercises</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="head"><h2>Progress</h2></div>
+<div class="segment"><span class="selected">Exercises</span><span>Overview</span></div>
+<div class="content">
+<div class="exercise"><span class="icon"><svg><use href="#dumbbell"/></svg></span>Bench Press<b>⌄</b></div>
+<div class="ranges"><b>1M</b><span>3M</span><span>1Y</span><span>All</span></div>
+<div class="kpi">21 reps<span class="gain">+1</span></div><div class="detail">At 135 lb · 4 sets</div>
+<svg class="chart" viewBox="0 0 346 161" role="img" aria-label="Repetitions rose from 17 on Nov 21 to 21 on Dec 12">
+<g stroke="#dcdffa"><path d="M31 13h308M31 45h308M31 77h308M31 109h308M31 141h308"/></g>
+<g font-size="10" fill="#515778"><text x="4" y="17">24</text><text x="4" y="49">22</text><text x="4" y="81">20</text><text x="4" y="113">18</text><text x="4" y="145">16</text><text x="34" y="157">Nov 21</text><text x="124" y="157">Nov 28</text><text x="215" y="157">Dec 5</text><text x="302" y="157">Dec 12</text></g>
+<circle cx="320" cy="61" r="10" fill="#ffebde"/><path d="M50 125l90-32 90-16 90-16" fill="none" stroke="#2037de" stroke-width="2.4"/>
+<g fill="#fff" stroke="#2037de" stroke-width="2"><circle cx="50" cy="125" r="4"/><circle cx="140" cy="93" r="4"/><circle cx="230" cy="77" r="4"/><circle cx="320" cy="61" r="4"/></g>
+</svg>
+<div class="recent"><h3>Recent sessions</h3><div class="metric-row"><span>Dec 12</span><span>135 lb</span><span>21 reps</span></div><div class="metric-row"><span>Dec 5</span><span>135 lb</span><span>20 reps</span></div><div class="metric-row"><span>Nov 28</span><span>135 lb</span><span>19 reps</span></div></div>
+</div>
+<div class="tabs"><span><svg><use href="#dumbbell"/></svg>Train</span><span><svg><use href="#history"/></svg>History</span><span class="active"><svg><use href="#progress"/></svg>Progress</span></div><div class="indicator"></div>
+</div></section>
+<section><h1>Progress · Overview</h1><div class="phone">
+<div class="status"><span>9:41</span><svg><use href="#status"/></svg></div>
+<div class="head"><h2>Progress</h2></div>
+<div class="segment"><span>Exercises</span><span class="selected">Overview</span></div>
+<div class="content">
+<div class="week"><div class="week-art" aria-hidden="true"></div><h3>This week</h3><div class="kpi">2 of 3 workouts</div><div class="detail">Weekly goal</div><div class="goal"><span></span><span></span><span></span></div></div>
+<div class="frequency"><h3>Workouts per week</h3><ul>
+<li>2<i style="height:44px"></i>Nov 2</li><li>3<i style="height:66px"></i>Nov 9</li><li>1<i style="height:22px"></i>Nov 16</li><li>3<i style="height:66px"></i>Nov 23</li><li>2<i style="height:44px"></i>Nov 30</li><li>2<i style="height:44px"></i>Dec 7</li>
+</ul></div>
+<div class="parts"><h3>Sets by body part</h3><div class="detail">Last 30 days</div>
+<div class="metric-row"><span>Chest</span><i style="width:85%"></i><span>16</span></div><div class="metric-row"><span>Back</span><i style="width:64%"></i><span>12</span></div><div class="metric-row"><span>Legs</span><i style="width:53%"></i><span>10</span></div></div>
+<div class="record"><strong>Recent record</strong><br><span class="detail">Bench Press · 21 reps at 135 lb</span></div>
+</div>
+<div class="tabs"><span><svg><use href="#dumbbell"/></svg>Train</span><span><svg><use href="#history"/></svg>History</span><span class="active"><svg><use href="#progress"/></svg>Progress</span></div><div class="indicator"></div>
+</div></section>
+</main>
+</body></html>

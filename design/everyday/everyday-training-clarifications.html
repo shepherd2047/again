@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Again · Training states</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; min-width: 0; padding: 28px; background: #ececfa; color: #101447; font: 16px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif }
+h1 { margin: 0 0 24px; font-size: 27px; letter-spacing: -.6px }
+main { display: grid; grid-template-columns: repeat(3, minmax(0, 390px)); gap: 24px }
+article h2 { font-size: 16px; margin: 0 0 13px; min-height: 20px }
+.phone { position: relative; height: 844px; overflow: hidden; border-radius: 29px; background: #fff; padding: 19px 21px }
+.status { display: flex; justify-content: space-between; padding: 0 4px; font-size: 13px; font-weight: 700 }
+.toolbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 25px; min-height: 44px; color: #2037de; font-size: 17px; font-weight: 650 }
+.handle { position: absolute; z-index: 3; left: calc(50% - 55px); width: 110px; height: 4px; bottom: 12px; border-radius: 2px; background: #101020 }
+.workout { margin: 16px 0 30px; font-size: 34px; letter-spacing: -1px }
+.exercise { display: flex; align-items: center; gap: 10px; margin-top: 24px; font-size: 22px; font-weight: 700; letter-spacing: -.35px }
+.icon { display: grid; place-items: center; background: #efeeff; width: 34px; height: 34px; border-radius: 100%; color: #2037de }
+.icon svg { width: 19px; height: 19px }
+.column-label { margin: 7px 4px 3px 0; text-align: right; color: #515778; font-size: 13px }
+.set { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; min-height: 48px; border-radius: 12px; padding: 0 6px; font-variant-numeric: tabular-nums }
+.set.current { background: #ffebde }
+.check { width: 26px; height: 26px; display: grid; place-items: center; color: white; border: 2px solid #858bb1; border-radius: 99px; font-size: 15px; font-weight: 700 }
+.check.done { border-color: #2037de; background: #2037de }
+.check.active { border-color: #2037de }
+.now { font-size: 19px; font-weight: 680 }
+.last { padding-right: 0; font-size: 15px; color: #515778 }
+.add { color: #2037de; font-weight: 650; padding: 12px 2px 0; font-size: 15px }
+.rest { position: absolute; left: 17px; right: 17px; bottom: 40px; background: #ffebde; border-radius: 20px; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; color: #2037de; font-weight: 700; font-size: 15px }
+.rest small { display: block; color: #515778; font-weight: 600 }
+.rest strong { display: block; letter-spacing: -.3px; font-size: 28px; line-height: 1.1 }
+.extend { margin-left: auto; margin-right: 22px; background: #fff; border-radius: 24px; padding: 12px 13px }
+.empty .set { color: #515778 }
+.empty-note { margin: 25px 0 0; padding: 15px 18px; border-radius: 15px; background: #efeeff; font-weight: 650; color: #2037de; text-align: center }
+.veil { position: absolute; inset: 44px 0 0; background: #1618393c }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 25px 25px 0 0; padding: 36px 22px 40px; background: white }
+.grabber { position: absolute; top: 11px; left: calc(50% - 23px); width: 46px; height: 4px; border-radius: 2px; background: #d9dae8 }
+.sheet h3 { margin: 0 0 10px; font-size: 28px; letter-spacing: -.7px }
+.sheet p { margin: 0 0 12px; font-size: 16px; color: #515778; line-height: 1.5 }
+.sheet .details { margin-bottom: 18px; font-size: 15px; font-weight: 600 }
+.button { margin: 18px 0 0; min-height: 52px; padding: 14px; text-align: center; background: #2037de; color: white; font-weight: 650; border-radius: 26px }
+.destroy { margin-top: 12px; background: #f9e8eb; color: #9a3441 }
+@media(max-width: 980px) { main { grid-template-columns: repeat(auto-fit,minmax(280px,390px)) } }
+</style>
+</head>
+<body>
+<h1>Again / Logging a set and ending an empty workout</h1>
+<main>
+<article>
+<h2>01 · Edit saved, set still open</h2>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>••• ▰</span></div>
+  <div class="toolbar"><span>⌄</span><span>12:36</span><span>Finish</span></div>
+  <h3 class="workout">Upper Body</h3>
+  <div class="exercise"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12"/></svg></span>Bench Press</div>
+  <div class="column-label">Last time</div>
+  <div class="set"><span class="check done" aria-label="Complete">✓</span><span class="now">135 lb × 5</span><span class="last">135 × 5</span></div>
+  <div class="set"><span class="check done" aria-label="Complete">✓</span><span class="now">135 lb × 5</span><span class="last">135 × 5</span></div>
+  <div class="set current"><span class="check active" aria-label="Ready to log"></span><span class="now">135 lb × 6</span><span class="last">135 × 5</span></div>
+  <div class="add">＋ Add set</div>
+  <div class="exercise"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12"/></svg></span>Barbell Row</div>
+  <div class="column-label">Last time</div>
+  <div class="set"><span class="check" aria-label="Open"></span><span class="now">95 lb × 8</span><span class="last">95 × 8</span></div>
+  <div class="set"><span class="check" aria-label="Open"></span><span class="now">95 lb × 8</span><span class="last">95 × 8</span></div>
+  <div class="add">＋ Add set</div>
+  <div class="handle"></div>
+</div>
+</article>
+<article>
+<h2>02 · Set checked, rest begins</h2>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>••• ▰</span></div>
+  <div class="toolbar"><span>⌄</span><span>12:48</span><span>Finish</span></div>
+  <h3 class="workout">Upper Body</h3>
+  <div class="exercise"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12"/></svg></span>Bench Press</div>
+  <div class="column-label">Last time</div>
+  <div class="set"><span class="check done" aria-label="Complete">✓</span><span class="now">135 lb × 5</span><span class="last">135 × 5</span></div>
+  <div class="set"><span class="check done" aria-label="Complete">✓</span><span class="now">135 lb × 5</span><span class="last">135 × 5</span></div>
+  <div class="set"><span class="check done" aria-label="Complete">✓</span><span class="now">135 lb × 6</span><span class="last">135 × 5</span></div>
+  <div class="add">＋ Add set</div>
+  <div class="exercise"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12"/></svg></span>Barbell Row</div>
+  <div class="column-label">Last time</div>
+  <div class="set current"><span class="check active" aria-label="Ready to log"></span><span class="now">95 lb × 8</span><span class="last">95 × 8</span></div>
+  <div class="set"><span class="check" aria-label="Open"></span><span class="now">95 lb × 8</span><span class="last">95 × 8</span></div>
+  <div class="add">＋ Add set</div>
+  <div class="rest"><div><small>Rest</small><strong>01:18</strong></div><span class="extend">+30 s</span><span>Skip</span></div>
+  <div class="handle"></div>
+</div>
+</article>
+<article>
+<h2>03 · Finish with zero completed sets</h2>
+<div class="phone empty">
+  <div class="status"><span>9:41</span><span>••• ▰</span></div>
+  <div class="toolbar"><span>⌄</span><span>00:39</span><span>Finish</span></div>
+  <h3 class="workout">Workout</h3>
+  <div class="exercise"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12"/></svg></span>Bench Press</div>
+  <div class="column-label">Last time</div>
+  <div class="set current"><span class="check active" aria-label="Ready to log"></span><span class="now">135 lb × 5</span><span class="last">—</span></div>
+  <div class="set"><span class="check" aria-label="Open"></span><span class="now">135 lb × 5</span><span class="last">—</span></div>
+  <div class="add">＋ Add set</div><div class="empty-note">＋ Add exercise</div>
+  <div class="veil"></div>
+  <div class="sheet">
+    <div class="grabber"></div>
+    <h3>No sets recorded</h3>
+    <p class="details">Workout · 0 of 2 sets completed</p>
+    <p>Complete a set to save this workout to History, or discard the session.</p>
+    <div class="button">Keep training</div>
+    <div class="button destroy">Discard workout</div>
+  </div>
+  <div class="handle"></div>
+</div>
+</article>
+</main>
+</body>
+</html>
