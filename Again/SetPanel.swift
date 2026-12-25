@@ -201,6 +201,7 @@ struct EditSetSheet: View {
                 (Text(shown).font(font(shown.count > 5 ? 30 : base, .bold))
                     + Text(panel.unitName(k).isEmpty ? "" : " \(panel.unitName(k))").font(font(17)))
                     .lineLimit(1).minimumScaleFactor(0.6)
+                    .layoutPriority(1)
                 Text(localNumbers(label))
                     .font(font(base == 32 ? 13 : 15))
                     .lineLimit(m == nil ? nil : 2)
@@ -402,7 +403,7 @@ struct EditSetSheet: View {
     private func plateCell(_ rank: Int, _ p: PlateSpec, height: CGFloat) -> some View {
         let count = panel.drawn.filter { $0 == p.weight }.count
         let colors = Color.againPlates[rank]
-        let disc = min(30 + 14 * p.diameter, height - 16)
+        let disc = min(30 + 14 * p.diameter, height - 19)
         let name = localNumbers(Fmt.number(p.weight))
         return Button { add(p.weight) } label: {
             VStack(spacing: 0) {
@@ -413,6 +414,7 @@ struct EditSetSheet: View {
                     .background(colors.fill, in: Circle())
                     .overlay { if rank >= 4 { Circle().strokeBorder(Color.againMuted, lineWidth: 1) } }
                     .frame(maxHeight: .infinity)
+                    .padding(.top, 3)
                 Text(count > 0 ? "×\(count)" : " ")
                     .font(font(13, .heavy))
                     .foregroundStyle(Color.againMuted)

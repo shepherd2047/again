@@ -69,11 +69,12 @@
 
 ## 02　记录 W01–12 与管理 M01–12
 
-涉及 WorkoutView.swift、WorkoutListParts.swift、NumberPad.swift、Store.swift、RestTimer.swift、LiveWorkoutBar.swift、LoadGraphics.swift。
+涉及 WorkoutView.swift、WorkoutListParts.swift、SetPanel.swift、SetPanelLogic.swift、SetPictures.swift、SetDraft.swift、Store.swift、RestTimer.swift、LiveWorkoutBar.swift。
 
 - W01 添加 → A01。W02 点空圈对该组执行一次 log，缺值打开编辑并定位第一个缺项，不写零。点数字只编辑，点完成勾进入纠错。把原来 tapSet 的选中动作与记录动作分开。完成后找同动作下一未完成、未跳过组，再按列表顺序查找其他动作，均无时保留 Finish。已跳过组可恢复。Add set 在该动作末尾新增独立 ID，带入上一组显示值，无已完成标记、时间或 RPE。
 - W03 → W04 → W05 → W06。卧推第 3 组 6 改 0，Save 禁用，磁盘仍是 6；改 5 后保存只更新该组，完成数仍 3，划船第 1 组仍当前。训练 24:10 → 24:19，休息 01:18 → 01:09。需将编辑内容隔离在草稿中，取消或下滑丢弃。修改已完成组不可再 log，不能改 loggedAt、上次值或重启计时。编辑时到期，关闭回 W11。
-- W07–10 仅杠铃重量显示装片。lb 空杆 45、kg 空杆 20，按 LoadGraphics 的相应片表，左右对称，空杆显示 Empty bar。135 lb 每侧一片 45。候选片重需回算总重，误差大于 0.001 当前单位即隐藏图并提示不可精确配出，136 lb 为反例。低于空杆也隐藏图，合法重量仍可保存。空值保留草稿并禁保存。非杠铃不推算装片。
+- W07–10 组编辑是一屏面板（大号 sheet），不用系统键盘：值块、上一组/上次、图、重量格、次数条、自带键盘、Save，下滑超过页眉或 Cancel 丢弃。仅杠铃画装片并可点片装卸（点片加一对，点杠上的片卸一对），Undo 可撤 50 步。lb 杆 45/35/25/15，kg 杆 20/15/10；片表在 SetPanelLogic.BarbellLoad，lb 含 1.25，kg 含 0.5，八种以内排一行。空杆显示 Empty bar。135 lb 每侧一片 45。配不出（如 136 lb）时图变淡并给最近的两个可配重量，合法重量仍可保存。Smith、EZ、Trap 杆只显示数字。其他器械各有简图和两行重量格。打开不改直接 Save 不改任何存储值；写入只经 SetDraft。
+- 杆重记在 UserDefaults，键 `barWeight.<ExerciseKey>.<unit>`，不进训练存档、备份和版本号。
 - 仅成功记录且休息非 Off 时启动一次。点计时 → W12，快捷 +30 秒，展开 ±15、暂停 → E11、继续、重置到本次初始时长；Done 收起，Skip 或降至 0 结束，回 W11。新记录替换旧计时，前后台共用绝对截止时间，暂停保存剩余秒。提醒见 S14–15。收起训练 → T03，其他标签显示 H05/P12，Resume 按原 ID、滚动锚点及字段返回。
 - 标题菜单 M01 → M02 改名、M07 排序、E03 丢弃。动作菜单 M03 → 新增组、M04 备注、M11 管理组、M08 删除动作。名字必填，备注可清空。M11 选组 → M05，已完成组隐藏 Skip，未完成组 Skip → M12，保留计划分母且不计完成。M06 用力程度 6 至 10、步长 0.5，选中或清空后返回原组。无目标组禁用。
 - M07 改顺序保留 ID、选择和计时锚点。M08/M10 显示准确影响数量，确认移除，M09 Undo 恢复位置、值、备注、跳过状态和原 ID。删除计时锚点要停止提醒，撤销时仅恢复尚未过期的原截止时间。删当前项选下一个可用组，全部删空回 W01。

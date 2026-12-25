@@ -56,7 +56,6 @@ struct BarbellPicture: View {
                                                 removal: .opacity))
                 }
             }
-            .opacity(1)
             .animation(.easeOut(duration: 0.25), value: plates)
         }
     }
