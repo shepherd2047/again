@@ -196,8 +196,11 @@ struct WorkoutView: View {
                     ui.reset()
                     session?.backToCurrent()
                     follow(top)
+                    ui.settle()
                 } else {
+                    let had = session?.opened?.ref
                     logging(at: nil) { session?.log() ?? .ignored }
+                    if session?.opened?.ref != had { ui.settle() }
                 }
             },
             setRPE: { rpe in
@@ -405,6 +408,7 @@ struct WorkoutView: View {
                 footer(w)
             }
             .listStyle(.plain)
+            .allowsHitTesting(!ui.settling)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.hidden)
             .environment(\.defaultMinListRowHeight, 0)

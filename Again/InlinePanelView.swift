@@ -48,6 +48,19 @@ final class PanelUI {
 
     var extra: Extra?
     var confirmRemove = false
+    /// The panel has just moved under the finger; the second tap of a double tap goes nowhere.
+    private(set) var settling = false
+    @ObservationIgnored private var settled: Task<Void, Never>?
+
+    func settle(for time: Duration = .milliseconds(600)) {
+        settling = true
+        settled?.cancel()
+        settled = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: time)
+            if !Task.isCancelled { self?.settling = false }
+        }
+    }
+
     @ObservationIgnored let scroller = PanelScroller()
     /// The set what is out belongs to.
     @ObservationIgnored private var shown: SetRef?

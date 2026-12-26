@@ -110,4 +110,13 @@ final class InlinePanelViewTests: XCTestCase {
         ui.follow(first)
         XCTAssertNil(ui.extra)
     }
+
+    @MainActor func testTapsAreHeldBackOnlyBrieflyAfterThePanelMoves() async throws {
+        let ui = PanelUI()
+        XCTAssertFalse(ui.settling)
+        ui.settle(for: .milliseconds(50))
+        XCTAssertTrue(ui.settling)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(ui.settling)
+    }
 }
