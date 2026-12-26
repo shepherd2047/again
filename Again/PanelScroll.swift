@@ -3,9 +3,11 @@ import UIKit
 
 /// The scroll rule of the opened set (design a-spec "Scroll rule"), in window coordinates.
 enum PanelScroll {
-    /// How far the list moves up when something opens. Zero while the panel's bottom can be seen; else the
-    /// smaller of the overflow and what would put the value row at the top.
+    /// How far the list moves up when something opens (negative: down). A value row above the screen comes
+    /// back to the top. Else zero while the panel's bottom can be seen, else the smaller of the overflow and
+    /// what would put the value row at the top.
     static func delta(valueTop: CGFloat, bottom: CGFloat, visible: ClosedRange<CGFloat>) -> CGFloat {
+        if valueTop < visible.lowerBound - 0.5 { return valueTop - visible.lowerBound }
         guard bottom > visible.upperBound + 0.5 else { return 0 }
         return min(bottom - visible.upperBound, max(0, valueTop - visible.lowerBound))
     }
@@ -46,7 +48,7 @@ final class PanelScroller {
     private func apply() {
         guard let sv = scrollView, let visible else { return }
         let d = PanelScroll.delta(valueTop: frame.minY + valueOffset, bottom: frame.maxY, visible: visible)
-        if d > 0 { move(to: sv.contentOffset.y + d) }
+        if d != 0 { move(to: sv.contentOffset.y + d) }
     }
 
     /// The opened part changed.

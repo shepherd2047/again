@@ -42,7 +42,8 @@ final class InlinePanelViewTests: XCTestCase {
     func testScrollsByTheOverflowOrUpToTheValueRow() {
         XCTAssertEqual(PanelScroll.delta(valueTop: 300, bottom: 750, visible: 100...700), 50)
         XCTAssertEqual(PanelScroll.delta(valueTop: 300, bottom: 1100, visible: 100...700), 200)
-        XCTAssertEqual(PanelScroll.delta(valueTop: 80, bottom: 900, visible: 100...700), 0)
+        XCTAssertEqual(PanelScroll.delta(valueTop: 80, bottom: 900, visible: 100...700), -20)
+        XCTAssertEqual(PanelScroll.delta(valueTop: -200, bottom: 500, visible: 100...700), -300)
     }
 
     // MARK: Words

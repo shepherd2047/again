@@ -312,7 +312,8 @@ struct InlineSetPanel: View {
             if let problem, problem.hasButtons || panel.kind == .weighted { fix(problem) }
         }
         .overlay(alignment: .top) {
-            if let toast {
+            // Never over the reason plates can't be shown.
+            if let toast, problem == nil {
                 Text(toast).font(font(13, .bold)).foregroundStyle(Color.againPeachInk)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 10).padding(.vertical, 3)
@@ -460,6 +461,7 @@ struct InlineSetPanel: View {
             VStack(spacing: 2) {
                 if open {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .bold))
+                    if liveRest { restClock }
                 } else {
                     if liveRest { restClock }
                     Text("•••").font(.system(size: liveRest ? 13 : 19, weight: .heavy)).tracking(2)
