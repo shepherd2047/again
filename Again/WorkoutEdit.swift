@@ -6,6 +6,13 @@ import Foundation
 struct WorkoutEdit: Equatable {
     let original: Workout
     var workout: Workout
+    /// Sets added inline: their values when added, to tell an untouched one.
+    private(set) var added: [UUID: Added] = [:]
+
+    struct Added: Equatable {
+        var values: StoredValues
+        var type: LogType
+    }
 
     /// One set taken out, with what it takes to put just that set back.
     struct Removed: Equatable {
@@ -25,12 +32,28 @@ struct WorkoutEdit: Equatable {
     var trimmedName: String { workout.name.trimmingCharacters(in: .whitespacesAndNewlines) }
     var isChanged: Bool { workout != original }
     var hasSets: Bool { workout.exercises.contains { !$0.sets.isEmpty } }
-    var canSave: Bool { !trimmedName.isEmpty && hasSets }
+    var canSave: Bool {
+        !trimmedName.isEmpty && !result.exercises.isEmpty && !incomplete.contains { !$0.untouched }
+    }
+
+    /// Sets added inline that lack a value they need.
+    var incomplete: [(id: UUID, untouched: Bool)] {
+        workout.exercises.flatMap(\.sets).compactMap { s in
+            guard let a = added[s.id] else { return nil }
+            var toDo = s
+            toDo.done = false
+            guard SetDraft(toDo, type: a.type, unit: .kg).problem != nil else { return nil }
+            return (s.id, StoredValues(s) == a.values)
+        }
+    }
 
     /// What is stored: the same id, the name trimmed, and no exercise without sets.
     var result: Workout {
         var w = workout
         if w.name != original.name { w.name = trimmedName }
+        // An added set left without its values was never a set (data rule 10).
+        let blank = Set(incomplete.filter(\.untouched).map(\.id))
+        for i in w.exercises.indices { w.exercises[i].sets.removeAll { blank.contains($0.id) } }
         w.exercises.removeAll { $0.sets.isEmpty }
         return w
     }
@@ -56,6 +79,17 @@ struct WorkoutEdit: Equatable {
         d.apply(to: &s)
         s.done = true
         workout.exercises[i].sets.append(s)
+    }
+
+    /// "+ Add set" with the panel in the list: the set is in the draft at once, logged, with the
+    /// values of the set above. Only the page's Save stores it.
+    mutating func addSet(in exID: UUID, type: LogType) -> SetRef? {
+        guard let i = index(exID) else { return nil }
+        var s = newSet(in: exID)
+        s.done = true
+        workout.exercises[i].sets.append(s)
+        added[s.id] = Added(values: StoredValues(s), type: type)
+        return SetRef(exID: exID, setID: s.id)
     }
 
     mutating func add(exercises names: [String]) {

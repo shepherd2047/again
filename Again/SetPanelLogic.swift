@@ -574,6 +574,25 @@ struct SetPanelState {
         return true
     }
 
+    // MARK: Put back
+
+    /// One field back to what `source` has. The plates are worked out again only for another number.
+    mutating func revert(_ k: FieldKind, to source: SetDraft) {
+        let old = draft.text(k)
+        draft.copy(k, from: source)
+        settled = true
+        fresh = true
+        if k == .weight, Double(old) != Double(draft.text(k)) || !loaded { load() }
+    }
+
+    /// The values, bar and plates as they were.
+    mutating func restore(_ old: SetDraft, bar: Double, plates: [Double]) {
+        interrupt()
+        draft = old
+        self.bar = bar
+        self.plates = plates
+    }
+
     // MARK: What to show
 
     /// The seconds in "01:30" or "1:02:09".
@@ -724,6 +743,11 @@ struct SetPanelState {
 
     var saveLabel: String {
         guard draft.problem == nil else { return "Save" }
+        return ["Save", valueText].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// "155 lb × 5": the values as the Save and Log buttons say them.
+    var valueText: String {
         var parts: [String] = []
         for k in fields where !text(k).isEmpty {
             switch k {
@@ -732,8 +756,7 @@ struct SetPanelState {
             case .seconds: parts.append(text(k))
             }
         }
-        return (["Save", parts.joined(separator: draft.type == .distanceDuration ? " · " : " × ")])
-            .filter { !$0.isEmpty }.joined(separator: " ")
+        return parts.joined(separator: draft.type == .distanceDuration ? " · " : " × ")
     }
 }
 

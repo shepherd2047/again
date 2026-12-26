@@ -145,27 +145,9 @@ struct WorkoutView: View {
             editing = SetEditTarget(exID: exID, setID: setID, field: missing).unless(open: editing)
             return
         }
-        store.updateSet(exID, setID) { s in
-            if s.weightKg == nil { s.weightKg = v.weightKg }
-            if s.reps == nil { s.reps = v.reps }
-            if s.seconds == nil { s.seconds = v.seconds }
-            if s.distanceM == nil { s.distanceM = v.distanceM }
-        }
         change(logging: true) {
-            guard store.toggleDone(exID, setID) else { return }
+            guard store.logShown(SetRef(exID: exID, setID: setID), as: v) else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            if store.settings.restSeconds > 0 {
-                store.rest.start(seconds: store.settings.restSeconds, anchor: setID)
-            }
-            guard let ex = store.exercise(exID), let w = store.active else { return }
-            let after = ex.sets.indices.first { $0 > i0 && ex.sets[$0].isToDo } ?? ex.sets.firstIndex(where: \.isToDo)
-            if let j = after {
-                store.pickedSet = SetRef(exID: exID, setID: ex.sets[j].id)
-                store.selectedExerciseID = exID
-            } else {
-                store.pickedSet = nil
-                if let next = store.upNext(after: exID, in: w) { store.selectedExerciseID = next }
-            }
         }
         // On disk at once: a set just logged must survive the app being killed.
         store.flushSave(wait: false)

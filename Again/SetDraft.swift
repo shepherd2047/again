@@ -72,30 +72,39 @@ struct SetDraft: Equatable {
     /// Why the set can't be saved, shown in place of last time. Clearing a value never means zero.
     var problem: (field: FieldKind, message: String)? {
         for k in type.fields {
-            let t = text(k)
-            let changed = t != initial[k]
-            switch k {
-            case .weight where t.isEmpty && (changed || (isToDo && type == .weightReps)): return (k, "Enter a weight to save.")
-            case .distance where (changed || isToDo) && (Double(t) ?? 0) <= 0: return (k, "Enter a distance.")
-            case .reps where (Int(t) ?? 0) < 1: return (k, "Enter at least 1 rep.")
-            case .seconds: if let p = Self.time(t).problem { return (k, p) }
-            default: continue
-            }
+            if let m = problem(in: k, changed: text(k) != initial[k]) { return (k, m) }
         }
         return nil
     }
 
-    func apply(to s: inout SetEntry) {
-        for k in type.fields where texts[k] != initial[k] {
-            let t = text(k)
-            switch k {
-            case .weight: s.weightKg = Double(t).map(unit.toKg)
-            case .reps: s.reps = Int(t)
-            case .seconds: s.seconds = Self.time(t).seconds
-            case .distance: s.distanceM = Double(t).map(unit.toMetres)
-            }
+    /// What is wrong with one field's text; `changed`: the user put it there.
+    func problem(in k: FieldKind, changed: Bool) -> String? {
+        let t = text(k)
+        switch k {
+        case .weight: return t.isEmpty && (changed || (isToDo && type == .weightReps)) ? "Enter a weight to save." : nil
+        case .distance: return (changed || isToDo) && (Double(t) ?? 0) <= 0 ? "Enter a distance." : nil
+        case .reps: return (Int(t) ?? 0) < 1 ? "Enter at least 1 rep." : nil
+        case .seconds: return Self.time(t).problem
         }
     }
+
+    func apply(to s: inout SetEntry) {
+        for k in type.fields where texts[k] != initial[k] { write(k, to: &s) }
+    }
+
+    /// Writes one field's text into the set, changed or not.
+    func write(_ k: FieldKind, to s: inout SetEntry) {
+        let t = text(k)
+        switch k {
+        case .weight: s.weightKg = Double(t).map(unit.toKg)
+        case .reps: s.reps = Int(t)
+        case .seconds: s.seconds = Self.time(t).seconds
+        case .distance: s.distanceM = Double(t).map(unit.toMetres)
+        }
+    }
+
+    /// Takes one field's text exactly as another draft has it.
+    mutating func copy(_ k: FieldKind, from other: SetDraft) { texts[k] = other.texts[k] }
 
     static func == (a: SetDraft, b: SetDraft) -> Bool { a.type == b.type && a.unit == b.unit && a.texts == b.texts }
 }
