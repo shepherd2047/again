@@ -42,4 +42,21 @@ grep -q 'enables -atlas' "$tmp/log"
 grep -q 'enables -noSeed' "$tmp/log"
 echo '<Scheme>' > "$scheme"
 expect 2 "$scheme"
+# Exercise default discovery independently of the checkout's project name.
+for name in Tally Again; do
+    root="$tmp/$name"
+    mkdir -p "$root/scripts"
+    cp "$(dirname "$0")/check-launch-arguments.sh" "$root/scripts/"
+    check="$root/scripts/check-launch-arguments.sh"
+    dir="$root/$name.xcodeproj/xcshareddata/xcschemes"
+    mkdir -p "$dir"
+    expect 2
+    grep -q 'No shared Xcode schemes' "$tmp/log"
+    cp "$tmp/safe.xcscheme" "$dir/$name.xcscheme"
+    expect 0
+    scheme="$dir/Extra Demo.xcscheme"
+    fixture '-demoData'
+    expect 1
+    grep -q 'Extra Demo.xcscheme: LaunchAction enables -demoData, a demo launch argument' "$tmp/log"
+done
 echo "Shared scheme and launch argument fixtures passed."
