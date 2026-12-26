@@ -112,18 +112,3 @@ struct SetDraft: Equatable {
 private extension Character {
     var isASCIIDigit: Bool { isASCII && isNumber }
 }
-
-/// The set being edited, and the field that was tapped.
-struct SetEditTarget: Identifiable, Equatable {
-    let exID: UUID
-    let setID: UUID
-    let field: FieldKind
-    /// New each time it opens. A set tapped while the sheet is still closing brings the same sheet back;
-    /// with `.id` on its content the sheet then starts over instead of keeping the other set's values.
-    let id = UUID()
-
-    /// What to open while `open` may be showing: a second tap on the same set leaves its editor alone.
-    func unless(open: SetEditTarget?) -> SetEditTarget {
-        if let open, open.exID == exID, open.setID == setID { open } else { self }
-    }
-}

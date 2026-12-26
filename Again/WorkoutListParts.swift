@@ -236,6 +236,8 @@ struct SetRowModel: Equatable {
     var pr: Bool
     var rpe: Double?
     var a11y: String
+    /// "Undo" in place of last time: the set was just logged or corrected.
+    var undo = false
 }
 
 /// "✓  135 lb × 5        135 × 5": 52 pt. The circle logs, a number opens the editor on that field.
@@ -243,6 +245,9 @@ struct SetRow: View, Equatable {
     let m: SetRowModel
     let onCircle: () -> Void
     let onField: (FieldKind) -> Void
+    /// A tap anywhere else on the row.
+    var onOpen: () -> Void = {}
+    var onUndo: () -> Void = {}
 
     static func == (a: Self, b: Self) -> Bool { a.m == b.m }
 
@@ -253,6 +258,8 @@ struct SetRow: View, Equatable {
         }
         .buttonStyle(RowPressStyle())
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpen)
         .background {
             if m.current {
                 let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -283,7 +290,21 @@ struct SetRow: View, Equatable {
         }
     }
 
+    @ViewBuilder
     private var lastTime: some View {
+        if m.undo { undoButton } else { lastValue }
+    }
+
+    private var undoButton: some View {
+        Button(action: onUndo) {
+            Text("Undo").font(.strong(16)).foregroundStyle(Color.againAccent)
+                .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+        }
+        .padding(.trailing, 8)
+        .accessibilityIdentifier("row-undo")
+    }
+
+    private var lastValue: some View {
         Text(m.last)
             .font(.text(14).monospacedDigit())
             .foregroundStyle(muted)

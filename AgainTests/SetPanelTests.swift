@@ -748,47 +748,4 @@ final class SetPanelTests: XCTestCase {
         XCTAssertEqual(applied(p, to: s), s)
         XCTAssertEqual(applied(p, to: s).weightKg?.bitPattern, s.weightKg?.bitPattern)
     }
-
-    // MARK: Sizes
-
-    func testTheReferenceScreensAreLaidOutAsDesigned() {
-        // Sheet top on the screen, height inside the safe areas, and the spec's y values.
-        let screens: [(width: CGFloat, top: CGFloat, height: CGFloat, indicator: Bool, y: [CGFloat])] = [
-            // header, picture, its height, pill, weight, reps, row, Save, box, fix, grid, switch, keys
-            (430, 69, 829, true, [84, 152, 240, 400, 492, 648, 770, 842, 400, 506, 560, 520, 584]),
-            (402, 72, 768, true, [87, 155, 226, 389, 470, 612, 722, 788, 389, 491, 545, 497, 555]),
-            (375, 30, 637, false, [34, 92, 150, 252, 349, 459, 545, 601, 248, 342, 396, 342, 399]),
-        ]
-        for s in screens {
-            let f = PanelMetrics.fitting(height: s.height).frames(width: s.width, height: s.height, indicator: s.indicator)
-            let got = [f.header.minY, f.picture.minY, f.picture.height - s.top, f.pill.minY, f.weight.minY, f.reps.minY,
-                       f.row.minY, f.save.minY, f.box.minY, f.hint.minY, f.grid.minY, f.switcher.minY, f.keys.minY]
-            XCTAssertEqual(got.map { $0 + s.top }, s.y, "\(s.width)")
-        }
-    }
-
-    func testOtherScreensKeepTheirZonesApart() {
-        for height in stride(from: CGFloat(540), through: 900, by: 7) {
-            let m = PanelMetrics.fitting(height: height)
-            for indicator in [true, false] {
-                let f = m.frames(width: 375, height: height, indicator: indicator)
-                XCTAssertLessThanOrEqual(f.header.maxY, f.picture.minY)
-                XCTAssertLessThanOrEqual(f.picture.maxY, f.pill.minY, "\(height)")
-                XCTAssertLessThanOrEqual(f.picture.height, 260)
-                XCTAssertGreaterThanOrEqual(f.picture.height, 50, "\(height)")
-                XCTAssertLessThanOrEqual(f.pill.midY + 24, f.weight.minY, "the pill's 48 to touch")
-                XCTAssertLessThanOrEqual(f.weight.maxY + 8, f.reps.minY)
-                XCTAssertLessThanOrEqual(f.reps.maxY + 8, f.row.minY)
-                XCTAssertLessThanOrEqual(f.row.maxY + 8, f.save.minY)
-                XCTAssertLessThanOrEqual(f.box.maxY, f.hint.minY)
-                XCTAssertLessThanOrEqual(f.hint.maxY, f.grid.minY)
-                XCTAssertLessThan(f.grid.maxY, f.row.minY)
-                XCTAssertLessThan(f.box.maxY, f.switcher.minY)
-                XCTAssertLessThan(f.switcher.maxY, f.keys.minY)
-                XCTAssertLessThan(f.keys.maxY, f.save.minY)
-                XCTAssertGreaterThanOrEqual(m.key, 47)
-                XCTAssertGreaterThanOrEqual(min(f.row.height, f.save.height, f.weight.height, f.reps.height), 48)
-            }
-        }
-    }
 }

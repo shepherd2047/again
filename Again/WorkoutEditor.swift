@@ -12,27 +12,21 @@ struct WorkoutEditor: View {
     @State private var panel: Panel?
     /// Counts the details sheet's openings: each starts from the workout's own times.
     @State private var opened = 0
-    @State private var editingSet: SetTarget?
-    /// The set to ask about once its editor has closed.
-    @State private var asking: SetTarget?
+    /// The set opened in the list, on the draft, and the screen's part of its panel.
+    @State private var inline = InlineSets()
+    @State private var ui = PanelUI()
+    /// Why Save did not go ahead.
+    @State private var refused: String?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var showPicker = false
     @State private var removed: WorkoutEdit.Removed?
     @State private var busy = false
     @FocusState private var nameFocused: Bool
 
     private enum Panel: Identifiable, Equatable {
-        case details, leave, failed, delete, deleteFailed, removeSet(SetTarget), readOnly(String), gone
+        case details, leave, failed, delete, deleteFailed, readOnly(String), gone
         var id: String { "\(self)" }
-    }
-
-    /// The set being edited, or a new one that isn't in the draft yet.
-    private struct SetTarget: Identifiable, Equatable {
-        var exID: UUID
-        var set: SetEntry
-        var isNew: Bool
-        var field: FieldKind
-        /// New each time it opens, like `SetEditTarget`.
-        let id = UUID()
     }
 
     init(workout: Workout, onDelete: @escaping (String) -> Void = { _ in }) {
@@ -46,6 +40,7 @@ struct WorkoutEditor: View {
             HStack {
                 SheetTextButton(title: "Cancel", enabled: !busy) {
                     nameFocused = false
+                    inline.finishTyping(in: &edit)
                     if edit.isChanged { panel = .leave } else { dismiss() }
                 }
                 Spacer()
@@ -82,9 +77,9 @@ struct WorkoutEditor: View {
             }
         }
         .sheet(item: $panel) { panelView($0).id(opened) }
-        .sheet(item: $editingSet, onDismiss: {
-            if let t = asking { asking = nil; panel = .removeSet(t) }
-        }) { setSheet($0).id($0.id) }
+        .alert(refused ?? "", isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
         .sheet(isPresented: $showPicker) {
             ExercisePicker(already: edit.workout.exercises.map(\.name)) { names in
                 removed = nil
@@ -113,7 +108,12 @@ struct WorkoutEditor: View {
         Text(w.facts())
             .font(.text(14).monospacedDigit()).foregroundStyle(Color.againMuted)
             .padding(.top, 6)
-        SheetTextButton(title: "Edit details") { nameFocused = false; opened += 1; panel = .details }
+        SheetTextButton(title: "Edit details") {
+            nameFocused = false
+            inline.finishTyping(in: &edit)
+            opened += 1
+            panel = .details
+        }
             .padding(.top, 4)
         ForEach(w.exercises) { e in
             let type = store.logType(e.name)
@@ -129,42 +129,73 @@ struct WorkoutEditor: View {
                 Text("Add a set to keep this exercise.").font(.text(14)).foregroundStyle(Color.againMuted)
             }
             ForEach(Array(e.sets.enumerated()), id: \.element.id) { i, s in
-                HistorySetRow(number: i + 1, set: s, type: type, unit: unit,
-                              last: i < last.count ? last[i] : nil, comparable: !last.isEmpty) { f in
-                    open(SetTarget(exID: e.id, set: s, isNew: false, field: f))
+                let ref = SetRef(exID: e.id, setID: s.id)
+                if let opened = inline.opened, opened.ref == ref {
+                    InlineSetPanel(set: opened,
+                                   context: PanelContext(mode: .history, number: i + 1, count: e.sets.count,
+                                                         equipment: store.info(e.name)?.equipment,
+                                                         lastSet: i > 0 ? e.sets[i - 1] : nil,
+                                                         lastTime: i < last.count && last[i].done ? last[i] : nil,
+                                                         rpe: s.rpe),
+                                   actions: actions(ref), ui: ui)
+                        .padding(.horizontal, ScreenFit.shared.width <= 375 ? -10 : -6)
+                        .padding(.vertical, 4)
+                } else {
+                    HistorySetRow(number: i + 1, set: s, type: type, unit: unit,
+                                  last: i < last.count ? last[i] : nil, comparable: !last.isEmpty) { f in
+                        open(ref, reps: f == .reps)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { open(ref) }
                 }
             }
-            AddSetRow {
-                open(SetTarget(exID: e.id, set: edit.newSet(in: e.id), isNew: true, field: type.fields.first ?? .reps))
-            }
+            AddSetRow { addSet(e.id, type) }
             .accessibilityLabel("Add a set to \(e.name)")
         }
-        BigButton(title: "+ Add exercises", fill: .ink) { nameFocused = false; showPicker = true }
-            .padding(.top, 10)
-    }
-
-    private func open(_ t: SetTarget) {
-        nameFocused = false
-        // A second quick tap on the same set, or on "+ Add set", leaves the open editor alone.
-        if let o = editingSet, o.exID == t.exID, o.isNew == t.isNew, o.isNew || o.set.id == t.set.id { return }
-        editingSet = t
-    }
-
-    @ViewBuilder
-    private func setSheet(_ t: SetTarget) -> some View {
-        if let e = edit.workout.exercises.first(where: { $0.id == t.exID }) {
-            let number = t.isNew ? e.sets.count + 1 : (e.sets.firstIndex { $0.id == t.set.id } ?? 0) + 1
-            let type = store.logType(e.name)
-            EditSetSheet(name: e.name, position: "Set \(number)",
-                         draft: SetDraft(t.set, type: type, unit: store.settings.unit),
-                         kind: PanelKind(equipment: store.info(e.name)?.equipment, type: type),
-                         equipment: store.info(e.name)?.equipment,
-                         exerciseKey: store.exerciseKey(e.name), finished: true,
-                         onRemove: t.isNew ? nil : { asking = t }) { d in
-                removed = nil
-                if t.isNew { edit.add(d, as: t.set, in: t.exID) } else { edit.apply(d, to: t.set.id, in: t.exID) }
-            }
+        BigButton(title: "+ Add exercises", fill: .ink) {
+            nameFocused = false
+            inline.finishTyping(in: &edit)
+            showPicker = true
         }
+        .padding(.top, 10)
+    }
+
+    /// That set becomes the panel.
+    private func open(_ ref: SetRef, reps: Bool = false) {
+        nameFocused = false
+        guard inline.opened?.ref != ref, let e = edit.workout.exercises.first(where: { $0.id == ref.exID }) else { return }
+        ui.reset()
+        inline.open(ref, spec: store.setSpec(e.name), in: &edit)
+        if reps { ui.extra = .reps }
+        ui.scroller.calm = calm
+        ui.scroller.moved(to: ref.setID, anchor: nil) {}
+    }
+
+    private func addSet(_ exID: UUID, _ type: LogType) {
+        inline.close(in: &edit)
+        removed = nil
+        if let ref = edit.addSet(in: exID, type: type) { open(ref) }
+    }
+
+    private func actions(_ ref: SetRef) -> PanelActions {
+        PanelActions(
+            press: { inline.press($0) },
+            act: { repeating, body in _ = inline.act(in: &edit, repeating: repeating, body) },
+            undo: { inline.undo(in: &edit) },
+            primary: {
+                inline.close(in: &edit)
+                ui.reset()
+            },
+            setRPE: { rpe in
+                inline.finishTyping(in: &edit)
+                edit.write(ref) { $0.rpe = rpe }
+            },
+            notDone: nil,
+            remove: {
+                inline.drop()
+                ui.reset()
+                withAnimation(.easeOut(duration: 0.2)) { removed = edit.remove(ref.setID, in: ref.exID) }
+            })
     }
 
     // MARK: Sheets
@@ -204,17 +235,6 @@ struct WorkoutEditor: View {
             case .gone:
                 SheetHeading(title: "Can’t save edits", detail: "\(originalName) was deleted.").padding(.bottom, 4)
                 BigButton(title: "Back") { leaveDeleted() }
-            case .removeSet(let t):
-                let e = edit.workout.exercises.first { $0.id == t.exID }
-                let type = store.logType(e?.name ?? "")
-                SheetHeading(title: "Delete set \((e?.sets.firstIndex { $0.id == t.set.id } ?? 0) + 1)?",
-                             detail: "\(Lift.text(t.set, type, store.settings.unit)) will be removed from \(e?.name ?? "this workout").")
-                    .padding(.bottom, 4)
-                BigButton(title: "Delete set", fill: .destructive) {
-                    panel = nil
-                    withAnimation(.easeOut(duration: 0.2)) { removed = edit.remove(t.set.id, in: t.exID) }
-                }
-                BigButton(title: "Cancel", fill: .ink) { panel = nil }
             }
         }
         .fittedSheet()
@@ -224,7 +244,9 @@ struct WorkoutEditor: View {
     // MARK: Writing
 
     private func save() {
-        guard edit.canSave, !busy else { return }
+        guard !busy else { return }
+        if let reason = inline.settleTyping(in: &edit) { refused = reason; return }
+        guard edit.canSave else { return }
         nameFocused = false
         guard edit.isChanged else { dismiss(); return }
         // Trying would fail every time, so there is nothing to retry.

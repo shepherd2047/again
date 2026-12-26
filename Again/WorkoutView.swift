@@ -1,14 +1,19 @@
 import SwiftUI
 
 /// The live workout (design W01-W12, R01-R08): the title, then every exercise with its
-/// sets. The circle logs a set and starts the rest; the numbers open "Edit set" on the field you tapped.
-/// The next set to do is apricot. Rest runs in a bar at the bottom.
+/// sets. The set to do is opened in the list (InlinePanelView): changed and logged in place.
+/// The circle on any other row logs it too; a tap opens that row.
 struct WorkoutView: View {
     @Environment(Store.self) private var store
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var showAddExercise = false
     @State private var pickerPreselected: [String] = []
-    @State private var editing: SetEditTarget?
+    /// The set opened in the list, and the screen's part of its panel.
+    @State private var session: LiveSetSession?
+    @State private var ui = PanelUI()
+    @Environment(\.scenePhase) private var scenePhase
+    /// Why Finish or Discard did not go ahead.
+    @State private var refused: String?
     @State private var undo: UndoItem?
     @State private var history = LiveHistoryCache()
     @State private var scrollRequest: ScrollRequest?
@@ -50,36 +55,49 @@ struct WorkoutView: View {
                     UndoToast(item: u, undo: { performUndo(u) }) { undo = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if store.rest.isActive {
+                if restBar {
                     RestBar().transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .padding(.horizontal, Page.margin)
-            .padding(.vertical, undo != nil || store.rest.isActive ? 6 : 0)
+            .padding(.vertical, undo != nil || restBar ? 6 : 0)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { frames.barTop = $0 }
             .background(Dial.bgBottom.ignoresSafeArea(edges: .bottom))
             // Clear, and part of the inset: the list scrolls under it, and `showNext` stops above it.
             .padding(.top, 16)
         }
-        .animation(.easeInOut(duration: 0.25), value: store.rest.isActive)
+        .animation(.easeInOut(duration: 0.25), value: restBar)
         .animation(.easeInOut(duration: 0.2), value: undo)
         .onChange(of: store.renamed) { if let r = store.renamed { undo?.follow(r) } }
         .task(id: undo?.id) {
             if let u = undo, await UndoBar.timeUp(u.message), undo?.id == u.id { undo = nil }
         }
         .task {
+            if session == nil {
+                let new = LiveSetSession(store: store, history: history)
+                new.sync()
+                session = new
+            }
             // Just started, or back after a restart, once the list has its place. Coming back from a tab keeps
             // the list as it was left (RootView keeps this screen).
             try? await Task.sleep(for: .milliseconds(400))
             showNext()
         }
-        .sheet(item: $editing) { editor($0).id($0.id) }
+        .onChange(of: store.active) { session?.sync() }
+        .onChange(of: store.active.flatMap(nextSet)) { session?.sync() }
+        .onChange(of: store.settings.unit) { session?.sync() }
+        .onChange(of: session?.opened?.ref) { ui.reset() }
+        .onChange(of: scenePhase) { if scenePhase != .active { session?.background() } }
+        .onDisappear { session?.background() }
         .sheet(item: $panel, onDismiss: {
             if let r = panelResult { panelResult = nil; finishPanel(r) }
         }) { start in
             WorkoutPanelSheet(page: start.page, value: value, next: nextSet(w)?.setID) { panelResult = $0 }
                 .id(start.id)
+        }
+        .alert(refused ?? "", isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } })) {
+            Button("OK", role: .cancel) {}
         }
         .sheet(isPresented: $showAddExercise) { ExercisePicker(preselected: pickerPreselected) { addExercises($0) } }
         #if DEBUG
@@ -90,6 +108,9 @@ struct WorkoutView: View {
     // MARK: What comes next
 
     private func nextSet(_ w: Workout) -> SetRef? { store.nextSet(in: w) }
+
+    /// The rest bar gives way to the panel, which shows the rest in its "…" place.
+    private var restBar: Bool { store.rest.isActive && session?.opened == nil }
 
     /// Brings the next set into sight, 16 pt clear of the bars. Leaves the list alone when the
     /// whole row can be seen already.
@@ -102,12 +123,12 @@ struct WorkoutView: View {
     }
 
     /// A change that may bring up a bar at the bottom. The list then moves only to keep a next set that was
-    /// in sight clear of the bar, or to the new next set after logging one; never while the user is elsewhere.
-    private func change(logging: Bool = false, _ body: () -> Void) {
+    /// in sight clear of the bar; never while the user is elsewhere. Logging moves it through `follow`.
+    private func change(_ body: () -> Void) {
         let before = store.active.flatMap(nextSet)
         withAnimation(.snappy(duration: 0.25), body)
         // The frames are still those from before the change.
-        guard let next = store.active.flatMap(nextSet), logging && next != before || inSight(next.setID) else { return }
+        guard let next = store.active.flatMap(nextSet), next == before, inSight(next.setID) else { return }
         Task {
             // After the bar has come up.
             try? await Task.sleep(for: .milliseconds(320))
@@ -124,66 +145,103 @@ struct WorkoutView: View {
 
     // MARK: Actions
 
-    /// The circle: logs a set still to do. On a logged one it opens "Edit set" on its first value;
-    /// a second tap never logs twice or takes the set back.
-    private func tapCircle(_ exID: UUID, _ setID: UUID) {
-        if store.set(exID, setID)?.done == true {
-            let field = store.logType(ex: exID).fields.first ?? .reps
-            editing = SetEditTarget(exID: exID, setID: setID, field: field).unless(open: editing)
+    /// The circle: logs a set still to do. On a logged one it opens the panel to correct it; a second
+    /// tap never logs twice or takes the set back.
+    private func tapCircle(_ ref: SetRef) {
+        if store.set(ref.exID, ref.setID)?.done == true {
+            openSet(ref)
         } else {
-            log(exID, setID)
+            logging(at: nil) { session?.logRow(ref) ?? .ignored }
         }
     }
 
-    /// Logs a set as its row shows it, starts the rest, and moves on: the next set left in this
-    /// exercise, else the next exercise. A set with no reps (or time) opens for editing instead.
-    private func log(_ exID: UUID, _ setID: UUID) {
-        guard let ex0 = store.exercise(exID), let i0 = ex0.sets.firstIndex(where: { $0.id == setID }) else { return }
-        let type = store.logType(ex0.name)
-        let v = shown(ex0, i0, last: history.entry(ex0.name, store: store).last)
-        if let missing = Lift.missingField(v, type) {
-            editing = SetEditTarget(exID: exID, setID: setID, field: missing).unless(open: editing)
-            return
+    /// Logs, and keeps the panel where the finger is.
+    private func logging(at anchor: CGFloat?, _ log: () -> LiveSetSession.LogResult) {
+        let had = session?.opened?.ref.setID
+        let top = anchor ?? had.map { _ in ui.scroller.frame.minY }
+        guard log() == .logged else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        ui.reset()
+        follow(top)
+        if let ref = session?.opened?.ref, let ex = store.exercise(ref.exID),
+           let j = ex.sets.firstIndex(where: { $0.id == ref.setID }) {
+            Speech.say("Logged. Set \(j + 1) of \(ex.sets.count)")
         }
-        change(logging: true) {
-            guard store.logShown(SetRef(exID: exID, setID: setID), as: v) else { return }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Scrolls to where the panel now is.
+    private func follow(_ anchor: CGFloat?) {
+        guard let id = session?.opened?.ref.setID else { return }
+        ui.scroller.calm = calm
+        ui.scroller.moved(to: id, anchor: anchor) { scrollRequest = ScrollRequest(id: id) }
+    }
+
+    /// A tap on a row: that set becomes the panel, where the row was.
+    private func openSet(_ ref: SetRef, reps: Bool = false) {
+        guard let session, session.opened?.ref != ref else { return }
+        let top = frames.rows[ref.setID]?.minY
+        ui.reset()
+        session.open(ref)
+        if reps { ui.extra = .reps }
+        follow(top)
+    }
+
+    private func actions(_ ref: SetRef) -> PanelActions {
+        PanelActions(
+            press: { session?.press($0) },
+            act: { repeating, body in session?.act(repeating: repeating, body) },
+            undo: { session?.undo() },
+            primary: {
+                if session?.isCorrecting == true {
+                    let top = ui.scroller.frame.minY
+                    ui.reset()
+                    session?.backToCurrent()
+                    follow(top)
+                } else {
+                    logging(at: nil) { session?.log() ?? .ignored }
+                }
+            },
+            setRPE: { rpe in
+                session?.finishTyping()
+                store.updateSet(ref.exID, ref.setID) { $0.rpe = rpe }
+                if store.set(ref.exID, ref.setID)?.done == true { store.flushSave(wait: false) }
+            },
+            notDone: store.set(ref.exID, ref.setID)?.done == true ? {
+                session?.backToCurrent()
+                reopen(ref.exID, ref.setID)
+                session?.sync()
+            } : nil,
+            remove: {
+                session?.finishTyping()
+                ui.reset()
+                removeSet(ref.exID, ref.setID)
+                session?.sync()
+            })
+    }
+
+    private func context(_ ex: ExerciseEntry, _ j: Int) -> PanelContext {
+        let last = history.entry(ex.name, store: store).last
+        let s = ex.sets[j]
+        let back = session?.home.flatMap { home in
+            store.exercise(home.exID)?.sets.firstIndex { $0.id == home.setID }.map { $0 + 1 }
         }
-        // On disk at once: a set just logged must survive the app being killed.
-        store.flushSave(wait: false)
+        return PanelContext(mode: s.done ? .correcting(number: j + 1, back: back) : .toDo(number: j + 1),
+                            number: j + 1, count: ex.sets.count, equipment: store.info(ex.name)?.equipment,
+                            lastSet: j > 0 && ex.sets[j - 1].done ? ex.sets[j - 1] : nil,
+                            lastTime: j < last.count && last[j].done ? last[j] : nil,
+                            rpe: s.rpe, problem: session?.logProblem)
     }
 
     @ViewBuilder
-    private func editor(_ t: SetEditTarget) -> some View {
-        #if DEBUG
-        if let demo = PanelDemo.launched {
-            demo.sheet
-        } else {
-            stored(t)
-        }
-        #else
-        stored(t)
-        #endif
-    }
-
-    @ViewBuilder
-    private func stored(_ t: SetEditTarget) -> some View {
-        if let ex = store.exercise(t.exID), let i = ex.sets.firstIndex(where: { $0.id == t.setID }) {
-            let unit = store.settings.unit
-            let type = store.logType(ex.name)
-            let last = history.entry(ex.name, store: store).last
-            EditSetSheet(name: ex.name, position: "Set \(i + 1) of \(ex.sets.count)",
-                         draft: SetDraft(shown(ex, i, last: last), type: type, unit: unit),
-                         kind: PanelKind(equipment: store.info(ex.name)?.equipment, type: type),
-                         equipment: store.info(ex.name)?.equipment,
-                         exerciseKey: store.exerciseKey(ex.name),
-                         lastSet: i > 0 && ex.sets[i - 1].done ? ex.sets[i - 1] : nil,
-                         lastTime: i < last.count && last[i].done ? last[i] : nil) { d in
-                // Values only: a logged set stays logged, one to do stays to do, and the rest runs on.
-                store.updateSet(t.exID, t.setID) { d.apply(to: &$0) }
-                store.flushSave(wait: false)
-            }
-        }
+    private func panelRow(_ ex: ExerciseEntry, _ j: Int, _ opened: InlineSet) -> some View {
+        let side: CGFloat = ScreenFit.shared.width <= 375 ? 12 : 16
+        InlineSetPanel(set: opened, context: context(ex, j), actions: actions(opened.ref), ui: ui)
+            .padding(.vertical, 4)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.rows[opened.ref.setID] = $0 }
+            .onDisappear { frames.rows[opened.ref.setID] = nil }
+            .listRowInsets(EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 
     /// New exercises go at the end. The exercise under way keeps the card; a new one takes it
@@ -197,15 +255,23 @@ struct WorkoutView: View {
         }
     }
 
-    private func open(_ page: WorkoutPanel) { panel = PanelStart(page: page) }
+    /// Finish and Discard: what is typed is applied first, or said why it can't be.
+    private func end(_ ending: EndingRequest) {
+        if let reason = session?.settleTyping() { refused = reason } else { store.ending = ending }
+    }
+
+    private func open(_ page: WorkoutPanel) {
+        session?.finishTyping()
+        panel = PanelStart(page: page)
+    }
 
     private func finishPanel(_ r: PanelResult) {
         switch r {
-        case .editSet(let r): editing = SetEditTarget(exID: r.exID, setID: r.setID, field: store.logType(ex: r.exID).fields.first ?? .reps)
+        case .editSet(let r): openSet(r)
         case .reopen(let r): reopen(r.exID, r.setID)
         case .deleteSet(let r): removeSet(r.exID, r.setID)
         case .removeExercise(let id): removeExercise(id)
-        case .discard: store.ending = .discard
+        case .discard: end(.discard)
         }
     }
 
@@ -246,6 +312,7 @@ struct WorkoutView: View {
             undo = UndoItem(message: "Set marked incomplete", exercise: ex, index: nil, reopened: s, rest: stopped)
         }
         store.flushSave(wait: false)
+        session?.sync()
     }
 
     private func performUndo(_ u: UndoItem) {
@@ -262,6 +329,7 @@ struct WorkoutView: View {
             undo = nil
         }
         store.flushSave(wait: false)
+        session?.sync()
     }
 
     // MARK: Header
@@ -303,7 +371,7 @@ struct WorkoutView: View {
             Spacer(minLength: 0)
             middle()
             Spacer(minLength: 0)
-            Button { store.ending = .finish } label: {
+            Button { end(.finish) } label: {
                 Text("Finish").font(.strong(17)).lineLimit(1).frame(minHeight: 48).contentShape(Rectangle())
             }
             .accessibilityHint("Shows what will be saved")
@@ -392,6 +460,8 @@ struct WorkoutView: View {
                 .onLongPressGesture { open(.set(SetRef(exID: exID, setID: ex.sets[j].id))) }
                 .accessibilityAction(named: "More for set \(j + 1)") { open(.set(SetRef(exID: exID, setID: ex.sets[j].id))) }
                 .plainRow()
+            } else if let opened = session?.opened, opened.ref.setID == ex.sets[j].id {
+                panelRow(ex, j, opened)
             } else {
                 setRow(ex, j, records: records, next: next)
             }
@@ -411,12 +481,17 @@ struct WorkoutView: View {
         let v = shown(ex, j, last: last)
         let lastSet = j < last.count && last[j].done ? last[j] : nil
         let pr = records.contains(s.id)
+        let ref = SetRef(exID: exID, setID: s.id)
+        let undoLog = session?.lastLogged == ref && session?.canUndoLog == true
+        let undoCorrection = session?.sets.correction?.ref == ref && session?.canUndoCorrection == true
         return SetRow(m: SetRowModel(parts: SetPart.parts(v, type, unit),
                                      last: lastSet.map { Lift.text($0, type, unit, compact: true).replacingOccurrences(of: "×", with: " × ") } ?? "—",
-                                     done: s.done, current: s.id == next, pr: pr, rpe: s.rpe,
-                                     a11y: "\(ex.name), set \(j + 1), \(Lift.text(v, type, unit)), \(s.done ? "done" : "to do")\(pr ? ", record" : "")"),
-                      onCircle: { tapCircle(exID, s.id) },
-                      onField: { editing = SetEditTarget(exID: exID, setID: s.id, field: $0).unless(open: editing) })
+                                     done: s.done, current: s.id == next && session?.opened == nil, pr: pr, rpe: s.rpe,
+                                     a11y: "\(ex.name), set \(j + 1), \(Lift.text(v, type, unit)), \(s.done ? "done" : "to do")\(pr ? ", record" : "")", undo: undoLog || undoCorrection),
+                      onCircle: { tapCircle(ref) },
+                      onField: { openSet(ref, reps: $0 == .reps) },
+                      onOpen: { openSet(ref) },
+                      onUndo: { if undoLog { session?.undoLog() } else { session?.undoCorrection() } })
             .equatable()
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.rows[s.id] = $0 }
             .onDisappear { frames.rows[s.id] = nil }
@@ -448,12 +523,15 @@ struct WorkoutView: View {
                     .tracking(-0.5)
                     .foregroundStyle(Color.againInk)
                 finishPreview(w)
-                BigButton(title: "Finish workout") { store.ending = .finish }.padding(.top, 12)
+                BigButton(title: "Finish workout") { end(.finish) }.padding(.top, 12)
             }
             .padding(.top, 20)
             .plainRow()
         }
-        BigButton(title: "+ Add exercises", fill: w.exercises.isEmpty ? .accent : .ink) { showAddExercise = true }
+        BigButton(title: "+ Add exercises", fill: w.exercises.isEmpty ? .accent : .ink) {
+            session?.finishTyping()
+            showAddExercise = true
+        }
             .accessibilityLabel("Add exercises")
             .padding(.top, w.exercises.isEmpty ? 14 : 10)
             .plainRow()
@@ -573,13 +651,12 @@ struct WorkoutView: View {
         if args.contains("-demoRest") {
             store.rest.start(seconds: store.settings.restSeconds, anchor: ex.sets[1].id)
         }
-        // A sheet asked for before the screen is up is dropped.
+        // The panel asked for before the screen is up is dropped.
         try? await Task.sleep(for: .seconds(1))
-        if args.contains("-demoEditSet") {
-            editing = SetEditTarget(exID: ex.id, setID: ex.sets[1].id, field: .reps)
-        }
+        if args.contains("-demoEditSet") { openSet(SetRef(exID: ex.id, setID: ex.sets[1].id), reps: true) }
         if args.contains("-demoPad") {
-            editing = SetEditTarget(exID: ex.id, setID: ex.sets[2].id, field: .weight)
+            openSet(SetRef(exID: ex.id, setID: ex.sets[2].id))
+            session?.act { $0.openTyping(.weight) }
         }
     }
     #endif

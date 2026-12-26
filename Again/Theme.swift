@@ -83,6 +83,17 @@ extension Color {
     ]
     /// The heavy plates and the drawings, one colour.
     static let againPlateOne = (fill: dynamic(0x2B2F55, 0xCDD1E4), text: dynamic(0xFFFFFF, 0x1D2142))
+    /// The set opened inside the list: its surface, buttons and 1 pt hairline.
+    static let againSetPanel = dynamic(0xFFEBDE, 0x333851)
+    static let againSetPanelButton = dynamic(0xFFFFFF, 0x454B6B)
+    static let againSetPanelEdge = dynamic(0xC9CBE0, 0x6D7499)
+    /// Plates at rest; `againPlates` while they are being changed.
+    static let againPlateRest = (fill: dynamic(0xA9ACCB, 0x9DA3C4), text: dynamic(0x101447, 0x111327), edge: dynamic(0x73779A, 0x8B91B4))
+    static let againPlateRest25 = dynamic(0xF4CDB0, 0xC9A08A)
+    static let againPlateRest125 = dynamic(0xF8DFCE, 0xB79585)
+    static let againPlateRestPale = (text: dynamic(0x3A1C08, 0x1C0F08), edge: dynamic(0x9A6A4A, 0xB98A70))
+    static let againPlateEdge = (full: dynamic(0x1B1E3D, 0x959DC4), pale: dynamic(0x8A5A3C, 0xC08A68))
+    static let againSteelEdge = dynamic(0x73779A, 0x959DC4)
     /// The edge of the set panel's number boxes and quiet buttons.
     static let againEdge = dynamic(0xC9CBE0, 0x959DC4)
     /// The steel of a bar, top to bottom.

@@ -119,22 +119,6 @@ final class SetDraftTests: XCTestCase {
         XCTAssertEqual(d.text(.seconds), "02:87")
     }
 
-    func testEveryOpeningOfTheEditorIsNew() {
-        // The same id would bring back the closing sheet with the other set's values in it.
-        let ex = UUID(), set = UUID()
-        XCTAssertNotEqual(SetEditTarget(exID: ex, setID: set, field: .reps).id, SetEditTarget(exID: ex, setID: set, field: .reps).id)
-    }
-
-    func testASecondTapOnTheSameSetKeepsItsEditor() {
-        let ex = UUID(), set = UUID()
-        let open = SetEditTarget(exID: ex, setID: set, field: .weight)
-        XCTAssertEqual(SetEditTarget(exID: ex, setID: set, field: .reps).unless(open: open).id, open.id)
-        // Another set, or the same one after closing, opens anew.
-        let other = SetEditTarget(exID: ex, setID: UUID(), field: .reps)
-        XCTAssertEqual(other.unless(open: open).id, other.id)
-        XCTAssertEqual(other.unless(open: nil).id, other.id)
-    }
-
     func testDistanceAndTimeAreBothNeeded() {
         var d = SetDraft(SetEntry(), type: .distanceDuration, unit: .kg)
         d.type("1200", in: .seconds)

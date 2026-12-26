@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The pictures of the "Edit set" panel: the barbell, whose plates can be tapped off, and a small drawing
+// The pictures of the opened set: the barbell, whose plates can be tapped off, and a small drawing
 // for every other kind of exercise.
 
 private let steel = LinearGradient(colors: Color.againSteel, startPoint: .top, endPoint: .bottom)
@@ -15,130 +15,190 @@ func plateRank(_ weight: Double, _ unit: WeightUnit) -> Int {
     return specs.firstIndex { $0.weight == weight } ?? specs.count - 1
 }
 
+/// Where the parts of the barbell sit, for a drawing of this width (design a-spec "Barbell").
+struct BarGeometry: Equatable {
+    struct Plate: Equatable {
+        /// Place in the side's list, heaviest (0) next to the collar.
+        var index: Int
+        var weight: Double
+        var rank: Int
+        /// From the collar outwards to the plate's inner face.
+        var offset: CGFloat
+        var width: CGFloat
+        var height: CGFloat
+    }
+
+    static let height: CGFloat = 86, tall: CGFloat = 82, gap: CGFloat = 1
+    static let collar = CGSize(width: 7, height: 26), sleeve: CGFloat = 14
+    private static let heights: [CGFloat] = [1, 0.86, 0.72, 0.58, 0.48, 0.39, 0.33]
+    private static let widths: [CGFloat] = [24, 23, 22, 21, 18, 19, 22]
+
+    let grip: CGFloat
+    /// The room for plates on one side.
+    let room: CGFloat
+    let plates: [Plate]
+
+    init(plates weights: [Double], unit: WeightUnit, width: CGFloat) {
+        grip = width * 0.18
+        room = max(0, (width - grip) / 2 - Self.collar.width)
+        let ranks = weights.map { plateRank($0, unit) }
+        let wide = ranks.map { Self.widths[min($0, Self.widths.count - 1)] }
+        let gaps = CGFloat(max(0, weights.count - 1)) * Self.gap
+        let total = wide.reduce(0, +)
+        // Narrower only when a side does not fit.
+        let k = total + gaps > room ? max(0, room - gaps) / max(total, 1) : 1
+        var x: CGFloat = 0, out: [Plate] = []
+        for (i, w) in weights.enumerated() {
+            let h = max(24, Self.tall * Self.heights[min(ranks[i], Self.heights.count - 1)])
+            out.append(Plate(index: i, weight: w, rank: ranks[i], offset: x, width: wide[i] * k, height: h))
+            x += wide[i] * k + Self.gap
+        }
+        plates = out
+    }
+
+    /// The centre of a plate on the right half, from the left edge of the drawing.
+    func centre(_ p: Plate, width: CGFloat) -> CGFloat { width / 2 + grip / 2 + Self.collar.width + p.offset + p.width / 2 }
+}
+
 /// The bar seen from the front, the same plates on both ends, the heaviest next to the collars.
 struct BarbellPicture: View {
     let plates: [Double]
     let unit: WeightUnit
-    /// The plates are the nearest below a weight they can't make.
-    let faded: Bool
+    /// The weight is not what the plates make: the drawing steps back.
+    var faded = false
+    /// Strong colours while the plates are being changed.
+    var full = false
     /// Nil: the drawing is one button, and a plate takes no tap of its own.
-    let takeOff: ((Int) -> Void)?
+    var takeOff: ((Int) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var calm
 
     private struct Placed: Identifiable {
         let id: String
-        let index: Int
-        let weight: Double
-        let rank: Int
-        let x, width, height: CGFloat
+        let plate: BarGeometry.Plate
+        let x: CGFloat
         let side: CGFloat
     }
 
-    private static let collar: CGFloat = 10
-
-    /// The size of a full-height plate and of the sleeve, in a drawing this high.
-    private static func sizes(_ h: CGFloat) -> (tall: CGFloat, bore: CGFloat) {
-        let tall = max(20, min(h - 2, 190))
-        return (tall, min(22, tall * 0.2))
+    /// A run of equal plates on one side shares one touch area.
+    private struct Target: Identifiable {
+        let id: String
+        let index: Int
+        let x, width: CGFloat
     }
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, h = g.size.height, cy = h / 2
-            let end: CGFloat = 4, sleeve = w * 0.31, collar = Self.collar
-            let (tall, bore) = Self.sizes(h), shaft = bore * 0.54
-            let inner = end + sleeve + collar, span = w - 2 * inner
+            let w = g.size.width, cy = g.size.height / 2
+            let geo = BarGeometry(plates: plates, unit: unit, width: w)
             ZStack {
-                // The shaft with its knurling.
-                part(w - 2 * inner + 2, shaft, 2).position(x: w / 2, y: cy)
+                part(w, BarGeometry.sleeve, 3).position(x: w / 2, y: cy)
                 Knurling()
-                    .frame(width: span, height: shaft)
+                    .frame(width: max(0, geo.grip - 8), height: 10)
                     .position(x: w / 2, y: cy)
                 ForEach([-1.0, 1.0], id: \.self) { side in
-                    let at = { (x: CGFloat) in side > 0 ? x : w - x }
-                    part(sleeve + 1, bore, 4).position(x: at(w - end - sleeve / 2), y: cy)
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .fill(Color.againSteel[2])
-                        .frame(width: 5, height: bore)
-                        .position(x: at(w - end - 2.5), y: cy)
-                    part(collar, bore * 1.9, 3.5).position(x: at(w - inner + collar / 2), y: cy)
+                    part(BarGeometry.collar.width, BarGeometry.collar.height, 2.5)
+                        .position(x: w / 2 + side * (geo.grip / 2 + BarGeometry.collar.width / 2), y: cy)
                 }
-                ForEach(placed(width: w, sleeve: sleeve, inner: inner, tall: tall)) { p in
-                    plate(p)
-                        .frame(width: p.width, height: p.height)
-                        // A wider and taller target than the plate itself.
-                        .frame(width: p.width + 1.5, height: h)
-                        .contentShape(Rectangle())
-                        .onTapGesture { takeOff?(p.index) }
-                        .allowsHitTesting(takeOff != nil)
+                ForEach(placed(geo, width: w)) { p in
+                    plate(p.plate)
+                        .frame(width: p.plate.width, height: p.plate.height)
                         .position(x: p.x, y: cy)
-                        .transition(.asymmetric(insertion: calm ? .opacity : .offset(x: p.side * 40).combined(with: .opacity),
-                                                removal: .opacity))
+                        .transition(calm ? .identity : .asymmetric(insertion: .offset(x: p.side * 28).combined(with: .opacity),
+                                                                  removal: .opacity))
+                }
+                if let takeOff {
+                    ForEach(targets(geo, width: w)) { t in
+                        Color.clear
+                            .frame(width: t.width, height: g.size.height)
+                            .contentShape(Rectangle())
+                            .onTapGesture { takeOff(t.index) }
+                            .position(x: t.x, y: cy)
+                    }
                 }
             }
-            .animation(.easeOut(duration: 0.25), value: plates)
+            .opacity(faded ? 0.22 : 1)
+            .animation(calm ? nil : .easeOut(duration: 0.28), value: plates)
+            .animation(calm ? nil : .easeInOut(duration: 0.4), value: full)
         }
     }
 
     private func part(_ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: radius).fill(steel).frame(width: max(0, width), height: height)
+        let shape = RoundedRectangle(cornerRadius: radius)
+        return shape.fill(steel).overlay { shape.strokeBorder(Color.againSteelEdge, lineWidth: 1) }
+            .frame(width: max(0, width), height: height)
     }
 
-    private func placed(width: CGFloat, sleeve: CGFloat, inner: CGFloat, tall: CGFloat) -> [Placed] {
-        let specs = BarbellLoad.plates(unit)
-        let ranks = plates.map { p in specs.firstIndex { $0.weight == p } ?? specs.count - 1 }
-        let natural = ranks.reduce(0) { $0 + specs[$1].thickness + 1.5 }
-        let k = min(1, (sleeve - 7 - 2) / max(natural, 1))
-        var out: [Placed] = [], x = inner + 1.5, seen: [Double: Int] = [:]
-        for (i, p) in plates.enumerated() {
-            let spec = specs[ranks[i]], w = spec.thickness * k
-            let n = seen[p, default: 0]
-            seen[p] = n + 1
-            // The right side of the bar, outside the collar; mirrored for the left.
-            let center = width - inner + Self.collar + (x - inner - 1.5) + w / 2
+    private func placed(_ geo: BarGeometry, width: CGFloat) -> [Placed] {
+        var seen: [Double: Int] = [:], out: [Placed] = []
+        for p in geo.plates {
+            let n = seen[p.weight, default: 0]
+            seen[p.weight] = n + 1
+            let x = geo.centre(p, width: width)
             for side in [-1.0, 1.0] {
-                out.append(Placed(id: "\(side)-\(p)-\(n)", index: i, weight: p, rank: ranks[i],
-                                  x: side > 0 ? center : width - center, width: w, height: tall * spec.diameter, side: side))
+                out.append(Placed(id: "\(side)-\(p.weight)-\(n)", plate: p, x: side > 0 ? x : width - x, side: side))
             }
-            x += w + 1.5 * k
         }
         return out
     }
 
-    private func plate(_ p: Placed) -> some View {
+    private func targets(_ geo: BarGeometry, width: CGFloat) -> [Target] {
+        var runs: [[BarGeometry.Plate]] = []
+        for p in geo.plates {
+            if runs.last?.last?.weight == p.weight { runs[runs.count - 1].append(p) } else { runs.append([p]) }
+        }
+        var out: [Target] = [], from = width / 2 + geo.grip / 2
+        for (i, run) in runs.enumerated() {
+            guard let first = run.first, let last = run.last else { continue }
+            let start = geo.centre(first, width: width) - first.width / 2
+            let end = geo.centre(last, width: width) + last.width / 2
+            let x = max(from, start)
+            // At least 48 wide where the next run leaves room.
+            let most = i + 1 < runs.count ? end : width
+            let w = min(max(48, end - start), max(0, most - x))
+            from = x + w
+            for side in [-1.0, 1.0] {
+                let centre = x + w / 2
+                out.append(Target(id: "\(side)-\(i)", index: last.index, x: side > 0 ? centre : width - centre, width: w))
+            }
+        }
+        return out
+    }
+
+    private func plate(_ p: BarGeometry.Plate) -> some View {
+        let pale = p.rank >= 5
+        let rest: (fill: Color, text: Color, edge: Color) = !pale ? Color.againPlateRest
+            : (p.rank == 5 ? Color.againPlateRest25 : Color.againPlateRest125, Color.againPlateRestPale.text, Color.againPlateRestPale.edge)
         let colors = plateColors(p.rank)
+        let fill = full ? colors.fill : rest.fill
+        let text = full ? colors.text : rest.text
+        let edge = !full ? rest.edge : pale ? Color.againPlateEdge.pale : Color.againPlateEdge.full
         let label = localNumbers(Fmt.number(p.weight))
-        let turned = p.width < CGFloat(label.count) * 7.4 + 3
-        let size = max(8, min(13, turned ? min(p.width * 0.8, p.height / CGFloat(label.count) * 1.5) : 13))
-        let shape = RoundedRectangle(cornerRadius: min(6, p.width * 0.3))
-        return shape.fill(colors.fill)
-            .overlay { if p.rank >= 5 { shape.strokeBorder(Color.againMuted, lineWidth: 1) } }
+        let turned = p.width < CGFloat(label.count) * 6.4 + 1
+        let shape = RoundedRectangle(cornerRadius: min(5, p.width * 0.3))
+        return shape.fill(fill)
+            .overlay { shape.strokeBorder(edge, lineWidth: 1) }
             .overlay {
                 Text(label)
-                    .font(.system(size: size, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(colors.text)
+                    .font(.system(size: turned ? max(9, min(15, p.width * 0.8)) : (label.count > 2 ? 11 : 15), weight: .heavy).monospacedDigit())
+                    .foregroundStyle(text)
                     .fixedSize()
-                    .rotationEffect(.degrees(turned ? -90 : 0))
+                    .rotationEffect(.degrees(turned || p.width < 10 ? -90 : 0))
             }
-            .opacity(faded ? 0.25 : 1)
     }
 
     /// Crossed lines where the hands go.
     private struct Knurling: View {
         var body: some View {
             Canvas { ctx, size in
-                for (a, b) in [(0.07, 0.38), (0.47, 0.53), (0.62, 0.93)] {
-                    var part = ctx
-                    part.clip(to: Path(CGRect(x: size.width * a, y: 0, width: size.width * (b - a), height: size.height)))
-                    var lines = Path()
-                    for x in stride(from: size.width * a - size.height, to: size.width * b + size.height, by: 4) {
-                        lines.move(to: CGPoint(x: x, y: 0))
-                        lines.addLine(to: CGPoint(x: x + size.height, y: size.height))
-                        lines.move(to: CGPoint(x: x + size.height, y: 0))
-                        lines.addLine(to: CGPoint(x: x, y: size.height))
-                    }
-                    part.stroke(lines, with: .color(.againSteel[2]), lineWidth: 0.8)
+                var lines = Path()
+                for x in stride(from: -size.height, to: size.width + size.height, by: 4) {
+                    lines.move(to: CGPoint(x: x, y: 0))
+                    lines.addLine(to: CGPoint(x: x + size.height, y: size.height))
+                    lines.move(to: CGPoint(x: x + size.height, y: 0))
+                    lines.addLine(to: CGPoint(x: x, y: size.height))
                 }
+                ctx.clip(to: Path(CGRect(origin: .zero, size: size)))
+                ctx.stroke(lines, with: .color(.againSteel[2]), lineWidth: 0.8)
             }
         }
     }
