@@ -87,7 +87,7 @@ struct WorkoutView: View {
         .onChange(of: store.active) { session?.sync() }
         .onChange(of: store.active.flatMap(nextSet)) { session?.sync() }
         .onChange(of: store.settings.unit) { session?.sync() }
-        .onChange(of: session?.opened?.ref) { ui.reset() }
+        .onChange(of: session?.opened?.ref) { ui.follow(session?.opened?.ref) }
         .onChange(of: scenePhase) { if scenePhase != .active { session?.background() } }
         .onDisappear { session?.background() }
         .sheet(item: $panel, onDismiss: {
@@ -180,9 +180,8 @@ struct WorkoutView: View {
     private func openSet(_ ref: SetRef, reps: Bool = false) {
         guard let session, session.opened?.ref != ref else { return }
         let top = frames.rows[ref.setID]?.minY
-        ui.reset()
         session.open(ref)
-        if reps { ui.extra = .reps }
+        ui.open(ref, reps: reps)
         follow(top)
     }
 

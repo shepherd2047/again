@@ -49,6 +49,22 @@ final class PanelUI {
     var extra: Extra?
     var confirmRemove = false
     @ObservationIgnored let scroller = PanelScroller()
+    /// The set what is out belongs to.
+    @ObservationIgnored private var shown: SetRef?
+
+    /// A set was asked for, with the reps grid if its reps were tapped.
+    func open(_ ref: SetRef, reps: Bool) {
+        reset()
+        shown = ref
+        if reps { extra = .reps }
+    }
+
+    /// The panel is on `ref` now; what was out on another set closes.
+    func follow(_ ref: SetRef?) {
+        guard ref != shown else { return }
+        shown = ref
+        reset()
+    }
 
     func reset() {
         extra = nil

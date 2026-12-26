@@ -98,4 +98,16 @@ final class InlinePanelViewTests: XCTestCase {
         XCTAssertEqual(PanelContent(page: .pick, extra: .more), .plates)
         XCTAssertEqual(PanelContent(page: .type, extra: nil), .keys)
     }
+
+    @MainActor func testTheRepsGridStaysOutForTheSetWhoseRepsWereTapped() {
+        let ui = PanelUI()
+        let first = SetRef(exID: UUID(), setID: UUID())
+        let second = SetRef(exID: first.exID, setID: UUID())
+        ui.follow(first)
+        ui.open(second, reps: true)
+        ui.follow(second) // the screen notices the change afterwards
+        XCTAssertEqual(ui.extra, .reps)
+        ui.follow(first)
+        XCTAssertNil(ui.extra)
+    }
 }
