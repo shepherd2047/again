@@ -96,6 +96,8 @@ final class Store {
     let rest = RestTimer()
     /// Where the rest length of each exercise is kept (`RestLength`).
     @ObservationIgnored var restDefaults = UserDefaults.standard
+    /// Counts lengths picked under the rest row, so the chips redraw.
+    var restChoices = 0
     /// A rest to show: one that runs, or one that ran out.
     var showsRest: Bool { active != nil && (rest.isActive || rest.isOver && settings.restSeconds > 0) }
 

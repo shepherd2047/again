@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 @testable import Again
 
@@ -212,6 +213,15 @@ final class RestTests: XCTestCase {
         store.flushSave()
         let text = try String(contentsOf: dir.appendingPathComponent("again.json"), encoding: .utf8)
         XCTAssertFalse(text.contains("restSeconds.bench"))
+    }
+
+    func testTheChosenChipIsRedrawn() {
+        session.log()
+        var redraw = false
+        withObservationTracking { _ = store.restChoice } onChange: { redraw = true }
+        store.chooseRest(120)
+        XCTAssertTrue(redraw)
+        XCTAssertEqual(store.restChoice, 120)
     }
 
     func testAChoiceDuringARunCountsFromItsStart() {

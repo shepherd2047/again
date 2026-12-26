@@ -524,7 +524,7 @@ struct WorkoutView: View {
                 .font(.text(13).monospacedDigit())
                 .foregroundStyle(Color.againMuted)
                 .padding(.leading, 48)
-                .accessibilityLabel("Rested \(Fmt.spoken(Double(s)))")
+                .accessibilityLabel("Rested \(spokenRest(Double(s)))")
                 .plainRow()
         case .rest:
             restRow

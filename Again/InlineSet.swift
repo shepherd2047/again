@@ -72,6 +72,7 @@ extension Store {
 
     /// The choice shown as taken under the rest row.
     var restChoice: Int {
+        _ = restChoices   // UserDefaults isn't watched; this is what redraws the chips
         guard let ex = restExercise, !leavesExercise(ex.id) else { return Int(rest.initial) }
         return restLength(ex.id)
     }
@@ -80,7 +81,10 @@ extension Store {
     /// Between two exercises it is only that rest.
     func chooseRest(_ seconds: Int) {
         guard let ex = restExercise else { return }
-        if !leavesExercise(ex.id) { RestLength.store(seconds, exerciseKey(ex.name), in: restDefaults) }
+        if !leavesExercise(ex.id) {
+            RestLength.store(seconds, exerciseKey(ex.name), in: restDefaults)
+            restChoices += 1
+        }
         if rest.isActive { rest.setLength(seconds) }
     }
 

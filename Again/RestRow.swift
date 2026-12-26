@@ -12,6 +12,11 @@ enum RestPlates {
     }
 }
 
+/// "1 minute, 30 seconds": `Fmt.spoken` leaves out the seconds.
+func spokenRest(_ seconds: Double) -> String {
+    Duration.seconds(Int(seconds)).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
+}
+
 extension RestTimer {
     /// "1:48" while it runs, "+0:20" after it ran out.
     func clockText(at now: Date) -> String {
@@ -19,8 +24,8 @@ extension RestTimer {
     }
 
     func spokenClock(at now: Date) -> String {
-        if isOver { return "over, \(Fmt.spoken(Double(overFor(at: now)))) ago" }
-        return "\(Fmt.spoken(remaining(at: now).rounded(.up))) left\(isPaused ? ", paused" : "")"
+        if isOver { return "over, \(spokenRest(Double(overFor(at: now)))) ago" }
+        return "\(spokenRest(remaining(at: now).rounded(.up))) left\(isPaused ? ", paused" : "")"
     }
 }
 
@@ -103,7 +108,7 @@ struct RestControls: View {
                             .background(on ? Color.againAccent : .clear, in: shape)
                             .contentShape(shape)
                     }
-                    .accessibilityLabel("Rest \(Fmt.spoken(Double(s)))")
+                    .accessibilityLabel("Rest \(spokenRest(Double(s)))")
                     .accessibilityAddTraits(on ? .isSelected : [])
                     .accessibilityIdentifier("rest-\(s)")
                 }
