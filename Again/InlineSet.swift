@@ -121,7 +121,7 @@ struct InlineSet {
     private let original: StoredValues
     private let opening: SetDraft
     /// The set as this panel last left it.
-    private(set) var left: SetMark
+    fileprivate(set) var left: SetEntry
 
     init(_ ref: SetRef, spec: SetSpec, shown: SetEntry, stored: SetEntry? = nil, bar: Double? = nil) {
         self.ref = ref
@@ -132,7 +132,7 @@ struct InlineSet {
         applied = draft
         opening = draft
         original = StoredValues(stored ?? shown)
-        left = SetMark(stored ?? shown)
+        left = stored ?? shown
         seen = StoredValues(shown)
         plates = panel.plates
         self.bar = panel.bar
@@ -173,7 +173,7 @@ struct InlineSet {
         let step = Step(values: StoredValues(s), applied: applied, bar: bar, plates: plates)
         var wrote = false
         // Changed elsewhere: the steps back no longer fit.
-        if SetMark(s) != left { steps = [] }
+        if SetMark(s) != SetMark(left) { steps = [] }
         for k in fields where panel.draft.text(k) != applied.text(k) {
             var new = s
             guard panel.draft.problem(in: k, changed: true) == nil else {
@@ -191,7 +191,7 @@ struct InlineSet {
             }
             panel.revert(k, to: applied)
         }
-        if wrote { left = SetMark(s) }
+        if wrote { left = s }
         if !repeating, wrote || panel.bar != bar { steps.append(step) }
         // While digits are on screen the drawing may be ahead of the set.
         if !isTyping { (plates, bar) = (panel.plates, panel.bar) }
@@ -201,10 +201,10 @@ struct InlineSet {
     @discardableResult
     mutating func undo(_ s: inout SetEntry) -> Bool {
         finishTyping(&s)
-        if SetMark(s) != left { steps = [] }
+        if SetMark(s) != SetMark(left) { steps = [] }
         guard let step = steps.popLast() else { return false }
         step.values.put(into: &s)
-        left = SetMark(s)
+        left = s
         applied = step.applied
         panel.restore(step.applied, bar: step.bar, plates: step.plates)
         (plates, bar) = (step.plates, step.bar)
@@ -236,7 +236,11 @@ struct InlineSets {
 
     mutating func close(in book: inout some SetBook) {
         finishTyping(in: &book)
-        if let o = opened, o.isCorrection, o.canUndo, book.stored(o.ref) != nil { correction = o }
+        // An RPE given while the panel was on the set is part of what the correction leaves behind.
+        if var o = opened, o.isCorrection, o.canUndo, let s = book.stored(o.ref), SetMark(s) == SetMark(o.left) {
+            o.left = s
+            correction = o
+        }
         opened = nil
     }
 
@@ -267,7 +271,7 @@ struct InlineSets {
 
     /// Undo of the correction the panel has moved off.
     mutating func undoCorrection(in book: inout some SetBook) {
-        guard var c = correction, var s = book.stored(c.ref), SetMark(s) == c.left else { return correction = nil }
+        guard var c = correction, var s = book.stored(c.ref), s == c.left else { return correction = nil }
         let before = s
         c.undo(&s)
         if s != before { book.write(c.ref) { $0 = s } }
@@ -356,7 +360,7 @@ final class LiveSetSession {
     var opened: InlineSet? { sets.opened }
     var isCorrecting: Bool { sets.opened?.isCorrection == true }
     var canUndoCorrection: Bool {
-        sets.correction.map { c in book.stored(c.ref).map { SetMark($0) == c.left } == true } ?? false
+        sets.correction.map { c in book.stored(c.ref) == c.left } ?? false
     }
     /// What Log would store now: the set as shown, with what is typed where that is valid. Empty or
     /// invalid typing is not in it, as Log puts it back.
@@ -391,7 +395,7 @@ final class LiveSetSession {
     /// The logged row can offer Undo: until the next log, while the set is as that log left it.
     var canUndoLog: Bool {
         guard let l = logging, let s = store.set(l.ref.exID, l.ref.setID) else { return false }
-        return SetMark(s) == SetMark(l.left) && s.loggedAt == l.left.loggedAt
+        return s == l.left
     }
 
     /// The set as it was before the log, open again. The rest this log started stops and the one it

@@ -316,6 +316,28 @@ final class InlineSetTests: XCTestCase {
         XCTAssertEqual(entry(0, 1).reps, 6)
     }
 
+    func testNoUndoOfALogOnceAnRPEIsGiven() {
+        start([[set(155, 5), set(155, 5)]])
+        session.log()
+        store.updateSet(ref(0, 0).exID, ref(0, 0).setID) { $0.rpe = 8 }
+        XCTAssertFalse(session.canUndoLog)
+        session.undoLog()
+        XCTAssertTrue(entry(0, 0).done)
+        XCTAssertEqual(entry(0, 0).rpe, 8)
+    }
+
+    func testNoUndoOfACorrectionOnceAnRPEIsGiven() {
+        start([[set(155, 5, done: true), set(155, 5)]])
+        session.open(ref(0, 0))
+        step(.weight, 5)
+        session.backToCurrent()
+        store.updateSet(ref(0, 0).exID, ref(0, 0).setID) { $0.rpe = 8 }
+        let now = entry(0, 0)
+        XCTAssertFalse(session.canUndoCorrection)
+        session.undoCorrection()
+        XCTAssertEqual(entry(0, 0), now)
+    }
+
     func testUndoCorrectionRefusesASetChangedSince() {
         start([[set(155, 5, done: true), set(155, 5)]])
         for change in [{ (s: inout SetEntry) in s.reps = 9 }, { (s: inout SetEntry) in s.done = false }] {
