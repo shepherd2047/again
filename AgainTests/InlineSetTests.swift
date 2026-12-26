@@ -178,7 +178,7 @@ final class InlineSetTests: XCTestCase {
         XCTAssertEqual(text, "155")
     }
 
-    func testMovingFieldsAnotherSetAndBackgroundCommit() {
+    func testMovingFieldsOrToAnotherSetCommits() {
         start([[set(155, 5), set(155, 5)]])
         type("160", in: .weight)
         session.act { $0.openTyping(.reps) }
@@ -187,7 +187,7 @@ final class InlineSetTests: XCTestCase {
         session.open(ref(0, 1))
         XCTAssertEqual(entry(0, 0).reps, 8)
         type("170", in: .weight)
-        session.background()
+        done()
         XCTAssertEqual(entry(0, 1).weightKg, lb(170))
     }
 
@@ -271,6 +271,177 @@ final class InlineSetTests: XCTestCase {
         XCTAssertTrue(entry(0, 1).done)
         XCTAssertFalse(entry(0, 0).done)
         XCTAssertEqual(session.opened?.ref, ref(0, 0))
+    }
+
+    // MARK: Undo of a logging
+
+    func testUndoLogBringsBackTheStoredSetAndTheRestItReplaced() {
+        start([[set(155, 5, done: true), SetEntry(), SetEntry()]])
+        XCTAssertFalse(session.canUndoLog)
+        let first = entry(0, 1), second = entry(0, 2)
+        session.log()
+        let rest = store.rest.saved
+        clock += 1
+        session.log()
+        XCTAssertTrue(session.canUndoLog)
+        session.undoLog()
+        XCTAssertEqual(entry(0, 2), second)
+        XCTAssertNotEqual(entry(0, 1), first)
+        XCTAssertEqual(store.rest.saved, rest)
+        XCTAssertEqual(session.opened?.ref, ref(0, 2))
+        // Only the last one.
+        XCTAssertFalse(session.canUndoLog)
+    }
+
+    func testUndoLogFromTheCircle() {
+        start([[set(155, 5), set(150, 5)]])
+        let before = entry(0, 1)
+        session.logRow(ref(0, 1))
+        session.open(ref(0, 1))
+        session.undoLog()
+        XCTAssertEqual(entry(0, 1), before)
+        XCTAssertNil(store.rest.saved)
+        XCTAssertEqual(session.opened?.ref, ref(0, 1))
+        XCTAssertFalse(session.isCorrecting)
+    }
+
+    func testNoUndoOfALogCorrectedSince() {
+        start([[set(155, 5), set(150, 5)]])
+        session.logRow(ref(0, 1))
+        session.open(ref(0, 1))
+        step(.reps, 1)
+        XCTAssertFalse(session.canUndoLog)
+        session.undoLog()
+        XCTAssertTrue(entry(0, 1).done)
+        XCTAssertEqual(entry(0, 1).reps, 6)
+    }
+
+    func testUndoCorrectionRefusesASetChangedSince() {
+        start([[set(155, 5, done: true), set(155, 5)]])
+        for change in [{ (s: inout SetEntry) in s.reps = 9 }, { (s: inout SetEntry) in s.done = false }] {
+            session.open(ref(0, 0))
+            step(.weight, 5)
+            session.backToCurrent()
+            store.updateSet(ref(0, 0).exID, ref(0, 0).setID, change)
+            let now = entry(0, 0)
+            XCTAssertFalse(session.canUndoCorrection)
+            session.undoCorrection()
+            XCTAssertEqual(entry(0, 0), now)
+            store.updateSet(ref(0, 0).exID, ref(0, 0).setID) { $0.done = true }
+            session.sync()
+        }
+    }
+
+    // MARK: Rounding, background, settling
+
+    func testBackAtTheOpeningTextStoresTheOriginalNumber() {
+        store.settings.unit = .kg
+        start([[set(155, 5)]])
+        let pounds = entry(0, 0)
+        step(.weight, 2.5)
+        step(.weight, -2.5)
+        XCTAssertEqual(entry(0, 0).weightKg, pounds.weightKg)
+
+        store.settings.unit = .lb
+        start([[SetEntry(weightKg: 70, reps: 5)]])
+        step(.weight, 5)
+        step(.weight, -5)
+        XCTAssertEqual(entry(0, 0).weightKg, 70)
+        step(.reps, 1)
+        XCTAssertEqual(entry(0, 0).weightKg, 70)
+    }
+
+    func testBackgroundKeepsTypedTextInMemoryOnly() {
+        start([[set(155, 5, done: true), set(155, 5)]])
+        for i in [1, 0] {
+            session.open(ref(0, i))
+            let before = entry(0, i)
+            type("225", in: .weight)
+            session.background()
+            session.sync()
+            XCTAssertEqual(entry(0, i), before)
+            XCTAssertEqual(text, "225")
+        }
+    }
+
+    func testSettlingAppliesValidTypingAndBlocksOnInvalid() {
+        start([[set(155, 5)]])
+        type("0", in: .reps)
+        XCTAssertEqual(session.settleTyping(), "Enter at least 1 rep.")
+        XCTAssertEqual(entry(0, 0).reps, 5)
+        XCTAssertEqual(session.opened?.panel.text(.reps), "0")
+        session.press(.delete)
+        session.press(.digit(8))
+        XCTAssertNil(session.settleTyping())
+        XCTAssertEqual(entry(0, 0).reps, 8)
+
+        var (edit, inline, spec) = history([set(155, 5, done: true)])
+        let ex = edit.workout.exercises[0]
+        inline.open(SetRef(exID: ex.id, setID: ex.sets[0].id), spec: spec, in: &edit)
+        inline.act(in: &edit) { $0.openTyping(.reps) }
+        inline.press(.digit(0))
+        XCTAssertNotNil(inline.settleTyping(in: &edit))
+        inline.press(.delete)
+        inline.press(.digit(3))
+        XCTAssertNil(inline.settleTyping(in: &edit))
+        XCTAssertEqual(edit.result.exercises[0].sets[0].reps, 3)
+    }
+
+    func testUndoLogLeavesALaterRestAlone() {
+        start([[set(155, 5), set(155, 5), set(155, 5)]])
+        session.log()
+        clock += 1
+        session.log()
+        store.rest.skip()
+        session.undoLog()
+        XCTAssertNil(store.rest.saved)
+
+        session.log()
+        store.rest.start(seconds: 30, anchor: ref(0, 0).setID)
+        let mine = store.rest.saved
+        session.undoLog()
+        XCTAssertEqual(store.rest.saved, mine)
+        XCTAssertFalse(entry(0, 1).done)
+    }
+
+    func testNoUndoOfALogTakenBackElsewhere() {
+        start([[set(155, 5), set(155, 5)]])
+        session.log()
+        store.markIncomplete(ref(0, 0).exID, ref(0, 0).setID)
+        XCTAssertFalse(session.canUndoLog)
+    }
+
+    // MARK: The label says what is logged
+
+    func testEmptiedTypingIsNeverLoggedAsTheOldValue() {
+        start([[set(155, 5), set(155, 5)]])
+        type("1", in: .reps)
+        erase(1)
+        XCTAssertEqual(session.logLabel, "Log")
+        XCTAssertEqual(session.logProblem, "Enter at least 1 rep.")
+        XCTAssertEqual(session.log(), .invalid(.reps, "Enter at least 1 rep."))
+        XCTAssertEqual(session.logRow(ref(0, 0)), .invalid(.reps, "Enter at least 1 rep."))
+        XCTAssertFalse(entry(0, 0).done)
+        XCTAssertEqual(session.opened?.panel.page, .type)
+        session.press(.digit(3))
+        XCTAssertEqual(session.logLabel, "Log 155 lb × 3")
+        XCTAssertEqual(session.log(), .logged)
+        XCTAssertEqual(entry(0, 0).reps, 3)
+    }
+
+    func testInvalidTimeIsNotLogged() throws {
+        start([[SetEntry(seconds: 60)]], names: [try exercise(.duration)])
+        type("75", in: .seconds)
+        XCTAssertEqual(session.log(), .invalid(.seconds, "Seconds must be 00–59."))
+        XCTAssertFalse(entry(0, 0).done)
+    }
+
+    func testWithNothingToFallBackOnLogIsOffWithTheReason() {
+        start([[SetEntry(weightKg: lb(100))]])
+        XCTAssertEqual(session.logLabel, "Log 100 lb")
+        XCTAssertEqual(session.logProblem, "Enter at least 1 rep.")
+        XCTAssertEqual(session.log(), .missing(.reps))
+        XCTAssertFalse(entry(0, 0).done)
     }
 
     // MARK: 5. Correcting

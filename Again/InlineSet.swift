@@ -13,6 +13,24 @@ struct StoredValues: Equatable {
     init(_ s: SetEntry) { (weightKg, reps, seconds, distanceM) = (s.weightKg, s.reps, s.seconds, s.distanceM) }
 
     func put(into s: inout SetEntry) { (s.weightKg, s.reps, s.seconds, s.distanceM) = (weightKg, reps, seconds, distanceM) }
+
+    /// One field as it was, when there was a value: not the number its rounded text converts to.
+    func put(_ k: FieldKind, into s: inout SetEntry) {
+        switch k {
+        case .weight: s.weightKg = weightKg ?? s.weightKg
+        case .reps: s.reps = reps ?? s.reps
+        case .seconds: s.seconds = seconds ?? s.seconds
+        case .distance: s.distanceM = distanceM ?? s.distanceM
+        }
+    }
+}
+
+/// How a change left a set. Undo is offered only while it is still like that.
+struct SetMark: Equatable {
+    var values: StoredValues
+    var done: Bool
+
+    init(_ s: SetEntry) { (values, done) = (StoredValues(s), s.done) }
 }
 
 /// What the panel of an exercise needs to know.
@@ -99,20 +117,35 @@ struct InlineSet {
     private var plates: [Double]
     private var bar: Double
     private var steps: [Step] = []
+    /// The set as stored, and its text, when the panel opened on it.
+    private let original: StoredValues
+    private let opening: SetDraft
+    /// The set as this panel last left it.
+    private(set) var left: SetMark
 
-    init(_ ref: SetRef, spec: SetSpec, shown: SetEntry, bar: Double? = nil) {
+    init(_ ref: SetRef, spec: SetSpec, shown: SetEntry, stored: SetEntry? = nil, bar: Double? = nil) {
         self.ref = ref
         self.spec = spec
         isCorrection = shown.done
         let draft = SetDraft(shown, type: spec.type, unit: spec.unit)
         panel = SetPanelState(draft: draft, kind: spec.kind, bar: bar)
         applied = draft
+        opening = draft
+        original = StoredValues(stored ?? shown)
+        left = SetMark(stored ?? shown)
         seen = StoredValues(shown)
         plates = panel.plates
         self.bar = panel.bar
     }
 
     var canUndo: Bool { !steps.isEmpty }
+    /// Typed text the set can't take, and why.
+    var invalidTyping: (field: FieldKind, message: String)? {
+        for k in panel.fields where panel.text(k) != applied.text(k) {
+            if let m = panel.draft.problem(in: k, changed: true) { return (k, m) }
+        }
+        return nil
+    }
     /// Something on screen the set has not taken yet.
     var isTyping: Bool { panel.draft != applied }
 
@@ -139,6 +172,8 @@ struct InlineSet {
     private mutating func commit(_ s: inout SetEntry, _ fields: [FieldKind], repeating: Bool) {
         let step = Step(values: StoredValues(s), applied: applied, bar: bar, plates: plates)
         var wrote = false
+        // Changed elsewhere: the steps back no longer fit.
+        if SetMark(s) != left { steps = [] }
         for k in fields where panel.draft.text(k) != applied.text(k) {
             var new = s
             guard panel.draft.problem(in: k, changed: true) == nil else {
@@ -149,12 +184,14 @@ struct InlineSet {
             // The value's own spelling: "155." is 155.
             let kept = SetDraft(new, type: spec.type, unit: spec.unit)
             if kept.text(k) != applied.text(k) {
+                if kept.text(k) == opening.text(k) { original.put(k, into: &new) }
                 s = new
                 applied.copy(k, from: kept)
                 wrote = true
             }
             panel.revert(k, to: applied)
         }
+        if wrote { left = SetMark(s) }
         if !repeating, wrote || panel.bar != bar { steps.append(step) }
         // While digits are on screen the drawing may be ahead of the set.
         if !isTyping { (plates, bar) = (panel.plates, panel.bar) }
@@ -164,8 +201,10 @@ struct InlineSet {
     @discardableResult
     mutating func undo(_ s: inout SetEntry) -> Bool {
         finishTyping(&s)
+        if SetMark(s) != left { steps = [] }
         guard let step = steps.popLast() else { return false }
         step.values.put(into: &s)
+        left = SetMark(s)
         applied = step.applied
         panel.restore(step.applied, bar: step.bar, plates: step.plates)
         (plates, bar) = (step.plates, step.bar)
@@ -191,7 +230,7 @@ struct InlineSets {
             correction = nil
         } else {
             let bar = spec.kind == .barbell ? BarChoice.weight(spec.exerciseKey, spec.unit, in: defaults) : nil
-            opened = InlineSet(ref, spec: spec, shown: shown, bar: bar)
+            opened = InlineSet(ref, spec: spec, shown: shown, stored: book.stored(ref), bar: bar)
         }
     }
 
@@ -209,6 +248,14 @@ struct InlineSets {
 
     mutating func press(_ key: SetPanelState.Key) { opened?.press(key) }
 
+    /// Before Finish, Discard or Save: what is typed is applied, unless it can't be, and then this says
+    /// why and leaves it on the keys.
+    mutating func settleTyping(in book: inout some SetBook) -> String? {
+        if let bad = opened?.invalidTyping { return bad.message }
+        finishTyping(in: &book)
+        return nil
+    }
+
     @discardableResult
     mutating func act<T>(in book: inout some SetBook, repeating: Bool = false, _ body: (inout SetPanelState) -> T) -> T? {
         change(in: &book) { $0.act(&$1, repeating: repeating, body) }
@@ -220,7 +267,7 @@ struct InlineSets {
 
     /// Undo of the correction the panel has moved off.
     mutating func undoCorrection(in book: inout some SetBook) {
-        guard var c = correction, var s = book.stored(c.ref) else { return correction = nil }
+        guard var c = correction, var s = book.stored(c.ref), SetMark(s) == c.left else { return correction = nil }
         let before = s
         c.undo(&s)
         if s != before { book.write(c.ref) { $0 = s } }
@@ -267,17 +314,30 @@ final class LiveSetSession {
         case logged
         /// A value is missing: the keys are now open on it.
         case missing(FieldKind)
+        /// What is typed can't be logged: nothing was, and the keys stay.
+        case invalid(FieldKind, String)
         /// Too soon after the last tap, or nothing to log here.
         case ignored
     }
 
     static let tapGuard: TimeInterval = 0.7
 
+    /// What Undo of a logging puts back.
+    private struct Logging {
+        var ref: SetRef
+        var before: SetEntry
+        var left: SetEntry
+        /// The rest that ran before it.
+        var rest: RestTimer.Saved?
+        var startedRest: Bool
+    }
+
     private(set) var sets = InlineSets()
     /// While correcting: the set "Back to set N" returns to.
     private(set) var home: SetRef?
     /// The set logged last, for the Undo on its row.
     private(set) var lastLogged: SetRef?
+    private var logging: Logging?
     @ObservationIgnored private var tapped: Date?
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let history: LiveHistoryCache
@@ -295,18 +355,65 @@ final class LiveSetSession {
 
     var opened: InlineSet? { sets.opened }
     var isCorrecting: Bool { sets.opened?.isCorrection == true }
-    var canUndoCorrection: Bool { sets.correction != nil }
-    /// "Log 155 lb × 5".
-    var logLabel: String {
-        ["Log", opened?.panel.valueText ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+    var canUndoCorrection: Bool {
+        sets.correction.map { c in book.stored(c.ref).map { SetMark($0) == c.left } == true } ?? false
     }
-    /// The value Log still needs, from what is on screen.
-    var missing: FieldKind? {
+    /// What Log would store now: the set as shown, with what is typed where that is valid. Empty or
+    /// invalid typing is not in it, as Log puts it back.
+    private var outcome: SetEntry? {
         guard let o = opened, !o.isCorrection, var s = book.shown(o.ref) else { return nil }
         for k in o.panel.fields where o.panel.text(k) != o.applied.text(k) && o.panel.draft.problem(in: k, changed: true) == nil {
             o.panel.draft.write(k, to: &s)
         }
+        return s
+    }
+
+    /// "Log 155 lb × 5": exactly what a tap would store, also while something else is on the keys.
+    var logLabel: String {
+        guard let o = opened, o.invalidTyping == nil, let s = outcome else { return "Log" }
+        let values = SetPanelState(draft: SetDraft(s, type: o.spec.type, unit: o.spec.unit), kind: o.spec.kind).valueText
+        return ["Log", values].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// The value Log still needs.
+    var missing: FieldKind? {
+        guard let o = opened, let s = outcome else { return nil }
         return Lift.missingField(s, o.spec.type)
+    }
+
+    /// Why Log is off: "Enter at least 1 rep.".
+    var logProblem: String? {
+        if let o = opened, !o.isCorrection, let bad = o.invalidTyping { return bad.message }
+        guard let o = opened, let s = outcome, let k = missing else { return nil }
+        return SetDraft(s, type: o.spec.type, unit: o.spec.unit).problem(in: k, changed: false)
+    }
+
+    /// The logged row can offer Undo: until the next log, while the set is as that log left it.
+    var canUndoLog: Bool {
+        guard let l = logging, let s = store.set(l.ref.exID, l.ref.setID) else { return false }
+        return SetMark(s) == SetMark(l.left) && s.loggedAt == l.left.loggedAt
+    }
+
+    /// The set as it was before the log, open again. The rest this log started stops and the one it
+    /// replaced comes back; a rest skipped or started since is left alone.
+    func undoLog() {
+        finishTyping()
+        guard canUndoLog, let l = logging else {
+            logging = nil
+            lastLogged = nil
+            return
+        }
+        if opened?.ref == l.ref { sets.drop() }
+        if sets.correction?.ref == l.ref { sets.forgetCorrection() }
+        store.updateSet(l.ref.exID, l.ref.setID) { $0 = l.before }
+        if l.startedRest, store.rest.anchor == l.ref.setID {
+            store.rest.stopIfAnchored(l.ref.setID)
+            store.rest.restore(l.rest)
+        }
+        logging = nil
+        lastLogged = nil
+        open(l.ref)
+        store.flushSave(wait: false)
     }
 
     /// Keeps the panel on the current set; call when the workout changes under it.
@@ -374,7 +481,7 @@ final class LiveSetSession {
         return out
     }
 
-    /// Done, closing the keys, and the app going to the background.
+    /// Done and closing the keys.
     func finishTyping() {
         var b = book
         let logged = isCorrecting ? opened.flatMap { b.stored($0.ref) } : nil
@@ -382,9 +489,17 @@ final class LiveSetSession {
         saveIfCorrected(logged)
     }
 
-    func background() {
-        finishTyping()
-        store.flushSave(wait: false)
+    /// The app leaving: what is applied goes to disk. Typed text stays on the keys, in memory only.
+    func background() { store.flushSave(wait: true) }
+
+    /// Call before Finish and Discard: nil when nothing stands in the way, else why the typed text
+    /// can't be applied.
+    func settleTyping() -> String? {
+        var b = book
+        let logged = isCorrecting ? opened.flatMap { b.stored($0.ref) } : nil
+        let problem = sets.settleTyping(in: &b)
+        saveIfCorrected(logged)
+        return problem
     }
 
     func undo() {
@@ -416,6 +531,7 @@ final class LiveSetSession {
     @discardableResult
     func logRow(_ ref: SetRef) -> LogResult {
         guard store.set(ref.exID, ref.setID)?.done == false else { return .ignored }
+        if let o = opened, o.ref == ref, let bad = o.invalidTyping { return .invalid(bad.field, bad.message) }
         finishTyping()
         guard let v = book.shown(ref) else { return .ignored }
         if let missing = Lift.missingField(v, store.logType(ex: ref.exID)) {
@@ -426,7 +542,11 @@ final class LiveSetSession {
         var b = book
         // Before the set is logged, so that it doesn't count as a correction.
         sets.close(in: &b)
+        guard let before = store.set(ref.exID, ref.setID) else { return .ignored }
+        let rest = store.rest.saved, resting = store.settings.restSeconds > 0
         guard store.logShown(ref, as: v) else { return .ignored }
+        logging = Logging(ref: ref, before: before, left: store.set(ref.exID, ref.setID) ?? before, rest: rest,
+                          startedRest: resting)
         tapped = now()
         lastLogged = ref
         home = nil
