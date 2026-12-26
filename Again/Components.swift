@@ -268,17 +268,15 @@ struct SheetTextButton: View {
 /// "PR", "+1": what got better, on apricot.
 struct PeachTag: View {
     let text: String
-    /// On the apricot row, where in the dark it swaps its two colours to stand out.
-    var onRow = false
     var body: some View {
         Text(text)
             .font(.text(12, .bold).monospacedDigit())
-            .foregroundStyle(onRow ? Color.againRowTagInk : .againPeachInk)
+            .foregroundStyle(Color.againPeachInk)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 8)
             .frame(minHeight: 22)
-            .background(onRow ? Color.againRowTag : .againPeach, in: Capsule())
+            .background(Color.againPeach, in: Capsule())
     }
 }
 

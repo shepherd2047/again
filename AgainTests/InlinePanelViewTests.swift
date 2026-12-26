@@ -5,15 +5,17 @@ import XCTest
 final class InlinePanelViewTests: XCTestCase {
     // MARK: Plates
 
-    /// The picture at 375 wide: 375 less the panel's margins of 12 and its sides of 10.
-    func testFiveFortyFivesFitAtFullWidthAt375() {
-        let width: CGFloat = 375 - 2 * 12 - 2 * 10
+    /// The picture at 375 wide: the bar runs the card's full width, 375 less its margins of 12.
+    func testFourFortyFivesFitAtFullWidthAndFiveStayOnTheBarAt375() {
+        let width: CGFloat = 375 - 2 * 12
+        let four = BarGeometry(plates: Array(repeating: 45, count: 4), unit: .lb, width: width)
+        XCTAssertEqual(four.plates.map(\.width), Array(repeating: 24, count: 4))
+        XCTAssertEqual(four.plates.map(\.height), Array(repeating: 82, count: 4))
+        XCTAssertEqual(four.grip, width * 0.3, accuracy: 0.001)
         let geo = BarGeometry(plates: Array(repeating: 45, count: 5), unit: .lb, width: width)
-        XCTAssertEqual(geo.plates.map(\.width), Array(repeating: 24, count: 5))
-        XCTAssertEqual(geo.plates.map(\.height), Array(repeating: 82, count: 5))
-        XCTAssertEqual(geo.grip, width * 0.18, accuracy: 0.001)
+        XCTAssertGreaterThan(geo.plates[0].width, 21)
         let last = geo.plates[4]
-        XCTAssertLessThanOrEqual(geo.centre(last, width: width) + last.width / 2, width)
+        XCTAssertLessThanOrEqual(geo.centre(last, width: width) + last.width / 2, width + 0.001)
     }
 
     func testPlatesNarrowOnlyWhenASideDoesNotFit() {
@@ -25,12 +27,32 @@ final class InlinePanelViewTests: XCTestCase {
 
     func testPlateSizesByRank() {
         let lb = BarGeometry(plates: [45, 35, 25, 10, 5, 2.5, 1.25], unit: .lb, width: 700)
-        XCTAssertEqual(lb.plates.map(\.width), [24, 23, 22, 21, 18, 19, 22])
-        XCTAssertEqual(lb.plates.map { ($0.height * 10).rounded() / 10 }, [82, 70.5, 59, 47.6, 39.4, 32, 27.1])
+        XCTAssertEqual(lb.plates.map(\.width), [24, 23, 22, 21, 19, 16, 16])
+        XCTAssertEqual(lb.plates.map { ($0.height * 10).rounded() / 10 }, [82, 72.2, 64, 56.6, 50, 36.1, 29.5])
         // Kilograms by rank; the smallest stays at least 24 high.
         let kg = BarGeometry(plates: [25, 0.5], unit: .kg, width: 700)
         XCTAssertEqual(kg.plates.map(\.rank), [0, 7])
-        XCTAssertEqual(kg.plates[1].height, 27.06, accuracy: 0.01)
+        XCTAssertEqual(kg.plates[1].height, 29.52, accuracy: 0.01)
+    }
+
+    // MARK: Values side by side
+
+    func testShortValuesShareTheCardTheFirstAlittleWider() throws {
+        let w = try XCTUnwrap(CardFit.columns(numbers: [50, 25], in: 338))
+        XCTAssertEqual(w[0] / w[1], 1.32, accuracy: 0.001)
+        XCTAssertEqual(w.reduce(0, +), 338 + 2 * CardFit.bleed - 1, accuracy: 0.001)
+    }
+
+    func testALongValueTakesRoomFromTheOtherThenShrinks() throws {
+        let wide = try XCTUnwrap(CardFit.columns(numbers: [140, 25], in: 338))
+        XCTAssertGreaterThanOrEqual(wide[0] - 2 * CardFit.step, 140)
+        let tight = try XCTUnwrap(CardFit.columns(numbers: [130, 25], in: 264))
+        XCTAssertGreaterThanOrEqual((tight[0] - 2 * CardFit.step) / 130, CardFit.least)
+    }
+
+    func testValuesTooWideForOneRowGoOnTwo() {
+        XCTAssertNil(CardFit.columns(numbers: [130, 110], in: 264))
+        XCTAssertEqual(CardFit.columns(numbers: [400], in: 264)?.count, 1)
     }
 
     // MARK: Scroll rule
@@ -53,28 +75,24 @@ final class InlinePanelViewTests: XCTestCase {
         PanelContext(mode: mode, number: 2, count: 3, lastTime: last, rpe: rpe, problem: problem)
     }
 
-    func testCaption() {
-        XCTAssertEqual(PanelText.caption(context(.toDo(number: 2))), "Set 2 of 3")
-        XCTAssertEqual(PanelText.caption(context(.toDo(number: 2), rpe: 8)), "Set 2 of 3 · RPE 8")
+    func testHeader() {
+        XCTAssertEqual(PanelText.caption(context(.toDo(number: 2))), "")
         XCTAssertEqual(PanelText.caption(context(.correcting(number: 1, back: 3))), "Correcting set 1")
         let last = SetEntry(weightKg: WeightUnit.lb.toKg(150), reps: 5, done: true)
-        XCTAssertEqual(PanelText.trailing(context(.toDo(number: 2), last: last), type: .weightReps, unit: .lb), "Last time 150 × 5")
+        XCTAssertEqual(PanelText.trailing(context(.toDo(number: 2), last: last), type: .weightReps, unit: .lb), "150 × 5")
         XCTAssertEqual(PanelText.trailing(context(.correcting(number: 1, back: 3)), type: .weightReps, unit: .lb), "Already logged")
+        XCTAssertEqual(PanelText.spokenHeader(context(.toDo(number: 2), rpe: 8, last: last), type: .weightReps, unit: .lb),
+                       "Set 2 of 3, RPE 8, last time 150 × 5")
     }
 
     func testPrimaryButton() {
-        XCTAssertEqual(PanelText.primary(context(.toDo(number: 2)), value: "155 lb × 5"), "Log 155 lb × 5")
-        XCTAssertEqual(PanelText.primary(context(.toDo(number: 2), problem: "Enter at least 1 rep."), value: "155 lb"), "Enter at least 1 rep.")
-        XCTAssertEqual(PanelText.primary(context(.correcting(number: 1, back: 3)), value: ""), "Back to set 3")
-        XCTAssertEqual(PanelText.primary(context(.correcting(number: 1, back: nil)), value: ""), "Done")
-        XCTAssertEqual(PanelText.primary(context(.history), value: "155 lb × 5"), "Done")
-    }
-
-    func testTheSmallLineShowsOnlyWhileARestRuns() {
-        XCTAssertNil(PanelText.whenDone(context(.toDo(number: 2)), resting: false))
-        XCTAssertEqual(PanelText.whenDone(context(.toDo(number: 3)), resting: true), "set 3, when done")
-        XCTAssertNil(PanelText.whenDone(context(.correcting(number: 1, back: 3)), resting: true))
-        XCTAssertNil(PanelText.whenDone(context(.history), resting: true))
+        XCTAssertEqual(PanelText.primary(context(.toDo(number: 2))), "Log")
+        XCTAssertEqual(PanelText.spokenPrimary(context(.toDo(number: 2)), value: "155 lb × 5"), "Log 155 lb × 5")
+        XCTAssertEqual(PanelText.primary(context(.toDo(number: 2), problem: "Enter at least 1 rep.")), "Enter at least 1 rep.")
+        XCTAssertEqual(PanelText.spokenPrimary(context(.toDo(number: 2), problem: "Enter at least 1 rep."), value: "155 lb"), "Enter at least 1 rep.")
+        XCTAssertEqual(PanelText.primary(context(.correcting(number: 1, back: 3))), "Back to set 3")
+        XCTAssertEqual(PanelText.primary(context(.correcting(number: 1, back: nil))), "Done")
+        XCTAssertEqual(PanelText.primary(context(.history)), "Done")
     }
 
     func testValues() {
@@ -83,8 +101,6 @@ final class InlinePanelViewTests: XCTestCase {
         XCTAssertEqual(PanelText.value(.weight, text: "", kind: .barbell), "–")
         XCTAssertEqual(PanelText.unit(.weight, kind: .assisted, unit: .lb), "lb assist")
         XCTAssertEqual(PanelText.unit(.weight, kind: .dumbbell, unit: .kg), "kg each")
-        XCTAssertEqual(PanelText.step(.seconds, up: false, by: 15), "−15s")
-        XCTAssertEqual(PanelText.step(.weight, up: true, by: 5), "+5")
     }
 
     func testPlateToast() {

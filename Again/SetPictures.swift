@@ -3,19 +3,12 @@ import SwiftUI
 // The pictures of the opened set: the barbell, whose plates can be tapped off, and a small drawing
 // for every other kind of exercise.
 
-private let steel = LinearGradient(colors: Color.againSteel, startPoint: .top, endPoint: .bottom)
-
-/// One colour for the heavy plates; 2.5 and smaller keep their own pale ones, with an edge.
-func plateColors(_ rank: Int) -> (fill: Color, text: Color) {
-    rank < 5 ? Color.againPlateOne : Color.againPlates[rank]
-}
-
 func plateRank(_ weight: Double, _ unit: WeightUnit) -> Int {
     let specs = BarbellLoad.plates(unit)
     return specs.firstIndex { $0.weight == weight } ?? specs.count - 1
 }
 
-/// Where the parts of the barbell sit, for a drawing of this width (design a-spec "Barbell").
+/// Where the parts of the barbell sit, for a drawing of this width.
 struct BarGeometry: Equatable {
     struct Plate: Equatable {
         /// Place in the side's list, heaviest (0) next to the collar.
@@ -28,10 +21,10 @@ struct BarGeometry: Equatable {
         var height: CGFloat
     }
 
-    static let height: CGFloat = 86, tall: CGFloat = 82, gap: CGFloat = 1
-    static let collar = CGSize(width: 7, height: 26), sleeve: CGFloat = 14
-    private static let heights: [CGFloat] = [1, 0.86, 0.72, 0.58, 0.48, 0.39, 0.33]
-    private static let widths: [CGFloat] = [24, 23, 22, 21, 18, 19, 22]
+    static let height: CGFloat = 84, tall: CGFloat = 82, gap: CGFloat = 2
+    static let collar = CGSize(width: 5, height: 24), bar: CGFloat = 6
+    private static let heights: [CGFloat] = [1, 0.88, 0.78, 0.69, 0.61, 0.44, 0.36]
+    private static let widths: [CGFloat] = [24, 23, 22, 21, 19, 16, 16]
 
     let grip: CGFloat
     /// The room for plates on one side.
@@ -39,7 +32,7 @@ struct BarGeometry: Equatable {
     let plates: [Plate]
 
     init(plates weights: [Double], unit: WeightUnit, width: CGFloat) {
-        grip = width * 0.18
+        grip = width * 0.3
         room = max(0, (width - grip) / 2 - Self.collar.width)
         let ranks = weights.map { plateRank($0, unit) }
         let wide = ranks.map { Self.widths[min($0, Self.widths.count - 1)] }
@@ -66,8 +59,6 @@ struct BarbellPicture: View {
     let unit: WeightUnit
     /// The weight is not what the plates make: the drawing steps back.
     var faded = false
-    /// Strong colours while the plates are being changed.
-    var full = false
     /// Nil: the drawing is one button, and a plate takes no tap of its own.
     var takeOff: ((Int) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -91,12 +82,12 @@ struct BarbellPicture: View {
             let w = g.size.width, cy = g.size.height / 2
             let geo = BarGeometry(plates: plates, unit: unit, width: w)
             ZStack {
-                part(w, BarGeometry.sleeve, 3).position(x: w / 2, y: cy)
-                Knurling()
-                    .frame(width: max(0, geo.grip - 8), height: 10)
+                Rectangle().fill(Color.againBar)
+                    .frame(width: w, height: BarGeometry.bar)
                     .position(x: w / 2, y: cy)
                 ForEach([-1.0, 1.0], id: \.self) { side in
-                    part(BarGeometry.collar.width, BarGeometry.collar.height, 2.5)
+                    RoundedRectangle(cornerRadius: BarGeometry.collar.width / 4).fill(Color.againBar)
+                        .frame(width: BarGeometry.collar.width, height: BarGeometry.collar.height)
                         .position(x: w / 2 + side * (geo.grip / 2 + BarGeometry.collar.width / 2), y: cy)
                 }
                 ForEach(placed(geo, width: w)) { p in
@@ -118,14 +109,7 @@ struct BarbellPicture: View {
             }
             .opacity(faded ? 0.22 : 1)
             .animation(calm ? nil : .easeOut(duration: 0.28), value: plates)
-            .animation(calm ? nil : .easeInOut(duration: 0.4), value: full)
         }
-    }
-
-    private func part(_ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius)
-        return shape.fill(steel).overlay { shape.strokeBorder(Color.againSteelEdge, lineWidth: 1) }
-            .frame(width: max(0, width), height: height)
     }
 
     private func placed(_ geo: BarGeometry, width: CGFloat) -> [Placed] {
@@ -164,74 +148,45 @@ struct BarbellPicture: View {
         return out
     }
 
+    /// Solid, the size and the number tell them apart. A number too wide for its plate stands on end.
     private func plate(_ p: BarGeometry.Plate) -> some View {
-        let pale = p.rank >= 5
-        let rest: (fill: Color, text: Color, edge: Color) = !pale ? Color.againPlateRest
-            : (p.rank == 5 ? Color.againPlateRest25 : Color.againPlateRest125, Color.againPlateRestPale.text, Color.againPlateRestPale.edge)
-        let colors = plateColors(p.rank)
-        let fill = full ? colors.fill : rest.fill
-        let text = full ? colors.text : rest.text
-        let edge = !full ? rest.edge : pale ? Color.againPlateEdge.pale : Color.againPlateEdge.full
         let label = localNumbers(Fmt.number(p.weight))
-        let turned = p.width < CGFloat(label.count) * 6.4 + 1
-        let shape = RoundedRectangle(cornerRadius: min(5, p.width * 0.3))
-        return shape.fill(fill)
-            .overlay { shape.strokeBorder(edge, lineWidth: 1) }
+        var size: CGFloat = p.rank >= 5 ? 9 : p.rank == 4 ? 13 : 14
+        let turned = CGFloat(label.count) * size * 0.6 > p.width
+        if turned { size = max(8, min(size, p.width * 0.7)) }
+        return RoundedRectangle(cornerRadius: p.width / 4).fill(Color.againAccent)
             .overlay {
                 Text(label)
-                    .font(.system(size: turned ? max(9, min(15, p.width * 0.8)) : (label.count > 2 ? 11 : 15), weight: .heavy).monospacedDigit())
-                    .foregroundStyle(text)
+                    .font(.system(size: size, weight: .bold).monospacedDigit())
+                    .foregroundStyle(Color.againSetPanel)
                     .fixedSize()
-                    .rotationEffect(.degrees(turned || p.width < 10 ? -90 : 0))
+                    .rotationEffect(.degrees(turned ? -90 : 0))
             }
-    }
-
-    /// Crossed lines where the hands go.
-    private struct Knurling: View {
-        var body: some View {
-            Canvas { ctx, size in
-                var lines = Path()
-                for x in stride(from: -size.height, to: size.width + size.height, by: 4) {
-                    lines.move(to: CGPoint(x: x, y: 0))
-                    lines.addLine(to: CGPoint(x: x + size.height, y: size.height))
-                    lines.move(to: CGPoint(x: x + size.height, y: 0))
-                    lines.addLine(to: CGPoint(x: x, y: size.height))
-                }
-                ctx.clip(to: Path(CGRect(origin: .zero, size: size)))
-                ctx.stroke(lines, with: .color(.againSteel[2]), lineWidth: 0.8)
-            }
-        }
     }
 }
 
-/// Everything but the barbell, drawn on a 200 × 100 canvas and scaled to the room there is.
+/// The dumbbells, or the belt with its plates, flat like the barbell: drawn on a 200 × 100 canvas and
+/// scaled to the room there is.
 struct LoadPicture: View {
     let kind: PanelKind
     let unit: WeightUnit
-    /// The weight, reps, seconds or distance as typed.
+    /// The weight as typed.
     let text: String
     /// Plates on the belt.
     var plates: [Double] = []
     /// The plates can't make the weight: the belt drawing fades, as the bar does.
     var faded = false
-    var equipment: Equipment?
     var takeOff: ((Int) -> Void)?
 
     var body: some View {
-        if kind == .number {
-            Text(equipment?.rawValue ?? "")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color.againMuted)
-        } else {
-            Canvas { ctx, size in
-                let k = min(size.width / 200, size.height / 100)
-                ctx.translateBy(x: (size.width - 200 * k) / 2, y: (size.height - 100 * k) / 2)
-                ctx.scaleBy(x: k, y: k)
-                draw(ctx)
-            }
-            .opacity(faded ? 0.25 : 1)
-            .overlay { beltTargets }
+        Canvas { ctx, size in
+            let k = min(size.width / 200, size.height / 100)
+            ctx.translateBy(x: (size.width - 200 * k) / 2, y: (size.height - 100 * k) / 2)
+            ctx.scaleBy(x: k, y: k)
+            draw(ctx)
         }
+        .opacity(faded ? 0.25 : 1)
+        .overlay { beltTargets }
     }
 
     /// Where the belt's plates are on the canvas.
@@ -266,82 +221,37 @@ struct LoadPicture: View {
     private var shown: String { text.isEmpty ? "–" : localNumbers(text) }
 
     private func draw(_ ctx: GraphicsContext) {
-        let main = Color.againPlateOne, dark = main.fill
-        func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ c: Color) {
-            ctx.fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r), with: .color(c))
+        func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) {
+            ctx.fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: min(w, h) / 4), with: .color(c))
         }
         func write(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ c: Color) {
-            ctx.draw(Text(s).font(.system(size: size, weight: .heavy).monospacedDigit()).foregroundStyle(c),
+            ctx.draw(Text(s).font(.system(size: size, weight: .bold).monospacedDigit()).foregroundStyle(c),
                      at: CGPoint(x: x, y: y))
-        }
-        func line(_ points: [CGPoint], _ c: Color, _ width: CGFloat) {
-            var p = Path()
-            p.addLines(points)
-            ctx.stroke(p, with: .color(c), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         }
         switch kind {
         case .dumbbell:
-            box(50, 45, 100, 10, 3, .againSteel[0])
-            for x: CGFloat in [24, 138] { box(x + (x < 100 ? 0 : 24), 22, 14, 56, 6, dark) }
-            box(40, 10, 30, 80, 8, main.fill)
-            box(130, 10, 30, 80, 8, main.fill)
-            let size: CGFloat = shown.count > 3 ? 11 : 15
-            write(shown, 55, 50, size, main.text)
-            write(shown, 145, 50, size, main.text)
-        case .kettlebell:
-            var handle = Path()
-            handle.move(to: CGPoint(x: 76, y: 42))
-            handle.addLine(to: CGPoint(x: 76, y: 20))
-            handle.addCurve(to: CGPoint(x: 124, y: 20), control1: CGPoint(x: 76, y: 1), control2: CGPoint(x: 124, y: 1))
-            handle.addLine(to: CGPoint(x: 124, y: 42))
-            ctx.stroke(handle, with: .color(dark), lineWidth: 10)
-            ctx.fill(Path(ellipseIn: CGRect(x: 66, y: 28, width: 68, height: 68)), with: .color(main.fill))
-            write(shown, 100, 62, 19, main.text)
-        case .machine, .cable, .assisted:
-            box(62, 2, 5, 96, 2, .againSteel[2])
-            box(133, 2, 5, 96, 2, .againSteel[2])
-            for i in 0..<7 { box(68, 10 + CGFloat(i) * 13, 64, 11, 3, i < 4 ? main.fill : .againSoft) }
-            box(126, 52, 30, 7, 3, Color.againPlates[5].fill)
-            write((kind == .assisted && !text.isEmpty ? "−" : "") + shown, 30, 50, shown.count > 3 ? 15 : 20, .againInk)
-            if kind == .cable {
-                line([CGPoint(x: 100, y: 10), CGPoint(x: 100, y: 3), CGPoint(x: 170, y: 3), CGPoint(x: 170, y: 58)], dark, 3)
-                box(156, 58, 28, 8, 4, dark)
+            for x: CGFloat in [22, 118] {
+                box(x, 46, 60, 8, .againBar)
+                box(x, 22, 12, 56, .againAccent)
+                box(x + 48, 22, 12, 56, .againAccent)
+                box(x + 14, 4, 32, 92, .againAccent)
+                write(shown, x + 30, 50, shown.count > 3 ? 12 : 17, .againSetPanel)
             }
         case .weighted:
-            box(40, 4, 120, 12, 6, dark)
-            line([CGPoint(x: 80, y: 16), CGPoint(x: 100, y: 38), CGPoint(x: 120, y: 16)], .againSteel[2], 4)
+            box(40, 8, 120, 8, .againBar)
+            var chain = Path()
+            chain.addLines([CGPoint(x: 80, y: 16), CGPoint(x: 100, y: 38), CGPoint(x: 120, y: 16)])
+            ctx.stroke(chain, with: .color(.againBar), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             for (p, placed) in zip(plates, beltPlates) {
-                let r = placed.rect, colors = plateColors(placed.rank)
-                box(r.minX, r.minY, r.width, r.height, 5, colors.fill)
+                let r = placed.rect
+                box(r.minX, r.minY, r.width, r.height, .againAccent)
                 if r.width >= 12 {
-                    write(localNumbers(Fmt.number(p)), r.midX, r.midY, p.rounded() == p ? 10 : 7, colors.text)
+                    write(localNumbers(Fmt.number(p)), r.midX, r.midY, p.rounded() == p ? 10 : 7, .againSetPanel)
                 }
             }
-            if plates.isEmpty { write((Double(text) ?? 0) > 0 ? "+\(shown)" : "Body weight", 100, 62, 16, .againMuted) }
-        case .reps:
-            let n = min(Int(text) ?? 0, 30)
-            for i in 0..<n {
-                let two = n > 15
-                box(100 - CGFloat(min(n, 15)) * 6 + CGFloat(i % 15) * 12, two ? (i < 15 ? 8 : 46) : 22,
-                    7, two ? 30 : 44, 3, Color.againPlates[5].fill)
-            }
-            write("Body weight", 100, 90, 11, .againMuted)
-        case .duration:
-            let ring = Path(ellipseIn: CGRect(x: 56, y: 6, width: 88, height: 88))
-            ctx.stroke(ring, with: .color(.againSoft), lineWidth: 11)
-            // Full at five minutes.
-            var arc = Path()
-            let part = min(1, Double(SetPanelState.seconds(text)) / 300)
-            arc.addArc(center: CGPoint(x: 100, y: 50), radius: 44, startAngle: .degrees(-90),
-                       endAngle: .degrees(-90 + 360 * part), clockwise: false)
-            ctx.stroke(arc, with: .color(Color.againPlates[5].fill), style: StrokeStyle(lineWidth: 11, lineCap: .round))
-        case .distance:
-            let track = Path(roundedRect: CGRect(x: 20, y: 16, width: 160, height: 68), cornerRadius: 34)
-            ctx.stroke(track, with: .color(.againSoft), lineWidth: 13)
-            ctx.stroke(track.trimmedPath(from: 0, to: 0.6), with: .color(main.fill),
-                       style: StrokeStyle(lineWidth: 13, lineCap: .round))
-            write("\(shown) \(unit.distanceLabel)", 100, 50, 16, .againInk)
-        case .barbell, .number:
+            if plates.isEmpty { write((Double(text) ?? 0) > 0 ? "+\(shown)" : "Body weight", 100, 66, 18, .againMuted) }
+        default:
+            // The other kinds have no picture.
             break
         }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // "Everyday" style (values: design/everyday/implementation.md): white, ink blue text, one blue for actions,
-// apricot for the set you are on. Flat surfaces, no shadows. SF Pro, tabular figures.
+// lavender for the set you are on, apricot for records. Flat surfaces, no shadows. SF Pro, tabular figures.
 // All colours, fonts and surfaces live here so the style can change in one place.
 
 extension UIColor {
@@ -54,50 +54,24 @@ extension Color {
     static let againFieldBorder = dynamic(0xE4E5F2, 0x959DC4)
     static let againTickMinor = dynamic(0xC9CBE0, 0x8389AC)
     static let againTickMajor = dynamic(0x8387A6, 0xB4BAD6)
-    /// Apricot: the current set and the PM badge, with its text, border and empty ring.
+    /// Apricot: records and the PM badge, with its text and border.
     static let againPeach = dynamic(0xFFEBDE, 0xFFCBA6)
     static let againPeachInk = dynamic(0x8C421F, 0x2A1A10)
     static let againPeachBorder = dynamic(0xAB4A16, 0xFFCBA6)
-    static let againPeachRing = dynamic(0xAB4A16, 0x6B4029)
-    /// Ink and secondary text where they sit on apricot: dark in both appearances.
+    /// Ink where it sits on apricot: dark in both appearances.
     static let againOnPeach = dynamic(0x101447, 0x2A1A10)
-    static let againPeachMuted = dynamic(0x515778, 0x6B4029)
-    /// The "PR" tag on the apricot row: in the dark its two colours swap, to stand out.
-    static let againRowTag = dynamic(0xFFEBDE, 0x2A1A10)
-    static let againRowTagInk = dynamic(0x8C421F, 0xFFCBA6)
     /// The empty ring of a set still to do.
     static let againTodoRing = againMuted
     static let againError = dynamic(0xB52636, 0xFFA8AE)
     static let againDestructive = dynamic(0xB52636, 0xD9364C)
     static let againDisabled = dynamic(0x515778, 0x9DA3C4)
-    /// Plates and their numbers, heaviest first. The last four are pale and get an edge.
-    static let againPlates: [(fill: Color, text: Color)] = [
-        (dynamic(0x2037DE, 0xB9C4FF), dynamic(0xFFFFFF, 0x1D2142)),
-        (dynamic(0x5667EA, 0x8B9BFA), dynamic(0xFFFFFF, 0x161A38)),
-        (dynamic(0x101447, 0xF7F7FC), dynamic(0xFFFFFF, 0x1D2142)),
-        (dynamic(0x6B73A6, 0x8389AC), dynamic(0xFFFFFF, 0x111327)),
-        (dynamic(0xB9C0EE, 0xC9CDE6), dynamic(0x101447, 0x1D2142)),
-        (dynamic(0xFFBF94, 0xFFCBA6), dynamic(0x3A1C08, 0x2A1A10)),
-        (dynamic(0xFFDCC4, 0xE7A57C), dynamic(0x3A1C08, 0x2A1A10)),
-        (dynamic(0xFFF0E6, 0xC98D6C), dynamic(0x3A1C08, 0x1C0F08)),
-    ]
-    /// The heavy plates and the drawings, one colour.
-    static let againPlateOne = (fill: dynamic(0x2B2F55, 0xCDD1E4), text: dynamic(0xFFFFFF, 0x1D2142))
-    /// The set opened inside the list: its surface, buttons and 1 pt hairline.
-    static let againSetPanel = dynamic(0xFFEBDE, 0x333851)
-    static let againSetPanelButton = dynamic(0xFFFFFF, 0x454B6B)
-    static let againSetPanelEdge = dynamic(0xC9CBE0, 0x6D7499)
-    /// Plates at rest; `againPlates` while they are being changed.
-    static let againPlateRest = (fill: dynamic(0xA9ACCB, 0x9DA3C4), text: dynamic(0x101447, 0x111327), edge: dynamic(0x73779A, 0x8B91B4))
-    static let againPlateRest25 = dynamic(0xF4CDB0, 0xC9A08A)
-    static let againPlateRest125 = dynamic(0xF8DFCE, 0xB79585)
-    static let againPlateRestPale = (text: dynamic(0x3A1C08, 0x1C0F08), edge: dynamic(0x9A6A4A, 0xB98A70))
-    static let againPlateEdge = (full: dynamic(0x1B1E3D, 0x959DC4), pale: dynamic(0x8A5A3C, 0xC08A68))
-    static let againSteelEdge = dynamic(0x73779A, 0x959DC4)
-    /// The edge of the set panel's number boxes and quiet buttons.
-    static let againEdge = dynamic(0xC9CBE0, 0x959DC4)
-    /// The steel of a bar, top to bottom.
-    static let againSteel = [dynamic(0xC3C6D6, 0x9298B5), dynamic(0xEEF0F7, 0xD4D8EA), dynamic(0x7D819B, 0x646A8A)]
+    /// The set you are on: the card and its row when closed.
+    static let againSetPanel = dynamic(0xEEEEFF, 0x333851)
+    /// The card's bar and collars, and the hairline between its values.
+    static let againBar = dynamic(0x8D92B8, 0x959DC4)
+    static let againCardLine = dynamic(0xCFD2EC, 0x4D5475)
+    /// A rest plate not yet filled.
+    static let againRestPale = dynamic(0xD5D8FA, 0x4A5176)
     /// Behind the figures, in the dark only.
     static let againFigurePanel = dynamic(.clear, UIColor(hex: 0xECEDFF))
 }

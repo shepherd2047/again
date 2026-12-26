@@ -39,8 +39,14 @@ struct WorkoutView: View {
         var list: CGRect = .zero
         /// Top of the bars at the bottom.
         var barTop: CGFloat = .infinity
+        /// The rest row, nil when the list has let go of it.
+        var rest: CGRect?
     }
     @State private var frames = Frames()
+    /// The controls under the rest row.
+    @State private var restOpen = false
+    /// The rest row is out of sight: the clock at the top says the rest.
+    @State private var restAway = false
 
     var body: some View {
         let w = store.active ?? Workout(name: "", start: .now)
@@ -55,19 +61,15 @@ struct WorkoutView: View {
                     UndoToast(item: u, undo: { performUndo(u) }) { undo = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if restBar {
-                    RestBar().transition(.move(edge: .bottom).combined(with: .opacity))
-                }
             }
             .padding(.horizontal, Page.margin)
-            .padding(.vertical, undo != nil || restBar ? 6 : 0)
+            .padding(.vertical, undo != nil ? 6 : 0)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { frames.barTop = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { frames.barTop = $0; checkRest() }
             .background(Dial.bgBottom.ignoresSafeArea(edges: .bottom))
             // Clear, and part of the inset: the list scrolls under it, and `showNext` stops above it.
             .padding(.top, 16)
         }
-        .animation(.easeInOut(duration: 0.25), value: restBar)
         .animation(.easeInOut(duration: 0.2), value: undo)
         .onChange(of: store.renamed) { if let r = store.renamed { undo?.follow(r) } }
         .task(id: undo?.id) {
@@ -83,6 +85,14 @@ struct WorkoutView: View {
             // the list as it was left (RootView keeps this screen).
             try? await Task.sleep(for: .milliseconds(400))
             showNext()
+        }
+        .onChange(of: restOwner) { restOpen = false }
+        // A row the list never laid out is out of sight.
+        .task(id: restOwner) {
+            guard restOwner != nil else { restAway = false; return }
+            try? await Task.sleep(for: .milliseconds(700))
+            if Task.isCancelled { return }
+            if frames.rest == nil { restAway = true } else { checkRest() }
         }
         .onChange(of: store.active) { session?.sync() }
         .onChange(of: store.active.flatMap(nextSet)) { session?.sync() }
@@ -109,8 +119,19 @@ struct WorkoutView: View {
 
     private func nextSet(_ w: Workout) -> SetRef? { store.nextSet(in: w) }
 
-    /// The rest bar gives way to the panel, which shows the rest in its "…" place.
-    private var restBar: Bool { store.rest.isActive && session?.opened == nil }
+    /// The set the rest row stands under.
+    private var restOwner: UUID? { store.showsRest ? store.rest.anchor ?? store.rest.overAnchor : nil }
+
+    /// Out once all of the row has left the list, back once all of it is in, so an edge changes nothing.
+    private func checkRest() {
+        guard let row = frames.rest, frames.list.height > 0 else { return }
+        let bottom = min(frames.list.maxY, frames.barTop)
+        if row.maxY <= frames.list.minY + 2 || row.minY >= bottom - 2 {
+            restAway = true
+        } else if row.minY >= frames.list.minY - 4 && row.maxY <= bottom + 4 {
+            restAway = false
+        }
+    }
 
     /// Brings the next set into sight, 16 pt clear of the bars. Leaves the list alone when the
     /// whole row can be seen already.
@@ -350,7 +371,29 @@ struct WorkoutView: View {
         .frame(minHeight: 48)
     }
 
+    /// The workout's time, or the rest while its row is out of sight: a tap goes there.
+    @ViewBuilder
     private func clock(_ w: Workout) -> some View {
+        if restAway, restOwner != nil {
+            TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+                Button { scrollRequest = ScrollRequest(id: AnyHashable(Row.restID), anchor: .center) } label: {
+                    Text(store.rest.clockText(at: ctx.date))
+                        .font(.display(17, .bold).monospacedDigit())
+                        .foregroundStyle(Color.againAccent)
+                        .lineLimit(1)
+                        .frame(minWidth: 64, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Rest timer, \(store.rest.spokenClock(at: ctx.date))")
+                .accessibilityHint("Shows the rest")
+                .accessibilityIdentifier("rest-clock")
+            }
+        } else {
+            workoutClock(w)
+        }
+    }
+
+    private func workoutClock(_ w: Workout) -> some View {
         TimelineView(.periodic(from: w.start, by: 1)) { ctx in
             Text(Fmt.elapsed(ctx.date.timeIntervalSince(w.start)))
                 .font(.display(17, .bold).monospacedDigit())
@@ -423,7 +466,8 @@ struct WorkoutView: View {
     /// One line of the list. Flat, not sets nested in exercises: `scrollTo` finds only the ids of
     /// the outermost ForEach, and it has to find a set.
     private struct Row: Identifiable {
-        enum Kind { case header, set(Int, records: Set<UUID>), add }
+        enum Kind { case header, set(Int, records: Set<UUID>), add, gap(Int), rest }
+        static let restID = "rest"
         let id: AnyHashable
         let kind: Kind
         let ex: ExerciseEntry
@@ -435,7 +479,14 @@ struct WorkoutView: View {
         for ex in w.exercises {
             let prs = records.intersection(ex.sets.map(\.id))
             out.append(Row(id: ex.id, kind: .header, ex: ex))
-            for j in ex.sets.indices { out.append(Row(id: ex.sets[j].id, kind: .set(j, records: prs), ex: ex)) }
+            for j in ex.sets.indices {
+                // The real rest between two logged sets, unless the running one is still there.
+                if j > 0, ex.sets[j - 1].id != restOwner, let s = RealRest.seconds(ex.sets[j - 1], ex.sets[j]) {
+                    out.append(Row(id: "gap \(ex.sets[j].id)", kind: .gap(s), ex: ex))
+                }
+                out.append(Row(id: ex.sets[j].id, kind: .set(j, records: prs), ex: ex))
+                if ex.sets[j].id == restOwner { out.append(Row(id: Row.restID, kind: .rest, ex: ex)) }
+            }
             out.append(Row(id: "add \(ex.id)", kind: .add, ex: ex))
         }
         return out
@@ -468,11 +519,40 @@ struct WorkoutView: View {
             } else {
                 setRow(ex, j, records: records, next: next)
             }
+        case .gap(let s):
+            Text(Fmt.clock(Double(s)))
+                .font(.text(13).monospacedDigit())
+                .foregroundStyle(Color.againMuted)
+                .padding(.leading, 48)
+                .accessibilityLabel("Rested \(Fmt.spoken(Double(s)))")
+                .plainRow()
+        case .rest:
+            restRow
         case .add:
             AddSetRow { withAnimation(.snappy(duration: 0.25)) { store.addSet(exID) } }
                 .accessibilityLabel("Add a set to \(ex.name)")
                 .plainRow()
         }
+    }
+
+    private var restRow: some View {
+        VStack(spacing: 4) {
+            RestRow(rest: store.rest, open: restOpen) { withAnimation(calm ? nil : .snappy(duration: 0.2)) { restOpen.toggle() } }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    frames.rest = $0
+                    checkRest()
+                }
+                .onDisappear {
+                    frames.rest = nil
+                    // Scrolled far away, not moved under another set.
+                    if restOwner != nil { restAway = true }
+                }
+            if restOpen {
+                RestControls(rest: store.rest, current: store.restChoice) { store.chooseRest($0) }
+            }
+        }
+        .padding(.vertical, 4)
+        .plainRow()
     }
 
     private func setRow(_ ex: ExerciseEntry, _ j: Int, records: Set<UUID>, next: UUID?) -> some View {
@@ -652,7 +732,7 @@ struct WorkoutView: View {
         for s in ex.sets.prefix(2) { log(ex.id, s.id) }
         store.updateSet(ex.id, ex.sets[1].id) { $0.rpe = 8 }
         if args.contains("-demoRest") {
-            store.rest.start(seconds: store.settings.restSeconds, anchor: ex.sets[1].id)
+            store.rest.start(seconds: store.restLength(ex.id), anchor: ex.sets[1].id)
         }
         // The panel asked for before the screen is up is dropped.
         try? await Task.sleep(for: .seconds(1))

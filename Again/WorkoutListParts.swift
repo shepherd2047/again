@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Rows of the live workout list (WorkoutView, issue #28): the exercise header, one plain row per
-// set, the "+ Add set" row, the rest bar and the undo toast. Rows are flat and
+// set, the "+ Add set" row, and the undo toast. Rows are flat and
 // take plain values, so a change to one set redraws that row and not the whole list.
 
 /// History facts per exercise name, computed once and reused on every redraw. The ruler changes
@@ -261,10 +261,7 @@ struct SetRow: View, Equatable {
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
         .background {
-            if m.current {
-                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                shape.fill(Color.againPeach).overlay { shape.strokeBorder(Color.againPeachBorder, lineWidth: 1) }
-            }
+            if m.current { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.againSetPanel) }
         }
     }
 
@@ -307,7 +304,7 @@ struct SetRow: View, Equatable {
     private var lastValue: some View {
         Text(m.last)
             .font(.text(14).monospacedDigit())
-            .foregroundStyle(muted)
+            .foregroundStyle(Color.againMuted)
             .padding(.trailing, 8)
             .accessibilityLabel("Last time \(m.last)")
     }
@@ -321,20 +318,18 @@ struct SetRow: View, Equatable {
     }
 
     private var values: some View {
-        SetValues(parts: m.parts, onField: onField, ink: m.current ? .againOnPeach : .againInk).padding(.leading, 4)
+        SetValues(parts: m.parts, onField: onField).padding(.leading, 4)
     }
-
-    private var muted: Color { m.current ? .againPeachMuted : .againMuted }
 
     @ViewBuilder
     private var marks: some View {
         if let r = m.rpe {
-            Text("RPE \(Fmt.number(r))").font(.text(12).monospacedDigit()).foregroundStyle(muted)
+            Text("RPE \(Fmt.number(r))").font(.text(12).monospacedDigit()).foregroundStyle(Color.againMuted)
                 .lineLimit(1)
                 .padding(.trailing, 8)
         }
         if m.pr {
-            PeachTag(text: "PR", onRow: m.current)
+            PeachTag(text: "PR")
                 .fixedSize()
                 .padding(.trailing, 8)
                 .accessibilityHidden(true)
@@ -351,7 +346,7 @@ struct SetRow: View, Equatable {
                 .background(Color.againFillMark, in: Circle())
         } else {
             Circle().fill(.clear)
-                .overlay { Circle().strokeBorder(m.current ? Color.againPeachRing : Color.againTodoRing, lineWidth: 2) }
+                .overlay { Circle().strokeBorder(m.current ? Color.againAccent : Color.againTodoRing, lineWidth: 2) }
                 .frame(width: 24, height: 24)
         }
     }
@@ -483,139 +478,6 @@ struct RowPressStyle: ButtonStyle {
         configuration.label
             .opacity(configuration.isPressed ? 0.55 : 1)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
-    }
-}
-
-// MARK: Rest bar
-
-/// "Rest 01:18   +30 s   Skip". The time opens the rest controls; a paused rest offers Resume.
-struct RestBar: View {
-    @Environment(Store.self) private var store
-    @State private var showControls = false
-
-    var body: some View {
-        Group {
-            if ScreenFit.shared.factor > 1.4 {
-                // Accessibility sizes: the time has a line of its own.
-                VStack(alignment: .leading, spacing: 0) {
-                    time
-                    HStack(spacing: 8) { more; Spacer(minLength: 0); skip }
-                }
-            } else {
-                HStack(spacing: 0) { time; Spacer(minLength: 0); more; Spacer(minLength: 0); skip }
-            }
-        }
-        .buttonStyle(RowPressStyle())
-        .foregroundStyle(Color.againAccent)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .frame(minHeight: 64)
-        .background(Color.againSoft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .sheet(isPresented: $showControls) { RestSheet() }
-    }
-
-    private var time: some View {
-        let rest = store.rest
-        let layout = ScreenFit.shared.factor > 1.4 ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-        return Button { showControls = true } label: {
-            TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-                let left = Int(rest.remaining(at: ctx.date).rounded(.up))
-                layout {
-                    Text(rest.isPaused ? "Paused" : "Rest").font(.text(14)).foregroundStyle(Color.againMuted)
-                        .lineLimit(1)
-                        .frame(minHeight: 18)
-                    Text(RestSheet.clock(left))
-                        .font(.display(23, .black).monospacedDigit())
-                        .foregroundStyle(Color.againInk)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .frame(minHeight: 27)
-                }
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(rest.isPaused ? "Rest paused" : "Rest"), \(Fmt.clock(Double(left))) left")
-            }
-        }
-        .accessibilityHint("Opens the rest controls")
-    }
-
-    private var more: some View {
-        let rest = store.rest
-        return Button { if rest.isPaused { rest.togglePause() } else { rest.adjust(by: 30) } } label: {
-            Text(rest.isPaused ? "Resume" : "+30 s").font(.strong(17)).lineLimit(1).minimumScaleFactor(0.6)
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }
-        .accessibilityLabel(rest.isPaused ? "Resume rest" : "Add 30 seconds")
-    }
-
-    private var skip: some View {
-        Button { store.rest.skip() } label: {
-            Text("Skip").font(.strong(17)).lineLimit(1).minimumScaleFactor(0.6)
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }
-        .accessibilityLabel("Skip rest")
-    }
-}
-
-/// The rest up close (design W12, E11): 15 seconds either way, pause, back to the start, skip.
-/// It leaves by itself when the rest ends.
-struct RestSheet: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-
-    static func clock(_ s: Int) -> String { String(format: "%02d:%02d", s / 60, s % 60) }
-
-    var body: some View {
-        let rest = store.rest
-        let less = step("−15 s", label: "15 seconds less") { rest.adjust(by: -15) }
-        let pause = step(rest.isPaused ? "Resume" : "Pause", label: rest.isPaused ? "Resume rest" : "Pause rest") { rest.togglePause() }
-        let more = step("+15 s", label: "15 seconds more") { rest.adjust(by: 15) }
-        VStack(alignment: .leading, spacing: 0) {
-            SheetBar(title: rest.isPaused ? "Rest paused" : "Rest", cancel: nil, done: "Done") { dismiss() }
-            TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-                let left = Int(rest.remaining(at: ctx.date).rounded(.up))
-                Text(Self.clock(left))
-                    .font(.display(33, .bold).monospacedDigit())
-                    .tracking(-1.32)
-                    .foregroundStyle(Color.againInk)
-                    .frame(minHeight: 41)
-                    .accessibilityLabel("\(Fmt.clock(Double(left))) left")
-            }
-            .padding(.top, 16)
-            Group {
-                if ScreenFit.shared.factor > 1.4 {
-                    VStack(alignment: .leading, spacing: 0) {
-                        pause
-                        HStack(spacing: 8) { less; Spacer(minLength: 0); more }
-                    }
-                } else {
-                    HStack(spacing: 0) { less; Spacer(minLength: 0); pause; Spacer(minLength: 0); more }
-                }
-            }
-            .padding(.top, 2)
-            VStack(spacing: 10) {
-                BigButton(title: "Reset to \(Fmt.clock(rest.initial))", fill: .ink) { rest.reset() }
-                BigButton(title: "Skip rest") { rest.skip() }
-            }
-            .padding(.top, 10)
-        }
-        .fittedSheet()
-        .onChange(of: rest.isActive) { _, on in if !on { dismiss() } }
-    }
-
-    private func step(_ title: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.strong(17))
-                .foregroundStyle(Color.againAccent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(RowPressStyle())
-        .accessibilityLabel(label)
     }
 }
 

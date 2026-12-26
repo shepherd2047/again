@@ -9,7 +9,13 @@ enum AppTab: String { case workout, history, progress }
 final class Store {
     var finished: [Workout] = [] { didSet { statsCache = nil; recordCache = nil; finishedVersion &+= 1; setNeedsSave() } }
     var active: Workout? { didSet { setNeedsSave() } }
-    var settings = Settings() { didSet { setNeedsSave() } }
+    var settings = Settings() {
+        didSet {
+            // Another rest length, or Off: what the last one said is old.
+            if settings.restSeconds != oldValue.restSeconds { rest.dismissOver() }
+            setNeedsSave()
+        }
+    }
     var templates: [Template] = [] { didSet { setNeedsSave() } }
     // Log types come from custom exercises, so the derived history does too.
     var customExercises: [ExerciseInfo] = [] { didSet { statsCache = nil; recordCache = nil; customVersion &+= 1; setNeedsSave() } }
@@ -88,6 +94,10 @@ final class Store {
     var workoutMinimized = false
 
     let rest = RestTimer()
+    /// Where the rest length of each exercise is kept (`RestLength`).
+    @ObservationIgnored var restDefaults = UserDefaults.standard
+    /// A rest to show: one that runs, or one that ran out.
+    var showsRest: Bool { active != nil && (rest.isActive || rest.isOver && settings.restSeconds > 0) }
 
     @ObservationIgnored private var loading = false
     /// Changes not yet handed to the writer.
@@ -377,7 +387,7 @@ final class Store {
         guard let w = snap.active, let live = snap.live else { return }
         if w.exercises.contains(where: { $0.id == live.exerciseID }) { selectedExerciseID = live.exerciseID }
         if let r = live.set, set(r.exID, r.setID)?.isToDo == true { pickedSet = r }
-        rest.restore(live.rest)
+        rest.restore(live.rest, orOver: true)
     }
 
     /// Marks the store changed. Changes within a short pause are written together, off the main
@@ -632,6 +642,9 @@ final class Store {
                 if let bar = defaults.object(forKey: from) { defaults.set(bar, forKey: to) } else { defaults.removeObject(forKey: to) }
                 defaults.removeObject(forKey: from)
             }
+            let from = RestLength.key(move.from), to = RestLength.key(move.to)
+            if let s = defaults.object(forKey: from) { defaults.set(s, forKey: to) } else { defaults.removeObject(forKey: to) }
+            defaults.removeObject(forKey: from)
         }
         return ok
     }

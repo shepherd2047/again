@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-// The set opened inside the workout list (design A + barbell 2): picture, value, reps, "…" and Log,
-// then one opened part: plates, keys, reps or "…". Every change applies at once.
+// The set opened inside the workout list, one flat card: header, picture, the values side by side, "…" and
+// Log, then one opened part: plates, keys, reps or "…". Every change applies at once.
 
 /// What the panel shows beside the set itself.
 struct PanelContext {
@@ -105,38 +105,42 @@ enum PanelContent: Equatable {
 
 /// The words of the panel, apart from its drawing.
 enum PanelText {
+    /// The card's first line: nothing on the left of a set to do; a correction says so.
     static func caption(_ c: PanelContext) -> String {
-        switch c.mode {
-        case .correcting(let n, _): "Correcting set \(n)"
-        default: (["Set \(c.number) of \(c.count)", c.rpe.map { "RPE \(Fmt.number($0))" }] as [String?])
-            .compactMap { $0 }.joined(separator: " · ")
-        }
+        if case .correcting(let n, _) = c.mode { "Correcting set \(n)" } else { "" }
     }
 
+    /// On the right: last time's values alone.
     static func trailing(_ c: PanelContext, type: LogType, unit: WeightUnit) -> String {
         if case .correcting = c.mode { return "Already logged" }
         guard let l = c.lastTime else { return "" }
-        return "Last time " + localNumbers(SetPanelState.chipText(l, type: type, unit: unit))
+        return localNumbers(SetPanelState.chipText(l, type: type, unit: unit))
     }
 
-    /// "Log 155 lb × 5", "Enter at least 1 rep", "Back to set 3", "Done".
-    static func primary(_ c: PanelContext, value: String) -> String {
+    /// The same said aloud, with where the set stands.
+    static func spokenHeader(_ c: PanelContext, type: LogType, unit: WeightUnit) -> String {
+        if case .correcting(let n, _) = c.mode { return "Correcting set \(n), already logged" }
+        let last = trailing(c, type: type, unit: unit)
+        return (["Set \(c.number) of \(c.count)", c.rpe.map { "RPE \(Fmt.number($0))" },
+                 last.isEmpty ? nil : "last time \(last)"] as [String?]).compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// "Log", "Enter at least 1 rep", "Back to set 3", "Done".
+    static func primary(_ c: PanelContext) -> String {
         switch c.mode {
         case .history: return "Done"
         case .correcting(_, let back): return back.map { "Back to set \($0)" } ?? "Done"
-        case .toDo:
-            if let p = c.problem { return localNumbers(p) }
-            return ["Log", localNumbers(value)].filter { !$0.isEmpty }.joined(separator: " ")
+        case .toDo: return c.problem.map { localNumbers($0) } ?? "Log"
         }
     }
 
-    /// The small line under Log: only while a rest runs, so nobody presses it to rest.
-    static func whenDone(_ c: PanelContext, resting: Bool) -> String? {
-        guard resting, c.problem == nil, case .toDo(let n) = c.mode else { return nil }
-        return "set \(n), when done"
+    /// What VoiceOver says for the button: with the values it logs.
+    static func spokenPrimary(_ c: PanelContext, value: String) -> String {
+        guard case .toDo = c.mode, c.problem == nil else { return primary(c) }
+        return ["Log", localNumbers(value)].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    /// The big number in a value box.
+    /// The big number of a value.
     static func value(_ k: FieldKind, text: String, kind: PanelKind) -> String {
         if k == .weight, kind == .weighted { return (Double(text) ?? 0) > 0 ? "+\(localNumbers(text))" : "BW" }
         return text.isEmpty ? "–" : localNumbers(text)
@@ -157,10 +161,6 @@ enum PanelText {
         }
     }
 
-    static func step(_ k: FieldKind, up: Bool, by amount: Double) -> String {
-        (up ? "+" : "−") + (k == .seconds ? "15s" : localNumbers(Fmt.number(amount)))
-    }
-
     /// "+10 each side · 155" after the plates change.
     static func plateToast(from old: [Double], to new: [Double], total: String) -> String? {
         let d = new.reduce(0, +) - old.reduce(0, +)
@@ -176,71 +176,74 @@ struct InlineSetPanel: View {
     let ui: PanelUI
     @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    /// Strong plate colours for a moment after a change.
-    @State private var bright = false
     @State private var toast: String?
     @State private var moment: Task<Void, Never>?
     @State private var pause: Task<Void, Never>?
     @State private var impact = UIImpactFeedbackGenerator(style: .light)
     @State private var picked = UISelectionFeedbackGenerator()
     @AccessibilityFocusState private var valueFocused: Bool
+    /// The card's width inside its sides, for how the values fit.
+    @State private var inner: CGFloat = 0
 
     private var panel: SetPanelState { self.set.panel }
     private var big: Bool { typeSize.isAccessibilitySize }
     private var content: PanelContent { PanelContent(page: panel.page, extra: ui.extra) }
-    private var resting: Bool { if case .toDo = context.mode { store.rest.isActive } else { false } }
-    private var liveRest: Bool { context.mode != .history && store.rest.isActive }
     private var correcting: Bool { if case .correcting = context.mode { true } else { false } }
     /// The picture's height; 0: none, and no gap for it.
     private var pictureHeight: CGFloat {
         switch panel.kind {
         case .barbell: BarGeometry.height
-        case .dumbbell, .weighted: 44
+        case .dumbbell, .weighted: 64
         default: 0
         }
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(spacing: 0) {
-            caption
+            SetCardHeader(title: PanelText.caption(context),
+                          end: PanelText.trailing(context, type: panel.draft.type, unit: panel.unit))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(PanelText.spokenHeader(context, type: panel.draft.type, unit: panel.unit))
             if pictureHeight > 0 {
-                picture.frame(height: pictureHeight).padding(.bottom, 6)
+                picture.frame(height: pictureHeight)
+                    // The bar runs the full width of the card.
+                    .padding(.horizontal, panel.kind == .barbell ? -Self.side : 0)
+                    .padding(.bottom, 6)
             }
-            VStack(spacing: 8) {
-                ForEach(Array(panel.fields.enumerated()), id: \.element) { i, k in valueRow(k, first: i == 0) }
+            values
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inner = $0 }
+            Group {
                 if big {
-                    logButton
-                    moreButton.frame(maxWidth: .infinity)
+                    VStack(spacing: 6) {
+                        logButton
+                        moreButton.frame(maxWidth: .infinity)
+                    }
                 } else {
-                    HStack(spacing: 6) { moreButton.frame(width: 64); logButton }
+                    HStack(spacing: 4) { moreButton.frame(width: 52).padding(.leading, -8); logButton }
                 }
             }
+            .padding(.top, 14)
             if ui.confirmRemove {
-                removeConfirm.padding(.top, 6)
+                removeConfirm.padding(.top, 8)
             } else if content != .none {
-                opened.padding(.top, 6)
+                opened.padding(.top, 8)
             }
         }
-        .padding(.top, 8)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .padding(.horizontal, Self.side)
+        .padding(.bottom, 16)
         .background {
-            shape.fill(correcting ? Color.againSoft : .againSetPanel)
-                .overlay {
-                    shape.strokeBorder(correcting ? Color.againAccent : .againPeachBorder,
-                                       lineWidth: correcting ? 2 : scheme == .dark ? 1.5 : 1)
-                }
+            shape.fill(Color.againSetPanel)
+                .overlay { if correcting { shape.strokeBorder(Color.againAccent, lineWidth: 2) } }
         }
         .background { ScrollProbe(scroller: ui.scroller) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
             ui.scroller.frame = $0
             ui.scroller.frameOwner = set.ref.setID
-            // Caption, then the picture and its gap.
-            ui.scroller.valueOffset = 30 + (pictureHeight > 0 ? pictureHeight + 6 : 0)
+            // Header, then the picture and its gap.
+            ui.scroller.valueOffset = SetCardHeader.height(big: big) + (pictureHeight > 0 ? pictureHeight + 6 : 0)
         }
         .onChange(of: ui.confirmRemove ? PanelContent.more : content) { old, new in
             ui.scroller.calm = calm
@@ -255,7 +258,6 @@ struct InlineSetPanel: View {
         .onChange(of: panel.draft.text(panel.fields[0])) { if panel.kind == .barbell { flash(toast) } }
         .onChange(of: set.ref) {
             moment?.cancel()
-            bright = false
             toast = nil
             valueFocused = true
         }
@@ -263,40 +265,20 @@ struct InlineSetPanel: View {
 
     // MARK: Parts
 
-    private var caption: some View {
-        let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Text(PanelText.caption(context))
-            if !big { Spacer(minLength: 0) }
-            Text(PanelText.trailing(context, type: panel.draft.type, unit: panel.unit))
-        }
-        .font(font(13))
-        .foregroundStyle(scheme == .dark ? Color.againPeachBorder : Color.againMuted)
-        .lineLimit(big ? nil : 1)
-        .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-    }
+    private static var side: CGFloat { 16 }
 
     @ViewBuilder
     private var picture: some View {
         let onPlates = content == .plates
         let problem = panel.plateProblem
+        let fixing = problem.map { $0.hasButtons || panel.kind == .weighted } ?? false
         ZStack {
             if panel.kind == .barbell {
                 BarbellPicture(plates: panel.plates, unit: panel.unit, faded: panel.unloadable && panel.settled,
-                               full: onPlates || bright, takeOff: onPlates ? { takeOff($0) } : nil)
-                if content == .none, problem == nil {
-                    VStack(spacing: 0) {
-                        Text("Plates").font(.system(size: 11, weight: .semibold))
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(Color.againMuted)
-                    .offset(y: 27)
-                    .allowsHitTesting(false)
-                }
+                               takeOff: onPlates ? { takeOff($0) } : nil)
             } else {
                 LoadPicture(kind: panel.kind, unit: panel.unit, text: panel.text(.weight), plates: panel.drawn,
-                            faded: panel.unloadable && panel.settled, equipment: context.equipment,
+                            faded: panel.unloadable && panel.settled,
                             takeOff: onPlates ? { takeOff($0) } : nil)
             }
         }
@@ -308,17 +290,19 @@ struct InlineSetPanel: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if panel.kind.hasPlates { openPlates() } else { openKeys(.weight) } }
         .accessibilityIdentifier("set-picture")
+        // What is wrong takes the drawing's place, at the same height.
+        .opacity(fixing ? 0 : 1)
+        .accessibilityHidden(fixing)
         .overlay {
-            if let problem, problem.hasButtons || panel.kind == .weighted { fix(problem) }
+            if let problem, fixing { fix(problem).padding(.horizontal, panel.kind == .barbell ? Self.side : 0) }
         }
         .overlay(alignment: .top) {
             // Never over the reason plates can't be shown.
             if let toast, problem == nil {
-                Text(toast).font(font(13, .bold)).foregroundStyle(Color.againPeachInk)
+                Text(toast).font(font(13, .bold)).foregroundStyle(Color.againSetPanel)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 10).padding(.vertical, 3)
-                    .background(Color.againPeach, in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color.againPeachBorder, lineWidth: 1) }
+                    .background(Color.againAccent, in: Capsule())
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -337,13 +321,13 @@ struct InlineSetPanel: View {
 
     private func fix(_ p: SetPanelState.PlateProblem) -> some View {
         VStack(spacing: 6) {
-            Text(localNumbers(p.message)).font(font(13, .bold)).foregroundStyle(Color.againError)
+            Text(localNumbers(p.message)).font(font(14, .bold)).foregroundStyle(Color.againError)
                 .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
             if p.hasButtons {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(p.near, id: \.self) { total in
                         Button { act { $0.pick(Fmt.number(total), in: .weight) } } label: {
-                            chip(localNumbers(Fmt.number(total)), height: 48).frame(width: 72)
+                            fixChip(localNumbers(Fmt.number(total))).frame(width: 76)
                         }
                         .accessibilityLabel("Use \(Fmt.number(total)) \(unitWords)")
                         .accessibilityIdentifier("fix-\(Fmt.number(total))")
@@ -353,7 +337,7 @@ struct InlineSetPanel: View {
                             ForEach(BarbellLoad.bars(panel.unit), id: \.self) { b in
                                 Button("\(Fmt.number(b)) \(panel.unit.rawValue)") { act { $0.setBar(b) } }
                             }
-                        } label: { chip("Change bar", height: 48).frame(width: 104) }
+                        } label: { fixChip("Change bar").frame(width: 112) }
                     }
                 }
                 .buttonStyle(RowPressStyle())
@@ -361,56 +345,84 @@ struct InlineSetPanel: View {
         }
     }
 
+    private func fixChip(_ title: String) -> some View {
+        Text(title).font(font(16, .bold)).foregroundStyle(Color.againInk)
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color.againBackground, in: Capsule())
+            .contentShape(Capsule())
+    }
+
     // MARK: Values
 
-    private func valueRow(_ k: FieldKind, first: Bool) -> some View {
-        Group {
-            if big {
-                VStack(spacing: 6) {
-                    valueBox(k, first: first).frame(minHeight: 84)
-                    HStack(spacing: 6) { stepButton(k, up: false); stepButton(k, up: true) }.frame(height: 84)
+    private static var numberSize: CGFloat { 40 }
+
+    private func numberText(_ k: FieldKind) -> String {
+        content == .keys && panel.selected == k && panel.eachSide
+            ? (panel.text(.weight).isEmpty ? "–" : localNumbers(panel.text(.weight)))
+            : PanelText.value(k, text: panel.text(k), kind: panel.kind)
+    }
+
+    /// The card's inner width before it is laid out: the screen's, less the list's and the card's sides.
+    private var cardGuess: CGFloat { ScreenFit.shared.width - (ScreenFit.shared.width <= 375 ? 24 : 32) - 2 * Self.side }
+
+    /// Side by side, split by a hairline; one under the other where a number would get too small.
+    @ViewBuilder
+    private var values: some View {
+        let fields = panel.fields
+        let widths = big ? nil : CardFit.columns(numbers: fields.map { CardFit.width(numberText($0), size: scaled(Self.numberSize)) },
+                                                 in: inner > 0 ? inner : cardGuess)
+        if let widths {
+            HStack(spacing: 0) {
+                ForEach(Array(fields.enumerated()), id: \.element) { i, k in
+                    if i > 0 { Rectangle().fill(Color.againCardLine).frame(width: 1, height: 56) }
+                    valueColumn(k, first: i == 0).frame(width: widths[i])
                 }
-            } else {
-                HStack(spacing: 6) {
-                    stepButton(k, up: false).frame(width: 52)
-                    valueBox(k, first: first)
-                    stepButton(k, up: true).frame(width: 52)
+            }
+            .padding(.horizontal, -CardFit.bleed)
+        } else {
+            VStack(spacing: 4) {
+                ForEach(Array(fields.enumerated()), id: \.element) { i, k in
+                    if i > 0 { Rectangle().fill(Color.againCardLine).frame(height: 1) }
+                    valueColumn(k, first: i == 0)
                 }
-                .frame(height: first ? 68 : 52)
             }
         }
     }
 
-    private func valueBox(_ k: FieldKind, first: Bool) -> some View {
+    private func valueColumn(_ k: FieldKind, first: Bool) -> some View {
+        HStack(spacing: 0) {
+            stepButton(k, up: false)
+            valueButton(k, first: first)
+            stepButton(k, up: true)
+        }
+    }
+
+    private func valueButton(_ k: FieldKind, first: Bool) -> some View {
         let typing = content == .keys && panel.selected == k
         let side = typing && panel.eachSide
-        let text = side ? panel.sideText : panel.text(k)
-        let number = Text(side ? (panel.text(.weight).isEmpty ? "–" : localNumbers(panel.text(.weight)))
-                          : PanelText.value(k, text: text, kind: panel.kind))
-            .font(.system(size: scaled(first ? 40 : 28), weight: .heavy).monospacedDigit())
-            .foregroundStyle(Color.againInk)
+        let focused = typing || (content == .plates && k == .weight) || (content == .reps && k == .reps)
         let unit = PanelText.unit(k, kind: panel.kind, unit: panel.unit)
             + (side ? " · \(panel.sideText.isEmpty ? "–" : localNumbers(panel.sideText)) each side" : "")
-        let under = Text(unit).font(font(first ? 12 : 14)).foregroundStyle(Color.againMuted)
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        let ring = typing || (content == .plates && k == .weight) || (content == .reps && k == .reps)
         return Button {
             if k == .reps { openReps() } else { openKeys(k) }
         } label: {
-            Group {
-                if first || big {
-                    VStack(spacing: -2) { number; under }
-                } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) { number; under }
-                }
+            VStack(spacing: 0) {
+                Text(numberText(k))
+                    .font(.system(size: scaled(Self.numberSize), weight: .heavy).monospacedDigit())
+                    .tracking(-1.8)
+                    .foregroundStyle(focused ? Color.againAccent : .againInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .overlay(alignment: .bottom) {
+                        if focused { Capsule().fill(Color.againAccent).frame(height: 3) }
+                    }
+                Text(unit).font(font(14, .medium)).foregroundStyle(Color.againMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(first ? Color.againSetPanelButton : .clear, in: shape)
-            .overlay { shape.strokeBorder(ring ? Color.againFill : .againSetPanelEdge, lineWidth: ring ? 3 : 1) }
-            .contentShape(shape)
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
         .accessibilityElement(children: .ignore)
@@ -442,7 +454,11 @@ struct InlineSetPanel: View {
             picked.selectionChanged()
             act(repeating: repeating) { $0.step(k, by: up ? by : -by, repeating: repeating) }
         } label: {
-            boxed(PanelText.step(k, up: up, by: by), size: 19)
+            Text(up ? "+" : "−")
+                .font(.system(size: scaled(30), weight: .light))
+                .foregroundStyle(Color.againAccent)
+                .frame(width: CardFit.step, height: 56)
+                .contentShape(Rectangle())
         }
         .disabled(off)
         .opacity(off ? 0.32 : 1)
@@ -458,61 +474,29 @@ struct InlineSetPanel: View {
             picked.selectionChanged()
             if open { close() } else { closePage(); ui.confirmRemove = false; ui.extra = .more }
         } label: {
-            VStack(spacing: 2) {
+            Group {
                 if open {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .bold))
-                    if liveRest { restClock }
                 } else {
-                    if liveRest { restClock }
-                    Text("•••").font(.system(size: liveRest ? 13 : 19, weight: .heavy)).tracking(2)
+                    Text("•••").font(.system(size: 19, weight: .heavy)).tracking(2)
                 }
             }
-            .foregroundStyle(Color.againInk)
+            .foregroundStyle(Color.againAccent)
             .frame(maxWidth: .infinity)
-            .frame(height: 60)
-            .background(Color.againSetPanelButton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.againSetPanelEdge, lineWidth: 1) }
+            .frame(height: 46)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
-        .accessibilityLabel(open ? "Close" : liveRest ? "Rest and more" : "More")
+        .accessibilityLabel(open ? "Close" : "More")
         .accessibilityIdentifier("set-more")
     }
 
-    private var restClock: some View {
-        let rest = store.rest
-        return TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-            let left = Int(rest.remaining(at: ctx.date).rounded(.up))
-            Text("\(rest.isPaused ? "Held" : "Rest") \(Fmt.clock(Double(left)))")
-                .font(.system(size: scaled(12), weight: .bold).monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 2)
-        }
-    }
-
     private var logButton: some View {
-        let off = context.problem != nil && !correcting
-        let small = PanelText.whenDone(context, resting: resting)
-        return Button {
+        LogButton(title: PanelText.primary(context), spoken: PanelText.spokenPrimary(context, value: panel.valueText),
+                  off: context.problem != nil && !correcting) {
             impact.impactOccurred()
             actions.primary()
-        } label: {
-            VStack(spacing: 0) {
-                Text(PanelText.primary(context, value: panel.valueText))
-                    .font(.system(size: scaled(19), weight: .bold).monospacedDigit())
-                if let small { Text(small).font(font(13)) }
-            }
-            .lineLimit(big ? 2 : 1).minimumScaleFactor(0.6)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(off ? Color.againMuted : Color.againOnKnob)
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .background(off ? Color.againSoft : Color.againFill, in: Capsule())
-            .contentShape(Capsule())
         }
-        .buttonStyle(RowPressStyle())
-        .disabled(off)
-        .accessibilityIdentifier("set-log")
     }
 
     // MARK: Opened
@@ -533,7 +517,7 @@ struct InlineSetPanel: View {
     }
 
     private func button(_ title: String, height: CGFloat = 48, on: Bool = false, id: String? = nil,
-                        color: Color = .againInk, action: @escaping () -> Void) -> some View {
+                        color: Color = .againAccent, action: @escaping () -> Void) -> some View {
         Button { picked.selectionChanged(); action() } label: {
             chip(title, height: height, on: on, color: color)
         }
@@ -542,26 +526,14 @@ struct InlineSetPanel: View {
         .accessibilityIdentifier(id ?? title)
     }
 
-    private func chip(_ title: String, height: CGFloat, on: Bool = false, color: Color = .againInk) -> some View {
+    /// Plain text; the chosen one is solid.
+    private func chip(_ title: String, height: CGFloat, on: Bool = false, color: Color = .againAccent) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return Text(title).font(font(16, .bold)).foregroundStyle(color)
+        return Text(title).font(font(16, .bold)).foregroundStyle(on ? Color.againSetPanel : color)
             .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: height)
-            .background(Color.againSetPanelButton, in: shape)
-            .overlay { if on { shape.strokeBorder(Color.againFill, lineWidth: 3) } }
-            .contentShape(shape)
-    }
-
-    private func boxed(_ title: String, size: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return Text(title).font(.system(size: scaled(size), weight: .bold).monospacedDigit())
-            .foregroundStyle(Color.againInk)
-            .lineLimit(1).minimumScaleFactor(0.6)
-            .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.againSetPanelButton, in: shape)
-            .overlay { shape.strokeBorder(Color.againSetPanelEdge, lineWidth: 1) }
+            .background(on ? Color.againAccent : .clear, in: shape)
             .contentShape(shape)
     }
 
@@ -587,22 +559,18 @@ struct InlineSetPanel: View {
 
     private func plateCell(_ rank: Int, _ weight: Double) -> some View {
         let count = panel.drawn.filter { $0 == weight }.count
-        let colors = plateColors(rank)
-        let disc: CGFloat = rank < 4 ? 50 : rank == 4 ? 46 : 42
+        let disc: CGFloat = [52, 50, 48, 46, 44, 40, 38][min(rank, 6)]
         let name = localNumbers(Fmt.number(weight))
         return Button { add(weight) } label: {
             Text(name)
-                .font(.system(size: name.count > 3 ? 14 : 17, weight: .heavy).monospacedDigit())
-                .foregroundStyle(colors.text)
+                .font(.system(size: name.count > 3 ? 13 : 16, weight: .heavy).monospacedDigit())
+                .foregroundStyle(Color.againSetPanel)
                 .frame(width: disc, height: disc)
-                .background(colors.fill, in: Circle())
-                .overlay { if rank >= 5 { Circle().strokeBorder(Color.againPlateEdge.pale, lineWidth: 1) } }
+                .background(Color.againAccent, in: Circle())
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .background(Color.againSetPanelButton, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     if count > 0 {
                         Text("×\(count)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.againInk)
-                            .padding(.trailing, 5).padding(.bottom, 2)
                     }
                 }
                 .contentShape(Rectangle())
@@ -639,7 +607,7 @@ struct InlineSetPanel: View {
             if k == .weight, !panel.kind.hasPlates {
                 grid(4) {
                     ForEach(panel.cells, id: \.self) { v in
-                        button(localNumbers(v), on: panel.isCurrent(v, in: k), id: "cell-\(v)") { act { $0.pick(v, in: k) } }
+                        button(localNumbers(v), on: panel.isCurrent(v, in: k), id: "cell-\(v)", color: .againInk) { act { $0.pick(v, in: k) } }
                     }
                 }
             }
@@ -673,7 +641,6 @@ struct InlineSetPanel: View {
             .foregroundStyle(Color.againInk)
             .frame(maxWidth: .infinity)
             .frame(height: big ? 64 : 48)
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.againSetPanelEdge.opacity(0.6)).frame(height: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
@@ -695,7 +662,7 @@ struct InlineSetPanel: View {
             }
             grid(5) {
                 ForEach(1...20, id: \.self) { n in
-                    button("\(n)", on: panel.text(.reps) == "\(n)", id: "reps-\(n)") {
+                    button("\(n)", on: panel.text(.reps) == "\(n)", id: "reps-\(n)", color: .againInk) {
                         act { $0.pick("\(n)", in: .reps) }
                         close()
                     }
@@ -706,11 +673,10 @@ struct InlineSetPanel: View {
 
     private var more: some View {
         VStack(spacing: 6) {
-            if liveRest { restControls }
             Text("RPE").font(font(13)).foregroundStyle(Color.againMuted).frame(maxWidth: .infinity, alignment: .leading)
             grid(5) {
                 ForEach(Array(stride(from: 6.0, through: 10, by: 0.5)), id: \.self) { v in
-                    button(localNumbers(Fmt.number(v)), on: context.rpe == v, id: "rpe-\(Fmt.number(v))") {
+                    button(localNumbers(Fmt.number(v)), on: context.rpe == v, id: "rpe-\(Fmt.number(v))", color: .againInk) {
                         actions.setRPE(context.rpe == v ? nil : v)
                     }
                     .accessibilityLabel("RPE \(Fmt.number(v))")
@@ -720,7 +686,7 @@ struct InlineSetPanel: View {
                 Text("Bar").font(font(13)).foregroundStyle(Color.againMuted).frame(maxWidth: .infinity, alignment: .leading)
                 grid(4) {
                     ForEach(BarbellLoad.bars(panel.unit), id: \.self) { b in
-                        button(localNumbers(Fmt.number(b)), on: panel.bar == b, id: "bar-\(Fmt.number(b))") { act { $0.setBar(b) } }
+                        button(localNumbers(Fmt.number(b)), on: panel.bar == b, id: "bar-\(Fmt.number(b))", color: .againInk) { act { $0.setBar(b) } }
                             .accessibilityLabel("\(Fmt.number(b)) \(panel.unit.rawValue) bar")
                     }
                 }
@@ -743,17 +709,6 @@ struct InlineSetPanel: View {
             button("Remove set", id: "set-remove", color: .againError) {
                 if context.logged { ui.extra = nil; ui.confirmRemove = true } else { actions.remove() }
             }
-        }
-    }
-
-    private var restControls: some View {
-        let rest = store.rest
-        return grid(big ? 2 : 5) {
-            button("−15 s", id: "rest-less") { rest.adjust(by: -15) }
-            button(rest.isPaused ? "Resume" : "Pause", id: "rest-pause") { rest.togglePause() }
-            button("+15 s", id: "rest-more") { rest.adjust(by: 15) }
-            button("Reset", id: "rest-reset") { rest.reset() }
-            button("Skip", id: "rest-skip") { rest.skip(); close() }
         }
     }
 
@@ -830,16 +785,12 @@ struct InlineSetPanel: View {
         }
     }
 
-    /// Strong colours and a word over the bar after a change of weight.
+    /// A word over the bar after a change of weight.
     private func flash(_ text: String?) {
         moment?.cancel()
-        bright = true
         toast = text
         moment = Task {
-            try? await Task.sleep(for: .milliseconds(1200))
-            guard !Task.isCancelled else { return }
-            bright = false
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(for: .milliseconds(1600))
             if !Task.isCancelled { toast = nil }
         }
     }
@@ -901,12 +852,12 @@ struct InlineSetPanel: View {
     private func stepWords(_ k: FieldKind, _ up: Bool) -> String {
         let amount = Fmt.number(panel.mainStep(k))
         let what = switch k {
-        case .weight: "weight by \(localNumbers(amount)) \(unitWords)"
-        case .reps: "reps by 1"
-        case .seconds: "time by 15 seconds"
-        case .distance: "distance by \(localNumbers(amount)) \(panel.unit == .kg ? "kilometres" : "miles")"
+        case .weight: "\(localNumbers(amount)) \(unitWords)"
+        case .reps: "1 rep"
+        case .seconds: "15 seconds"
+        case .distance: "\(localNumbers(amount)) \(panel.unit == .kg ? "kilometres" : "miles")"
         }
-        return "\(up ? "Increase" : "Decrease") \(what)"
+        return "\(up ? "Add" : "Subtract") \(what)"
     }
 }
 
@@ -958,5 +909,92 @@ struct HoldButton<Label: View>: View {
             configuration.label.brightness(configuration.isPressed ? -0.08 : 0)
                 .onChange(of: configuration.isPressed) { _, down in pressed(down) }
         }
+    }
+}
+
+/// The card's first line, small and one height, so that Log keeps its place.
+struct SetCardHeader: View {
+    let title: String
+    let end: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    static func height(big: Bool) -> CGFloat { big ? 72 : 38 }
+
+    var body: some View {
+        let big = typeSize.isAccessibilitySize
+        let layout = big && !title.isEmpty ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Text(title).lineLimit(1).minimumScaleFactor(0.6)
+            Spacer(minLength: 0)
+            Text(end).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .font(.system(size: min(ScreenFit.shared.factor, big ? 1.8 : 1.15) * 15, weight: .medium).monospacedDigit())
+        .foregroundStyle(Color.againMuted)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height(big: big))
+    }
+}
+
+/// The card's solid button, on its own so what it shows can change.
+struct LogButton: View {
+    let title: String
+    let spoken: String
+    let off: Bool
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: min(ScreenFit.shared.factor, 1.8) * 18.5, weight: .bold).monospacedDigit())
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.6)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(off ? Color.againMuted : Color.againOnKnob)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(off ? Color.againBackground : Color.againFill, in: shape)
+                .contentShape(shape)
+        }
+        .buttonStyle(RowPressStyle())
+        .disabled(off)
+        .accessibilityLabel(spoken)
+        .accessibilityIdentifier("set-log")
+    }
+}
+
+/// How the values share the card's width.
+enum CardFit {
+    static let step: CGFloat = 44, size: CGFloat = 40
+    /// How far the − and + reach into the card's sides.
+    static let bleed: CGFloat = 8
+    /// Numbers are never drawn smaller than this side by side.
+    static let least: CGFloat = 0.6
+
+    static func width(_ number: String, size: CGFloat) -> CGFloat {
+        let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .heavy)
+        return (number as NSString).size(withAttributes: [.font: font, .kern: -1.8]).width.rounded(.up)
+    }
+
+    /// The width of each column, − and + included, in a card `inner` wide with numbers this wide at full
+    /// size. Nil: they do not fit side by side.
+    static func columns(numbers: [CGFloat], in inner: CGFloat) -> [CGFloat]? {
+        let n = numbers.count
+        guard inner > 0 else { return nil }
+        let total = inner + 2 * bleed - CGFloat(n - 1)
+        if n == 1 { return [total] }
+        let room = total - CGFloat(n) * 2 * step
+        let need = numbers.reduce(0, +)
+        guard room >= need * least else { return nil }
+        // The design's share, the first a little wider, while every number fits it at full size.
+        if n == 2 {
+            let share = [total * 1.32 / 2.32, total / 2.32]
+            if zip(share, numbers).allSatisfy({ $0 - 2 * step >= $1 }) { return share }
+        }
+        let scale = min(1, room / max(need, 1))
+        let spare = max(0, room - need * scale) / CGFloat(n)
+        return numbers.map { 2 * step + $0 * scale + spare }
     }
 }

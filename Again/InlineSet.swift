@@ -49,6 +49,41 @@ extension Store {
                        exerciseKey: exerciseKey(name))
     }
 
+    /// The rest between the sets of this exercise: the one chosen, else where the catalogue starts it,
+    /// else the one in Settings.
+    func restLength(_ exID: UUID) -> Int {
+        guard let name = exercise(exID)?.name else { return settings.restSeconds }
+        let key = exerciseKey(name)
+        return RestLength.chosen(key, in: restDefaults) ?? Library.byKey[key].flatMap(RestLength.start)
+            ?? settings.restSeconds
+    }
+
+    /// Nothing left to do in this exercise, and something in another: the rest is the walk there.
+    func leavesExercise(_ exID: UUID) -> Bool {
+        guard let w = active, let ex = exercise(exID), !ex.sets.contains(where: \.isToDo) else { return false }
+        return w.exercises.contains { $0.id != exID && $0.sets.contains(where: \.isToDo) }
+    }
+
+    /// The exercise whose set started the rest that runs or ran out.
+    var restExercise: ExerciseEntry? {
+        guard let id = rest.anchor ?? rest.overAnchor else { return nil }
+        return active?.exercises.first { $0.sets.contains { $0.id == id } }
+    }
+
+    /// The choice shown as taken under the rest row.
+    var restChoice: Int {
+        guard let ex = restExercise, !leavesExercise(ex.id) else { return Int(rest.initial) }
+        return restLength(ex.id)
+    }
+
+    /// A length picked under the rest row: for this exercise from now on, and the running rest follows.
+    /// Between two exercises it is only that rest.
+    func chooseRest(_ seconds: Int) {
+        guard let ex = restExercise else { return }
+        if !leavesExercise(ex.id) { RestLength.store(seconds, exerciseKey(ex.name), in: restDefaults) }
+        if rest.isActive { rest.setLength(seconds) }
+    }
+
     /// Logs a set as it is shown (`v`), starts the rest and picks what comes next: the next set left
     /// in this exercise, else the next exercise. The circle and the Log button both do this.
     @discardableResult
@@ -61,7 +96,11 @@ extension Store {
             if s.distanceM == nil { s.distanceM = v.distanceM }
         }
         guard toggleDone(ref.exID, ref.setID) else { return false }
-        if settings.restSeconds > 0 { rest.start(seconds: settings.restSeconds, anchor: ref.setID) }
+        rest.dismissOver()
+        // Off in Settings: none at all.
+        if settings.restSeconds > 0 {
+            rest.start(seconds: leavesExercise(ref.exID) ? RestLength.betweenExercises : restLength(ref.exID), anchor: ref.setID)
+        }
         guard let ex = exercise(ref.exID), let w = active else { return true }
         let after = ex.sets.indices.first { $0 > i0 && ex.sets[$0].isToDo } ?? ex.sets.firstIndex(where: \.isToDo)
         if let j = after {
@@ -353,6 +392,7 @@ final class LiveSetSession {
         self.history = history ?? LiveHistoryCache()
         self.now = now
         sets.defaults = defaults
+        store.restDefaults = defaults
     }
 
     private var book: LiveBook { LiveBook(store: store, history: history) }
@@ -410,9 +450,10 @@ final class LiveSetSession {
         if opened?.ref == l.ref { sets.drop() }
         if sets.correction?.ref == l.ref { sets.forgetCorrection() }
         store.updateSet(l.ref.exID, l.ref.setID) { $0 = l.before }
-        if l.startedRest, store.rest.anchor == l.ref.setID {
+        if l.startedRest {
+            let running = store.rest.anchor == l.ref.setID
             store.rest.stopIfAnchored(l.ref.setID)
-            store.rest.restore(l.rest)
+            if running { store.rest.restore(l.rest) }
         }
         logging = nil
         lastLogged = nil

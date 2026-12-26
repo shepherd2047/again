@@ -12,8 +12,13 @@ final class RestTimer {
     /// When the last rest ran out on its own (not skipped). The workout bar on the other
     /// tabs uses it to say "Rest over" for a while.
     private(set) var finishedAt: Date?
+    /// The set whose rest ran out on its own: the workout page shows it until the next set is logged.
+    /// Never saved.
+    private(set) var overAnchor: UUID?
+    /// When that rest ended; the workout counts up from here.
+    private(set) var overSince: Date?
 
-    /// What this rest started with; Reset goes back to it.
+    /// What this rest started with; Restart goes back to it.
     private(set) var initial: TimeInterval = 90
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Told when the rest starts, stops or gets another end, so it can be saved.
@@ -37,6 +42,7 @@ final class RestTimer {
 
     var isActive: Bool { anchor != nil }
     var isPaused: Bool { pausedRemaining != nil }
+    var isOver: Bool { !isActive && overAnchor != nil }
 
     /// True for a minute after a rest ran out on its own, until the next rest starts.
     func finishedRecently(at now: Date = .now) -> Bool {
@@ -44,8 +50,18 @@ final class RestTimer {
         return now.timeIntervalSince(f) < 60
     }
 
-    /// Clears "Rest over" once the user is back on the workout.
+    /// Clears the other tabs' "Rest over" once the user is back on the workout. The workout's own stays.
     func acknowledgeFinish() { finishedAt = nil }
+
+    /// Whole seconds since the rest ran out.
+    func overFor(at now: Date = .now) -> Int { max(0, Int(now.timeIntervalSince(overSince ?? now))) }
+
+    /// Takes the rest that ran out off the screen, everywhere.
+    func dismissOver() {
+        overAnchor = nil
+        overSince = nil
+        finishedAt = nil
+    }
 
     func remaining(at now: Date = .now) -> TimeInterval {
         if let p = pausedRemaining { return p }
@@ -61,7 +77,7 @@ final class RestTimer {
     func start(seconds: Int, anchor: UUID) {
         initial = TimeInterval(seconds)
         total = initial
-        finishedAt = nil
+        dismissOver()
         self.anchor = anchor
         pausedRemaining = nil
         endDate = .now.addingTimeInterval(initial)
@@ -122,7 +138,8 @@ final class RestTimer {
         guard isActive else { return }
         let new = remaining() + delta
         if new <= 0 { return skip() }
-        total = max(total, new)
+        // Both move, so what has passed stays.
+        total = max(new, total + delta)
         if isPaused {
             pausedRemaining = new
         } else {
@@ -131,7 +148,28 @@ final class RestTimer {
         }
     }
 
-    func reset() {
+    /// Another length for the rest that runs: it ends that long after it started.
+    func setLength(_ seconds: Int) {
+        guard isActive else { return }
+        let passed = total - remaining()
+        initial = TimeInterval(seconds)
+        total = initial
+        let left = initial - passed
+        if left <= 0 {
+            pausedRemaining = nil
+            endDate = .now.addingTimeInterval(left)
+            complete()
+        } else if isPaused {
+            pausedRemaining = left
+        } else {
+            endDate = .now.addingTimeInterval(left)
+            scheduleNotification()
+        }
+    }
+
+    /// From the start again, also one that ran out.
+    func restart() {
+        if isOver, let a = overAnchor { return start(seconds: Int(initial), anchor: a) }
         guard isActive else { return }
         total = initial
         if isPaused {
@@ -159,24 +197,38 @@ final class RestTimer {
         return Saved(anchor: anchor, total: total, initial: initial, endDate: endDate, pausedRemaining: pausedRemaining)
     }
 
-    /// Back to its original end time. Not when that has passed, or when another rest runs.
-    func restore(_ s: Saved?) {
+    /// Back to its original end time, not while another rest runs. One whose end has passed comes back
+    /// as over only when asked (the app was closed while it ran), else not at all.
+    func restore(_ s: Saved?, orOver: Bool = false) {
         guard let s, !isActive else { return }
-        if s.pausedRemaining == nil, (s.endDate ?? .distantPast) <= .now { return }
+        if s.pausedRemaining == nil, (s.endDate ?? .distantPast) <= .now {
+            if orOver, let end = s.endDate {
+                (initial, total) = (s.initial, s.total)
+                overAnchor = s.anchor
+                overSince = end
+            }
+            return
+        }
         anchor = s.anchor
         total = s.total
         initial = s.initial
         endDate = s.endDate
         pausedRemaining = s.pausedRemaining
-        finishedAt = nil
+        dismissOver()
         scheduleNotification()
         runLoop()
     }
 
-    func skip() { stop() }
+    /// No "Rest is over" after a skip. Also ends one still showing: a workout that starts or ends skips.
+    func skip() {
+        stop()
+        dismissOver()
+    }
 
+    /// This set is gone or no longer logged: its rest goes, running or over.
     func stopIfAnchored(_ setID: UUID) {
         if anchor == setID { stop() }
+        if overAnchor == setID { dismissOver() }
     }
 
     private func stop() {
@@ -196,6 +248,8 @@ final class RestTimer {
             Speech.say("Rest is over")
         }
         finishedAt = endDate ?? .now
+        overAnchor = anchor
+        overSince = finishedAt
         stop()
     }
 
